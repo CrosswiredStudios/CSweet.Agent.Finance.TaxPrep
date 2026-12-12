@@ -253,7 +253,9 @@ internal sealed partial class ReturnFile
                 output.AppendLine($"Form 540 regular tax check {Money(regular)} before credits and additional taxes. [Rate schedules]({Library.Rates[code]})");
             }
         }
-        if (sheet.Scope is not ("" or "review") && lines.TryGetValue("tax", out var tax) && lines.TryGetValue("paid", out var paid))
+        if (PendingW2 != null || sheet.WageLiabilityPending || PaymentCheck(code, sheet) != null)
+            output.AppendLine($"State settlement pending. Review the W-2 evidence and {code} payments.");
+        else if (sheet.Scope is not ("" or "review") && lines.TryGetValue("tax", out var tax) && lines.TryGetValue("paid", out var paid))
         {
             output.AppendLine("Using your reviewed state liability and payments");
             Settlement(output, tax, paid);

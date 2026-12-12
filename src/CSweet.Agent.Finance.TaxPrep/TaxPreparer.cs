@@ -7,12 +7,12 @@ namespace CSweet.Agent.Finance.TaxPrep;
 public sealed partial class TaxPreparer : CSweetAgentBase
 {
     public override string AgentId => "com.csweet.finance.tax-prep";
-    public override string Version => "0.4.0";
+    public override string Version => "0.5.0";
     private const string Help = "Start with “personal 2026” or “business 2026”. Include the tax year. Use “status”, “questions”, “savings”, “draft”, “sources” or “help”. Keep SSNs, EINs, credentials, addresses and bank numbers out of chat.";
     private const string Commands = """
         Answer one question at a time or use the field names from “questions”. Repeat a field to correct it. Enter 0 only when verified.
         • “states CA NV”, “filing single”, “wages 50000”, “paid 4300”
-        • “w2” explains private image review. Redact identifiers before attaching anything. “confirm w2” or “discard w2” resolves a proposal. “clear w2s” removes confirmed forms, wages and paid.
+        • “w2” explains private image review. Redact identifiers first. Follow the confirmation instructions or use “discard w2”. “review w2s” compares confirmed totals by jurisdiction. “clear w2s” removes confirmed forms, wages and paid.
         • “bank” shows personal connection settings or the company summary. “review bank” examines selected transactions. “review bank 2” opens another page.
         • “rental cabin” or “trade design” opens a personal worksheet. Use an alias. Try “rental cabin rent 24000”, then “questions”. Use “rental cabin confirm” after review or “rental cabin remove” to remove the worksheet.
         • “entity s corp”, “receipts 95000”, “expenses 46000”
@@ -144,7 +144,7 @@ public sealed partial class TaxPreparer : CSweetAgentBase
             if (!access.ExecutiveIds.Contains(owner)) return "Business records require the current CEO in a private chat. Personal intake is available separately.";
         }
         string result;
-        if (!opening && (received.Attachments.Count > 0 || text is "w2" or "read w2" or "confirm w2" or "discard w2" or "clear w2s"))
+        if (!opening && (received.Attachments.Count > 0 || text is "w2" or "read w2" or "confirm w2" or "confirm distinct w2" or "discard w2" or "clear w2s" or "review w2s"))
         {
             var (changed, reply) = await file.WageIntake(text, received, c, ct);
             if (!changed) return reply;

@@ -39,6 +39,15 @@ internal sealed partial class ReturnFile
         public string TaxCode { get; set; } = "";
         public Dictionary<string, decimal> Lines { get; set; } = [];
         public RateRow? Row { get; set; }
+        public bool WageReviewPending { get; set; }
+        public bool WageLiabilityPending { get; set; }
+        public bool WageDifferenceChecked { get; set; }
+        internal void InvalidateWageReview()
+        {
+            WageReviewPending = Lines.ContainsKey("paid");
+            WageLiabilityPending = Lines.ContainsKey("tax");
+            WageDifferenceChecked = false;
+        }
     }
     internal sealed record RateRow(decimal Floor, decimal FixedTax, decimal Percent);
 
@@ -112,7 +121,8 @@ internal sealed partial class ReturnFile
     {
         if (PendingW2 != null) yield return ("w2", Confirmation);
         if (WageMismatch) yield return ("w2", "Resolve conflicting wages and paid totals, or use “clear w2s” to remove the forms and both amounts.");
-        if (!StatesConfirmed) yield return ("states", Business ? "Where was the business formed and where did it have sales, staff or property? Use “states CA OR”." :
+        if (WageCodes.Except(States.Keys).Any()) yield return ("states", RestoreWageStates());
+        else if (!StatesConfirmed) yield return ("states", Business ? "Where was the business formed and where did it have sales, staff or property? Use “states CA OR”." :
             "Where did you live, work or receive income? Use state codes like “states CA OR” or “states none”.");
         if (Business && Entity == "") yield return ("entity", "Which federal classification applies? Use sole proprietor, partnership, S corp or C corp. Confirm the election for an LLC.");
         if (!Business && Filing == "") yield return ("filing", "Filing status? Use single, joint, separate, head of household or surviving spouse.");
@@ -153,8 +163,10 @@ internal sealed partial class ReturnFile
                 yield return ("state " + code + " agi", "State adjusted gross income for the rate recapture worksheet?");
             if (Year == 2026 && Territory(code) && s.Scope is "resident" or "nexus")
                 foreach (var q in TerritoryQuestions(code, s)) yield return q;
-            if (!s.Lines.ContainsKey("tax")) yield return ("state " + code + " tax", "Reviewed total liability after credits, including additional taxes?");
-            if (!s.Lines.ContainsKey("paid")) yield return ("state " + code + " paid", "Total state withholding, payments and refundable credits?");
+            if (s.WageLiabilityPending) yield return ("state " + code + " tax", $"Recheck {code} liability after the wage change. Re-enter “state {code} tax AMOUNT” after review.");
+            else if (!s.Lines.ContainsKey("tax")) yield return ("state " + code + " tax", "Reviewed total liability after credits, including additional taxes?");
+            if (PaymentCheck(code, s) is { } reason) yield return ("state " + code + " paid", reason);
+            else if (!s.Lines.ContainsKey("paid")) yield return ("state " + code + " paid", "Total state withholding, payments and refundable credits?");
         }
         foreach (var q in MissingLocal()) yield return q;
         if (!RecordsChecked) yield return ("records", "Have you checked the full year against supporting records, applicable local taxes and prior returns? Say “records checked” after verification.");
@@ -191,6 +203,7 @@ internal sealed partial class ReturnFile
             var codes = value.ToUpperInvariant().Split([' ', ','], StringSplitOptions.RemoveEmptyEntries).Distinct().ToArray();
             if (value == "none") codes = [];
             else if (codes.Length == 0 || codes.Any(k => k == "US" || !Library.Authorities.ContainsKey(k))) return "Use two-letter state, DC or territory codes (AS, GU, MP, PR, VI), separated by spaces.";
+            if (WageCodes.Except(codes).Any()) return RestoreWageStates();
             if (States.Any(p => !codes.Contains(p.Key) && (p.Value.Scope != "" || p.Value.Lines.Count > 0 || p.Value.Row != null ||
                 p.Value.Activity != "" || p.Value.Filing != "" || p.Value.TaxCode != "" || Locals.Keys.Any(k => k.StartsWith(p.Key + " ")))))
                 return "Existing state worksheets are preserved. Use “state XX exempt” only after confirming that no filing is needed.";
@@ -297,6 +310,9 @@ internal sealed partial class ReturnFile
             }
             else
             {
+                bool verified = parts[2] == "paid" && value.StartsWith("verified ", StringComparison.Ordinal) &&
+                    WageCodes.Contains(parts[1].ToUpperInvariant());
+                if (verified) value = value["verified ".Length..].Trim();
                 if (!Amount(value, out var n) || parts[2] == "allocation" && n > 100 ||
                     parts[2] == "surtaxbase" && (Year != 2026 || Form != "1120" || parts[1] is not ("pr" or "vi")) ||
                     parts[2] == "wages" && (Year != 2026 || Business || parts[1] is not ("mp" or "as")) ||
@@ -305,6 +321,12 @@ internal sealed partial class ReturnFile
                     parts[2] == "revenue" && (!Business || parts[1] != "tx") ||
                     parts[2] == "prior" && (!Business || parts[1] != "wa")) return invalid;
                 if (parts[2] == "base" && state.Lines.GetValueOrDefault("base") != n) state.Row = null;
+                if (parts[2] == "tax") state.WageLiabilityPending = false;
+                if (parts[2] == "paid")
+                {
+                    state.WageReviewPending = false;
+                    state.WageDifferenceChecked = verified;
+                }
                 state.Lines[parts[2]] = n;
             }
         }

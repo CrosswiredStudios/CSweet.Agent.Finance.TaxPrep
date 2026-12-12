@@ -34,7 +34,9 @@ Keep identifying numbers, addresses, credentials and unredacted forms out of cha
 1. Open `personal 2026` and send `w2`. Redact names, addresses, SSNs, EINs, barcodes and account numbers offline. For a synthetic first run use [the test image](tests/CSweet.Agent.Finance.TaxPrep.Tests/synthetic-wages.png).
 2. Attach one JPEG, PNG, WebP or provider-supported PDF up to 10 MiB with **read w2**. The configured vision provider receives the full attachment. Chat history retains the original. The agent stores only the proposed fields and digest in its case. If the profile cannot read the attachment, enter verified totals manually.
 3. Compare the year and boxes 1, 2 and 15–17 with the source. Use `discard w2` to reject or `confirm w2` to apply. Repeat for each distinct job. Each confirmation replaces `wages` and `paid` with the sum of confirmed boxes 1 and 2. After the last form re-enter `paid` including other payments. `clear w2s` removes all confirmed forms and both totals from working memory. Revisit state worksheets separately.
-4. Complete `questions`, then use `draft` or `prepare`. State wages and withholding are evidence only. Verify sourcing, state payments and other benefits and boxes separately.
+4. When both federal amounts match a confirmed form, compare the originals. Use `discard w2` for another image of the same form. Use `confirm distinct w2` only for an independent job. Previously counted duplicates require `clear w2s` and careful re-entry of each distinct form and any other payments.
+5. Use `review w2s` for a breakdown by jurisdiction. Check the [2026 W-2 instructions](https://www.irs.gov/instructions/iw2w3) and verify all state rows, sourcing and other benefits separately. State amounts are evidence only. Keep every listed jurisdiction in `states`. Use `state PA exempt` only after checking filing obligations.
+6. Recheck previously entered liability and payments after changing forms. For example, enter `state PA tax 1842` and `state PA paid 1850` after verification. If box 17 is missing or the total paid is below reported withholding, correct the amounts or use `state PA paid verified 1800` only if the difference is supported. Complete `questions`, then use `draft` or `prepare`.
 
 ### Review bank activity
 
@@ -57,7 +59,7 @@ Up to eight ordinary rental properties and one sole proprietor are supported. Su
 
 ## Try a business case with the CFO
 
-1. Use Headquarters with the ProtectedBankFeed migration and the updated API, UI and agent host. Install TaxPrep and optionally CFO 0.6.0 through the release and Installed Agents flow. The human CEO owns business intake. No bank connection is required to enter ledger figures.
+1. Use Headquarters with the ProtectedBankFeed migration and the updated API, UI and agent host. Install TaxPrep and optionally CFO 0.6.1 through the release and Installed Agents flow. The human CEO owns business intake. No bank connection is required to enter ledger figures.
 2. For bank evidence, appoint the CFO. In **Approvals → Bank accounts** connect a business-only SimpleFIN feed. Select cash accounts, select Elena under **Additional agent with read-only access** and save. This shares the selected accounts. To revoke future reads clear the reviewer and save. Review existing copies and document grants separately.
 3. In a CEO direct chat use `business 2026`, `states CA`, `entity c corp`, `receipts 100000`, `expenses 25000`, `questions`. Confirm returns, COGS, other income, depreciation, adjustments, credits and payments. Try `review assets vehicle`, then enter `miles1` and `miles2` for January–June and July–December business miles and `actual` for allowable vehicle costs. Confirm eligibility before changing expenses.
 4. Try `bank` and `ask CFO` with a year overlapping the synced window. The CFO returns a reference to a partial UTC cash report. For a year outside that window supply annual books. The reviewer receives no annual ledger by implication.

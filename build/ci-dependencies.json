@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "packages": {
+    "CSweet.Agent.SDK": {
+      "5.56.0": {
+        "commit": "5a2f5f3d21e4afac51ac4fcf9a4c6cc2b5e70bef"
+      }
+    },
+    "CSweet.WorkManagement.Contracts": {
+      "5.15.0": {
+        "commit": "0b6dd7f96a1b6dfcfcd2b8a6f40042ac38aa5c6b"
+      }
+    }
+  }
+}

@@ -1,0 +1,141 @@
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace CSweet.Agent.Finance.TaxPrep;
+
+internal sealed partial class ReturnFile
+{
+    // Apartment aliases and ledger totals only. Do not carry financial inputs
+    // across years, include the property address or import corporate records.
+    internal sealed class OwnerActivity
+    {
+        public Dictionary<string, decimal> Lines { get; set; } = [];
+        public bool Confirmed { get; set; }
+
+        internal decimal Value(string key) => Lines.GetValueOrDefault(key);
+        internal decimal Net(bool rental) => (rental
+            ? Value("rent") - Value("interest") - Value("repairs")
+            : Value("receipts") - Value("returns") - Value("cogs") + Value("other"))
+            - Value("expenses") - Value("depreciation");
+
+        internal bool Complete(bool rental) => Inputs(rental).All(x => Lines.ContainsKey(x.Key));
+        internal bool Eligible(bool rental) => Complete(rental) && Net(rental) is >= 0 and <= 99999999.99m &&
+            (!rental || (Value("rented") > 0 && Value("personal") == 0));
+    }
+
+    public Dictionary<string, OwnerActivity> Activities { get; set; } = [];
+    private static bool Rental(string key) => key.StartsWith("rental ");
+    private bool HasTrade => Activities.Keys.Any(k => !Rental(k));
+    private decimal RentalIncome => Activities.Where(p => Rental(p.Key)).Sum(p => p.Value.Net(true));
+
+    private static IEnumerable<(string Key, string Prompt)> Inputs(bool rental)
+    {
+        if (rental)
+        {
+            yield return ("rent", "Gross rent and other rental receipts before fees, including advance rent where applicable?");
+            yield return ("rented", "How many days was the property rented at fair value?");
+            yield return ("personal", "How many days were personal use, including applicable related-party stays?");
+            yield return ("interest", "Reviewed rental mortgage interest, excluding principal and escrow?");
+            yield return ("repairs", "Reviewed rental repairs, excluding improvements?");
+            yield return ("expenses", "Other allowed rental costs including insurance, taxes, utilities and management, excluding all separately listed amounts?");
+            yield return ("improvements", "Capital improvements to track separately, excluded from current expenses?");
+        }
+        else
+        {
+            yield return ("receipts", "Gross receipts including cash, before refunds? Reconcile 1099s without double counting.");
+            yield return ("returns", "Returns and allowances?");
+            yield return ("cogs", "Reviewed cost of goods sold?");
+            yield return ("other", "Other ordinary business income?");
+            yield return ("expenses", "Reviewed business expenses including allowed business use of home, excluding COGS and depreciation?");
+        }
+        yield return ("depreciation", "Approved depreciation from the asset schedule after limits? Verify basis and placed-in-service dates.");
+    }
+
+    private const string Hold = "Needs separate review for losses, nonstandard use, or amounts outside the supported range. Check allocations, at-risk and passive loss rules, and prior carryovers. No automatic carry.";
+    private static string Review(string key, OwnerActivity sheet)
+    {
+        bool rental = Rental(key);
+        if (!sheet.Eligible(rental)) return Hold;
+        var check = rental ?
+            "Confirm ordinary Schedule E treatment, no substantial tenant services, your ownership share, and exclusion from other income." :
+            "Confirm one proprietor and no other trades. This replaces the manual profit amount. Exclude these receipts from other income.";
+        return $"{key} net {Money(sheet.Net(rental))}. {check} Send “{key} confirm” after review.";
+    }
+
+    private IEnumerable<(string Key, string Prompt)> ActivityQuestions()
+    {
+        foreach (var (key, sheet) in Activities)
+        {
+            bool rental = Rental(key);
+            foreach (var field in Inputs(rental))
+                if (!sheet.Lines.ContainsKey(field.Key)) yield return ($"{key} {field.Key}", field.Prompt);
+            if (sheet.Complete(rental) && (!sheet.Confirmed || !sheet.Eligible(rental)))
+                yield return (key + " confirm", Review(key, sheet));
+        }
+    }
+
+    private string? RecordActivity(string text)
+    {
+        if (Business) return "Use a personal case for individual rental and proprietor worksheets.";
+        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        const string usage = "Use a short alias without identifying information, such as “rental cabin” or “trade design”. Enter one line at a time or use the alias followed by “remove” to delete the worksheet.";
+        if (words.Length is < 2 or > 4 || !Regex.IsMatch(words[1], "^[a-z][a-z-]{0,19}$")) return usage;
+        string key = words[0] + " " + words[1];
+        bool rental = Rental(key);
+        bool exists = Activities.TryGetValue(key, out var sheet);
+        if (words is [_, _, "remove"])
+        {
+            if (!exists) return usage;
+            Activities.Remove(key);
+            if (!rental) { Amounts.Remove("profit"); Amounts.Remove("sswages"); }
+            RecordsChecked = false;
+            return null;
+        }
+        if (!exists && (!rental && HasTrade || rental && Activities.Keys.Count(Rental) >= 8))
+            return "Use separate review for more than eight properties or multiple proprietorships.";
+        sheet ??= new();
+        if (words is [_, _, "confirm"])
+        {
+            if (!sheet.Complete(rental)) return "Complete the worksheet first. Use “questions”.";
+            if (!sheet.Eligible(rental)) return Hold;
+            if (!rental) Amounts["profit"] = sheet.Net(false);
+            sheet.Confirmed = true;
+        }
+        else if (words is [_, _, var field, var value])
+        {
+            if (!Inputs(rental).Any(x => x.Key == field) || !Amount(value, out var n)) return usage;
+            if (field is "rented" or "personal")
+            {
+                decimal total = n + sheet.Value(field == "personal" ? "rented" : "personal");
+                if (n != decimal.Truncate(n) || total > (DateTime.IsLeapYear(Year) ? 366 : 365))
+                    return "Use whole, non-overlapping days within the tax year.";
+            }
+            if (!rental && sheet.Confirmed) Amounts.Remove("profit");
+            sheet.Confirmed = false;
+            sheet.Lines[field] = n;
+        }
+        else if (words.Length != 2) return usage;
+        Activities[key] = sheet;
+        RecordsChecked = false;
+        return null;
+    }
+
+    private void ActivityDraft(StringBuilder output)
+    {
+        foreach (var (key, sheet) in Activities)
+        {
+            bool rental = Rental(key);
+            output.AppendLine($"### {(rental ? "Schedule E" : "Schedule C")} · {key}");
+            foreach (var (field, n) in sheet.Lines)
+                output.AppendLine($"- {field} · {(field is "rented" or "personal" ? $"{n:0} days" : Money(n))}");
+            if (rental)
+                output.AppendLine("Separate improvements from repairs. Check land allocation, depreciation history, property location, personal use, passive losses and Form 8582 against [IRS Publication 527](https://www.irs.gov/publications/p527) for the applicable year.");
+            else
+                output.AppendLine("Check [Schedule C](https://www.irs.gov/instructions/i1040sc), home office, mileage, equipment, inventory and business-use limits for the applicable year.");
+            if (!sheet.Complete(rental)) output.AppendLine("Incomplete worksheet. See open items.");
+            else if (!sheet.Confirmed || !sheet.Eligible(rental))
+                output.AppendLine($"Provisional net {Money(sheet.Net(rental))}. " + Review(key, sheet));
+            else output.AppendLine($"Reviewed net {Money(sheet.Net(rental))} included once in the ordinary income calculation when available.");
+        }
+    }
+}

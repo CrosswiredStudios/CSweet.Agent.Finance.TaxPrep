@@ -1,0 +1,118 @@
+# Elena Morales · Tax Preparer
+
+Elena prepares US calendar-year income tax workpapers for human review. She keeps individual and business interviews separate, requests missing information and checks financial evidence. She does not file, sign, pay, amend, provide an audit opinion or guarantee a refund.
+
+## Try a personal case
+
+After installing the reviewed release in C-Sweet, open a direct chat with Elena. Use synthetic amounts for the first trial. Send one line per message.
+
+```text
+personal 2026
+states PA
+filing single
+wages 60000
+interest 0
+other 0
+profit 0
+adjustments 0
+itemized 20000
+extra 0
+credits 0
+paid 6000
+review education
+state PA resident
+state PA base 60000
+prepare
+```
+
+For this illustration the ordinary federal estimate is $4,555 and the potential overpayment before offsets is $1,445. Confirm eligibility for the stated deductions. Pennsylvania tax and payments remain open. Try `research education tuition`, `questions`, `lookup US deduction` and `years`. Reopen the same case with `personal 2026`. Repeat any field name with its corrected amount. Only enter zero for a verified zero.
+
+Keep identifying numbers, addresses, credentials and unredacted forms out of chat. Review your organization's retention and administrative access before entering real figures. Direct chats are C-Sweet records. Operating state separates users, conversations, years and filing tracks within the installation. Personal drafts stay in chat. A draft is a review worksheet and estimate. The agent does not fill official forms or transmit a return.
+
+### Review a wage statement
+
+1. Open `personal 2026` and send `w2`. Redact names, addresses, SSNs, EINs, barcodes and account numbers offline. For a synthetic first run use [the test image](tests/CSweet.Agent.Finance.TaxPrep.Tests/synthetic-wages.png).
+2. Attach one JPEG, PNG, WebP or provider-supported PDF up to 10 MiB with **read w2**. The configured vision provider receives the full attachment. Chat history retains the original. The agent stores only the proposed fields and digest in its case. If the profile cannot read the attachment, enter verified totals manually.
+3. Compare the year and boxes 1, 2 and 15–17 with the source. Use `discard w2` to reject or `confirm w2` to apply. Repeat for each distinct job. Each confirmation replaces `wages` and `paid` with the sum of confirmed boxes 1 and 2. After the last form re-enter `paid` including other payments. `clear w2s` removes all confirmed forms and both totals from working memory. Revisit state worksheets separately.
+4. Complete `questions`, then use `draft` or `prepare`. State wages and withholding are evidence only. Verify sourcing, state payments and other benefits and boxes separately.
+
+### Review bank activity
+
+Use Headquarters with the PersonalBankFeed migration, API, agent host and UI. In a personal case send `bank` and follow the settings link. Select the year and claim a one-time SimpleFIN setup token on the settings page. Never paste it into chat. Alternatively import a UTF-8 CSV of up to 3 MB. Use this exact header, signed debits, account aliases and stable transaction IDs.
+
+```csv
+Date,Account,Currency,Amount,Description,Reference
+2026-01-10,Checking,USD,-125.00,Dental clinic,row-1
+```
+
+Select the reviewer and accounts and save the grant. Send `review bank` and `review bank 2` for further candidates. Every page rechecks access. The agent scans up to 50,000 posted transactions using local merchant keywords. No bank data goes into an extraction prompt. Verify eligibility, receipts, business use, refunds, duplicates and nonmatching charges. The agent applies no proposed deduction automatically.
+
+The owner has one encrypted snapshot per organization. Live refresh is manual with a six-hour cooldown. [SimpleFIN](https://beta-bridge.simplefin.org/info/developers) can return less history than requested. Compare each account with statements, including year boundaries in UTC. A current year covers elapsed time only. Disconnect before switching to a combined statement export. A replacement import or year change clears grants. Revoke access or disconnect in settings. Earlier messages remain in chat.
+
+### Rental properties and owner-operated businesses
+
+In a personal case, use an alias such as `rental cabin` or `trade design`. Complete `questions` with named amounts such as `rental cabin rent 24000` or `trade design receipts 21000`. Use `research rental` or `research trade` to look for the year's official guidance. Use `draft` to inspect the reconciliation and `rental cabin confirm` or `trade design confirm` after review. Changes require confirmation again. The same alias followed by `remove` deletes the worksheet. Removing a trade also clears profit and Social Security wage inputs.
+
+Up to eight ordinary rental properties and one sole proprietor are supported. Supply your share of reviewed amounts. Improvements are tracked separately. Mixed use, losses and nonstandard treatment need separate review. Exclude amounts already covered by these worksheets from `other`. Confirming the trade replaces `profit`. Enter the proprietor's `sswages` for the self-employment calculation. Company and pass-through workpapers stay in the business case.
+
+## Try a business case with the CFO
+
+1. Use Headquarters with the ProtectedBankFeed migration and the updated API, UI and agent host. Install TaxPrep and optionally CFO 0.6.0 through the release and Installed Agents flow. The human CEO owns business intake. No bank connection is required to enter ledger figures.
+2. For bank evidence, appoint the CFO. In **Approvals → Bank accounts** connect a business-only SimpleFIN feed. Select cash accounts, select Elena under **Additional agent with read-only access** and save. This shares the selected accounts. To revoke future reads clear the reviewer and save. Review existing copies and document grants separately.
+3. In a CEO direct chat use `business 2026`, `states CA`, `entity c corp`, `receipts 100000`, `expenses 25000`, `questions`. Confirm returns, COGS, other income, depreciation, adjustments, credits and payments. Try `review assets vehicle`, then enter `miles1` and `miles2` for January–June and July–December business miles and `actual` for allowable vehicle costs. Confirm eligibility before changing expenses.
+4. Try `bank` and `ask CFO` with a year overlapping the synced window. The CFO returns a reference to a partial UTC cash report. For a year outside that window supply annual books. The reviewer receives no annual ledger by implication.
+5. Use `documents`, `request access <ID>` if necessary, then `attach <ID>` after steward approval. Elena verifies the content digest and pins the accepted or latest revision. She rechecks it on each draft. Use `detach <ID>` to remove a reference. Only recognized dated bank summary lines are extracted. Other documents require manual review. Reconcile loans, transfers, personal charges, currency differences and timing. Bank totals never populate return fields.
+6. Use `draft` to see the reconciliation in chat. Use `document` to create a CEO-stewarded company report. Each new document request creates a separate draft.
+
+## Interview and memory
+
+- Start with `personal YYYY` or `business YYYY` for a year from 2000 through the current year. There is one case per track and year in a direct chat, with room for 12 active cases. Use a separate business installation for each company.
+- Use `questions` for open fields and `status` for the next prompt. `savings` compares supported choices and identifies substantiation checks. `records checked` records your own verification. It does not certify completeness.
+- `use prior profile` on a fresh case brings forward classification, review topics and suggested states from the preceding year. Confirm each again. No dollar amounts, records check, grants or attachments transfer.
+- A subscribed attention review checks for missing answers after seven days. `pause` and `resume` affect the active case. `forget this case` removes working facts. It does not erase chat history, operating-state revisions, documents or prior copies.
+
+## Coverage
+
+| Area | What Elena checks | What still needs review |
+| --- | --- | --- |
+| Federal personal, 2025 and 2026 | Ordinary income, estimated self-employment tax for one proprietor, standard versus allowable itemized deductions, supplied adjustments, credits and payments | Verify filing status, dependents, credits, limits, preferential income, AMT, other taxes, rounding and any losses. Special cases can suppress the estimate. |
+| Business | Schedule C, Form 1065 and 1120-S ordinary results. Form 1120 regular income tax for 2025 and 2026 | Confirm election, balance sheets, compensation, asset schedules, basis, special taxes, loss treatment, Schedule K and individual K-1 allocations. |
+| All 50 states and DC | Separate residency or nexus, taxable base, optional adjustment and rate-row checks, reviewed tax, payments and settlement | Use the applicable year and filing classification. Confirm sourcing, apportionment, minimum taxes, state-specific credits and local returns. |
+| Additional years | Intake, record reconciliation and publication discovery | Estimates require supported year rules. No carry-forward of rates. |
+
+Use `state XX resident`, `nonresident` or `part-year` for individuals and `state XX nexus` for businesses. Use `state XX review` for uncertain obligations. Only mark `state XX exempt` after verifying no return is due. For each filing supply `state XX base`, `state XX tax` after credits and other taxes, and `state XX paid` with the respective amounts.
+
+For a bridge from a federal starting figure supply `state XX federal`, `additions`, `reductions` and `allocation` (percent), repeating the prefix for each line. For a rate-row check use `state XX bracket <lower bound> <tax at lower bound> <percent>` from the applicable official schedule. Supply `state XX credits` and `state XX additional` to compare against the reviewed total. Confirm ordering and bracket eligibility. Changing the base clears the bracket.
+
+See the [2026 coverage guide](docs/coverage-2026.md) for the jurisdiction map, sources, limits and sample commands. Use `guide XX` for state-specific inputs. All 50 states, DC and AS, GU, MP, PR and VI have separate review paths. The guide explains which rate checks are automatic and which amounts require a reviewed worksheet. For local taxes, Elena can compare selected 2026 rates in NY, PA, MD and IN and reconcile user-supplied local rates and payments elsewhere.
+
+Try `review tips overtime senior vehicle charity` followed by `questions` for the 2026 Schedule 1-A and nonitemizer gift comparison. Use `research schedule1a` and `research tables` for the related dated publications. The agent keeps each publication distinct from the main return instructions.
+
+Built-in 2025 general resident rate checks cover AZ, CA (above $100,000), CO, GA, IA, IL, IN, KY, LA, MI, MS (single), NC, PA and UT. General C corporation checks cover CA, GA, IL, LA, MI, NC and PA. Every state settlement still requires a reviewed liability. The agent does not implement complete state forms, sales and use tax, payroll, property, excise, franchise or local tax engines.
+
+## Publications and calculations
+
+`Library` uses the C-Sweet web fetch capability. Configure the platform's public research provider for discovery outside known URLs. Requests use approved HTTPS authority hosts and public filing terms only. Queries never contain typed amounts or free-form user search terms. Only the local text lookup uses the supplied phrase.
+
+| Message | Effect |
+| --- | --- |
+| `years` | Show calculation coverage separately from cached edition IDs. |
+| `sources` | Show relevant references and missing editions for the case. |
+| `prepare` | Check missing or stale federal and up to one state edition, then draft. Repeat to advance through multiple jurisdictions even when one edition is unavailable. |
+| `fetch US`, `fetch CA 2025` | Retrieve an edition for the active filing track. |
+| `refresh US`, `latest US` | Recheck the case year or request the current calendar year's edition without changing the case. |
+| `lookup CA credit`, `research vehicle` | Find a local excerpt, fetching dated material when needed. Send `research` to list topics. |
+
+The installation stores bounded compressed text, original SHA-256 digest, URL, retrieval time and an excerpt flag. It is a searchable reference cache, not a permanent archive of original PDF files. A lookup rechecks material over 30 days old. A failed refresh warns before using an older copy of the same edition. Unavailable, mismatched, draft, oversized and unrecognized sources can require manual review. Always confirm current amendments, differences between tax and filing years and effective dates on the authority site. A new download never changes executable calculations.
+
+`ReturnFile.Rules`, `OrdinaryTax`, `StateDraft` and `Library` hold the reviewed rules and citations. The [2025 IRS tax table](https://www.irs.gov/pub/irs-prior/p1040--2025.pdf), [current IRS tax table](https://www.irs.gov/pub/irs-pdf/p1040.pdf), [2025 rates](https://www.irs.gov/irb/2024-45_IRB), [2025 deduction changes and 2026 rates](https://www.irs.gov/irb/2025-45_IRB) and [IRS mileage history](https://www.irs.gov/tax-professionals/standard-mileage-rates) underpin the federal checks. Confirm the year of any rolling URL. Each state check links its own authority. See the [Federation of Tax Administrators directory](https://taxadmin.org/state-tax-forms/) for agency links.
+
+## Verification
+
+The Finance workspace prefixes each request with its selected case, for example `[personal 2026] questions`. This uses the existing private conversation and the same return files. Posting requests carry a revision and opaque reference. Bank notes and receipt content are excluded.
+
+Use SDK and Agent.Testing 5.56.0. The public callback tests in `IntakeTests` restart the agent over retained state. The synthetic live test is opt-in. Set `CSWEET_TAX_VISION_URL` to an OpenAI-compatible loopback chat completions URL and `CSWEET_TAX_VISION_MODEL` to its vision model ID. Run `dotnet test -c Release --filter Inference=Live`. The harness translates the production prompt, media reference and schema for the local endpoint. It accepts only the included synthetic fixture. Other vision and bank scenarios use scripted providers.
+
+Run `dotnet test -c Release --filter Category=AgentHarness`. With the CFO repository beside this checkout or `-p:CfoRoot=<path>`, the suite includes the real two-agent journey. Run `dotnet test -c Release` for the manifest check too. Set `CSWEET_TAX_DEMO=1` to enable public-source tests. They fetch official PDFs and HTML, test the agent's retrieval and compare every ordinary tax-table cell for both years. Update the rolling publication URL to the archived edition when the IRS rolls it forward. The public-source fixture substitutes HTTP for the broker. It uses no real taxpayer or bank data.
+
+The release workflow publishes the Linux package for reviewed versions. Verify the release, install through Installed Agents and confirm the required event and tool grants. Do not replace a running installation's files.

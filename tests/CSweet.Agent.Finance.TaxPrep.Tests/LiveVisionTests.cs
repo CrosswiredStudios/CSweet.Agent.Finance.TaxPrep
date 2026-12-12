@@ -1,0 +1,95 @@
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text.Json;
+using CSweet.Agent.SDK;
+
+namespace CSweet.Agent.Finance.TaxPrep.Tests;
+
+public partial class IntakeTests
+{
+    public sealed class VisionFactAttribute : FactAttribute
+    {
+        public VisionFactAttribute()
+        {
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("CSWEET_TAX_VISION_MODEL")) ||
+                string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("CSWEET_TAX_VISION_URL")))
+                Skip = "Set CSWEET_TAX_VISION_MODEL and CSWEET_TAX_VISION_URL to test the production prompt on a local vision endpoint.";
+        }
+    }
+
+    [VisionFact]
+    [Trait("Inference", "Live")]
+    public async Task LiveSyntheticWageImageBecomesAProposalThenConfirmedIncome()
+    {
+        var url = new Uri(Environment.GetEnvironmentVariable("CSWEET_TAX_VISION_URL")!);
+        Assert.True(url.IsLoopback && url.Scheme is "http" or "https" && url.UserInfo.Length == 0);
+        using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false })
+        { Timeout = TimeSpan.FromMinutes(3) };
+        var bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "synthetic-wages.png"));
+        var id = Guid.NewGuid();
+        var image = new CommunicationAttachment(Guid.NewGuid(), id, "test.png", "image/png", bytes.Length, Convert.ToHexString(SHA256.HashData(bytes)));
+        // Rehydrate only our synthetic fixture. Prompt, schema and attachment reference
+        // are the agent's actual serialized broker request.
+        platform.RegisterCapability<JsonElement, object>(PlatformCapabilities.LlmChatStream, async (input, ct) =>
+        {
+            object Part(JsonElement item)
+            {
+                if (item.GetProperty("kind").GetString() == "text")
+                    return new { type = "text", text = item.GetProperty("text").GetString() };
+                Assert.Equal("media_reference", item.GetProperty("kind").GetString());
+                Assert.Equal(image.Id, item.GetProperty("attachmentId").GetGuid());
+                Assert.Equal(id, item.GetProperty("messageId").GetGuid());
+                return new { type = "image_url", image_url = new { url = "data:image/png;base64," + Convert.ToBase64String(bytes) } };
+            }
+            var messages = input.GetProperty("messages").EnumerateArray().Select(m => new
+            {
+                role = m.GetProperty("role").GetString(),
+                content = m.GetProperty("contents").EnumerateArray().Select(Part).ToArray()
+            }).ToArray();
+            using var response = await client.PostAsJsonAsync(url, new
+            {
+                model = Environment.GetEnvironmentVariable("CSWEET_TAX_VISION_MODEL"),
+                messages,
+                temperature = input.GetProperty("temperature"),
+                max_tokens = 2048,
+                response_format = new
+                {
+                    type = "json_schema",
+                    json_schema = new
+                    {
+                        name = input.GetProperty("responseSchemaName"),
+                        schema = input.GetProperty("responseSchema"),
+                        strict = true
+                    }
+                }
+            }, ct);
+            response.EnsureSuccessStatusCode();
+            var json = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+            var choice = json.GetProperty("choices")[0];
+            return new
+            {
+                text = choice.GetProperty("message").GetProperty("content").GetString(),
+                finishReason = choice.GetProperty("finish_reason").GetString()
+            };
+        });
+        await Enter("personal 2026");
+        Assert.Contains("read w2", await Say("w2"));
+        var proposal = await Say("[personal 2026] read w2", Guid.NewGuid(), [image], messageId: id);
+        Assert.Contains("box 1 62,348.27", proposal);
+        Assert.Contains("box 2 6,721.49", proposal);
+        Assert.Contains("PA · box 16 62,348.27", proposal);
+        Assert.Contains("box 17 1,914.09", proposal);
+        Assert.Empty(Case("personal-2026").GetProperty("amounts").EnumerateObject());
+        await Enter("[personal 2026] confirm w2");
+        var amounts = Case("personal-2026").GetProperty("amounts");
+        Assert.Equal(62348.27m, amounts.GetProperty("wages").GetDecimal());
+        Assert.Equal(6721.49m, amounts.GetProperty("paid").GetDecimal());
+        await Enter("states PA", "state PA resident", "filing single", "interest 0", "other 0", "profit 0",
+            "adjustments 0", "itemized 0", "extra 0", "credits 0", "review none");
+        var draft = await Say("draft");
+        Assert.Contains("adjusted gross income 62,348.27", draft);
+        Assert.Contains("estimated federal tax including SE", draft);
+        Assert.Contains("State settlement pending", draft);
+        Assert.Single(Calls(PlatformCapabilities.LlmChatStream));
+    }
+}

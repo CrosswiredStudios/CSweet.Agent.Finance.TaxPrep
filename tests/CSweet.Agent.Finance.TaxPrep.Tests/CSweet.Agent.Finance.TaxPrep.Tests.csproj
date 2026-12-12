@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <CfoRoot Condition="'$(CfoRoot)' == ''">../../../CSweet.Agent.ChiefFinancialOfficer</CfoRoot>
+    <CfoProject>$(CfoRoot)/src/CSweet.Agent.ChiefFinancialOfficer/CSweet.Agent.ChiefFinancialOfficer.csproj</CfoProject>
+    <DefineConstants Condition="Exists('$(CfoProject)')">$(DefineConstants);CFO_JOURNEY</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CSweet.Agent.Testing" Version="5.56.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
+    <ProjectReference Include="../../src/CSweet.Agent.Finance.TaxPrep/CSweet.Agent.Finance.TaxPrep.csproj" />
+    <Using Include="Xunit" />
+    <None Update="synthetic-wages.png" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="$(CfoProject)" Condition="Exists('$(CfoProject)')" />
+  </ItemGroup>
+</Project>

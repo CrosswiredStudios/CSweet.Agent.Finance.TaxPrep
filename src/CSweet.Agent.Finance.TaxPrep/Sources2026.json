@@ -1,0 +1,226 @@
+{
+  "AL": {
+    "individual": "https://www.revenue.alabama.gov/faqs/what-is-alabamas-individual-income-tax-rate/",
+    "corporate": "https://www.revenue.alabama.gov/individual-corporate/corporate-income-filing-requirements/"
+  },
+  "AK": {
+    "individual": "https://taxadmin.org/wp-content/uploads/resources/tax_rates/2026-state-individual-income-tax-rates.pdf",
+    "corporate": "https://dor.alaska.gov/docs/taxdivisionlibraries/tax-type-docs/corporate-income-tax/statutes-regulations/as-43.20.pdf"
+  },
+  "AZ": {
+    "individual": "https://azdor.gov/forms/individual",
+    "corporate": "https://azdor.gov/sites/default/files/document/FORMS_CORPORATE_2026_120_165ESBooklet.pdf"
+  },
+  "AR": {
+    "individual": "https://www.dfa.arkansas.gov/wp-content/uploads/2026_Final_AR1000ES_2.pdf",
+    "corporate": "https://www.dfa.arkansas.gov/wp-content/uploads/CorporationIncomeTaxInstructions_2025.pdf"
+  },
+  "CA": {
+    "individual": "https://www.ftb.ca.gov/forms/2026/2026-540-tax-rate-schedules.pdf",
+    "corporate": "https://www.ftb.ca.gov/file/business/tax-rates.html"
+  },
+  "CO": {
+    "individual": "https://tax.colorado.gov/individual-income-tax-guide",
+    "corporate": "https://tax.colorado.gov/corporate-income-tax-guide"
+  },
+  "CT": {
+    "individual": "https://portal.ct.gov/-/media/drs/forms/2026/income/2026-ct-1040-instructions_1226.pdf",
+    "corporate": "https://portal.ct.gov/drs/corporation-tax/tax-information"
+  },
+  "DE": {
+    "individual": "https://revenue.delaware.gov/frequently-asked-questions/personal-income-tax-faqs/",
+    "corporate": "https://revenue.delaware.gov/business-tax-forms/filing-corporate-income-tax/"
+  },
+  "DC": {
+    "individual": "https://otr.cfo.dc.gov/sites/default/files/dc/sites/otr/publication/attachments/2026_D40ES_Book_wLinks04012026.pdf",
+    "corporate": "https://otr.cfo.dc.gov/page/dc-business-franchise-tax-rates"
+  },
+  "FL": {
+    "individual": "https://taxadmin.org/wp-content/uploads/resources/tax_rates/2026-state-individual-income-tax-rates.pdf",
+    "corporate": "https://www.floridarevenue.com/taxes/taxesfees/Pages/corporate.aspx"
+  },
+  "GA": {
+    "individual": "https://dor.georgia.gov/taxes/important-tax-updates",
+    "corporate": "https://dor.georgia.gov/taxes/corporate-income-and-net-worth-tax"
+  },
+  "HI": {
+    "individual": "https://files.hawaii.gov/tax/news/pubs/26outline.pdf",
+    "corporate": "https://files.hawaii.gov/tax/news/pubs/26outline.pdf"
+  },
+  "ID": {
+    "individual": "https://tax.idaho.gov/taxes/income-tax/individual-income/individual-income-tax-rate-schedule/",
+    "corporate": "https://tax.idaho.gov/taxes/income-tax/business-income/guides-for-certain-businesses/income-tax-for-corporations/"
+  },
+  "IL": {
+    "individual": "https://tax.illinois.gov/research/taxinformation/income/individual.html",
+    "corporate": "https://tax.illinois.gov/research/taxrates/income.html"
+  },
+  "IN": {
+    "individual": "https://www.in.gov/dor/resources/tax-rates-and-reports/rates-fees-and-penalties/",
+    "corporate": "https://secure.in.gov/dor/resources/tax-rates-and-reports/rates-fees-and-penalties/"
+  },
+  "IA": {
+    "individual": "https://revenue.iowa.gov/press-release/2025-10-21/idr-announces-2026-individual-income-tax-and-interest-rates",
+    "corporate": "https://revenue.iowa.gov/news/2025-10-21/idr-issues-order-related-tax-year-2026-corporate-income-tax-rates"
+  },
+  "KS": {
+    "individual": "https://ksrevenue.gov/incomebook26.html",
+    "corporate": "https://ksrevenue.gov/corpbook26.html"
+  },
+  "KY": {
+    "individual": "https://revenue.ky.gov/Forms/42A804%20%28K-4%29%20%282026%29.pdf",
+    "corporate": "https://revenue.ky.gov/Business/Corporation-Income-and-Limited-Liability-Entity-Tax/Pages/default.aspx"
+  },
+  "LA": {
+    "individual": "https://revenue.louisiana.gov/individuals/general-resources/individual-income-tax/",
+    "corporate": "https://revenue.louisiana.gov/businesses/widely-used-tax-types/corporate-income-franchise-tax/"
+  },
+  "ME": {
+    "individual": "https://www1.maine.gov/revenue/sites/maine.gov.revenue/files/2026-05/ind_tax_rate_sched_2026_rev.pdf",
+    "corporate": "https://www.maine.gov/revenue/faq/corporate-income-tax"
+  },
+  "MD": {
+    "individual": "https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/legal-publications/facts/withholding-tax-facts-2026.pdf",
+    "corporate": "https://services.marylandcomptroller.gov/taxes/en/business-income-tax-information?id=kb_article_view&sysparm_article=KB0010043"
+  },
+  "MA": {
+    "individual": "https://www.mass.gov/info-details/massachusetts-4-surtax-on-taxable-income",
+    "corporate": "https://www.mass.gov/info-details/tax-rates"
+  },
+  "MI": {
+    "individual": "https://www.michigan.gov/treasury/reference/taxpayer-notices/2026/04/15/425-income-tax-rate-for-individuals-and-fiduciaries-in-2026-tax-year",
+    "corporate": "https://www.michigan.gov/en/taxes/business-taxes/cit"
+  },
+  "MN": {
+    "individual": "https://www.revenue.state.mn.us/minnesota-income-tax-rates-and-brackets",
+    "corporate": "https://www.revenue.state.mn.us/sites/default/files/2026-02/2024-tax-handbook-supplement-final.pdf"
+  },
+  "MS": {
+    "individual": "https://www.dor.ms.gov/general-information",
+    "corporate": "https://www.dor.ms.gov/business/business-tax-frequently-asked-questions"
+  },
+  "MO": {
+    "individual": "https://dor.mo.gov/forms/MO-1040ES_2026.pdf",
+    "corporate": "https://dor.mo.gov/taxation/business/registration/small-business/maintain/corporate.html"
+  },
+  "MT": {
+    "individual": "https://revenue.mt.gov/news/recent-news/HB-337",
+    "corporate": "https://revenue.mt.gov/taxes/corporate-income-tax"
+  },
+  "NE": {
+    "individual": "https://www.nebraskalegislature.gov/FloorDocs/109/PDF/Agencies/Revenue__Department_of/151_20261015-064317.pdf",
+    "corporate": "https://revenue.nebraska.gov/sites/default/files/doc/research/tax-expenditure/2026_Tax_Expenditure_Report.pdf"
+  },
+  "NV": {
+    "individual": "https://taxadmin.org/wp-content/uploads/resources/tax_rates/2026-state-individual-income-tax-rates.pdf",
+    "corporate": "https://tax.nv.gov/wp-content/uploads/2025/07/EXC-F025-COM-Tax-Return-7-1-18.pdf"
+  },
+  "NH": {
+    "individual": "https://taxadmin.org/wp-content/uploads/resources/tax_rates/2026-state-individual-income-tax-rates.pdf",
+    "corporate": "https://www.revenue.nh.gov/taxes-glance/business-taxes"
+  },
+  "NJ": {
+    "individual": "https://www.nj.gov/treasury/taxation/taxtables.shtml",
+    "corporate": "https://www.nj.gov/treasury/taxation/corp_over.shtml"
+  },
+  "NM": {
+    "individual": "https://www.tax.newmexico.gov/individuals/personal-income-tax-information-overview/",
+    "corporate": "https://www.tax.newmexico.gov/businesses/corporate-income-franchise-tax-overview/"
+  },
+  "NY": {
+    "individual": "https://www.tax.ny.gov/pdf/2026/inc/it2105i_2026.pdf",
+    "corporate": "https://www.tax.ny.gov/bus/ct/def_art9a.htm"
+  },
+  "NC": {
+    "individual": "https://www.ncdor.gov/taxes-forms/individual-income-tax/tax-rate-schedules",
+    "corporate": "https://www.ncdor.gov/taxes-forms/corporate-income-franchise-tax/corporate-income-and-franchise-tax-rates"
+  },
+  "ND": {
+    "individual": "https://www.tax.nd.gov/sites/www/files/documents/forms/individual/2025-iit/28709-form-nd-1es-2026.pdf",
+    "corporate": "https://www.tax.nd.gov/corporate-income-tax"
+  },
+  "OH": {
+    "individual": "https://tax.ohio.gov/individual/who-must-file/whats-new",
+    "corporate": "https://tax.ohio.gov/business/commercial-activity-tax"
+  },
+  "OK": {
+    "individual": "https://oklahoma.gov/content/dam/ok/en/tax/documents/resources/publications/software-developers/2026OTC-ELFHandbook.pdf",
+    "corporate": "https://oklahoma.gov/content/dam/ok/en/tax/documents/forms/businesses/corporate-income-tax/current/OW-8-ESC.pdf"
+  },
+  "OR": {
+    "individual": "https://www.oregon.gov/dor/forms/FormsPubs/publication-or-estimate_101-026_2026.pdf",
+    "corporate": "https://www.oregon.gov/DOR/programs/businesses/Pages/corp-requirements.aspx"
+  },
+  "PA": {
+    "individual": "https://www.pa.gov/agencies/revenue/resources/tax-rates/personal-income-tax-rates",
+    "corporate": "https://www.pa.gov/agencies/revenue/resources/tax-rates/corporation-tax-rates"
+  },
+  "RI": {
+    "individual": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-11/2026%20Tax%20Rate%20and%20Worksheets_d.pdf",
+    "corporate": "https://tax.ri.gov/tax-sections/corporate-tax"
+  },
+  "SC": {
+    "individual": "https://dor.sc.gov/news/information-about-h-4216",
+    "corporate": "https://dor.sc.gov/business-income-taxes/corporate/c-corporation"
+  },
+  "SD": {
+    "individual": "https://taxadmin.org/wp-content/uploads/resources/tax_rates/2026-state-individual-income-tax-rates.pdf",
+    "corporate": "https://dor.sd.gov/businesses/taxes/"
+  },
+  "TN": {
+    "individual": "https://taxadmin.org/wp-content/uploads/resources/tax_rates/2026-state-individual-income-tax-rates.pdf",
+    "corporate": "https://www.tn.gov/content/dam/tn/revenue/documents/tax_manuals/june-2025/Frachise-Excise-Tax-Manual.pdf"
+  },
+  "TX": {
+    "individual": "https://taxadmin.org/wp-content/uploads/resources/tax_rates/2026-state-individual-income-tax-rates.pdf",
+    "corporate": "https://comptroller.texas.gov/taxes/franchise/"
+  },
+  "UT": {
+    "individual": "https://tax.utah.gov/forms-pubs-revisions/",
+    "corporate": "https://tax.utah.gov/forms-pubs-revisions/"
+  },
+  "VT": {
+    "individual": "https://tax.vermont.gov/sites/tax/files/documents/IN-114-Instr-2026.pdf",
+    "corporate": "https://tax.vermont.gov/business/corporate-income-tax"
+  },
+  "VA": {
+    "individual": "https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2026-760-instructions.pdf",
+    "corporate": "https://www.tax.virginia.gov/corporation-income-tax"
+  },
+  "WA": {
+    "individual": "https://taxadmin.org/wp-content/uploads/resources/tax_rates/2026-state-individual-income-tax-rates.pdf",
+    "corporate": "https://dor.wa.gov/taxes-rates/business-occupation-tax"
+  },
+  "WV": {
+    "individual": "https://tax.wv.gov/Individuals/Pages/PersonalIncomeTaxReductionBill.aspx",
+    "corporate": "https://tax.wv.gov/Documents/Research/WestVirginiaStateTaxOverview.pdf"
+  },
+  "WI": {
+    "individual": "https://www.revenue.wi.gov/Pages/FAQS/pcs-taxrates.aspx",
+    "corporate": "https://www.revenue.wi.gov/Pages/FAQS/ise-crpginfo.aspx"
+  },
+  "WY": {
+    "individual": "https://taxadmin.org/wp-content/uploads/resources/tax_rates/2026-state-individual-income-tax-rates.pdf",
+    "corporate": "https://wyomingbusiness.org/why-wyoming/business-resources/"
+  },
+  "AS": {
+    "individual": "https://www.americansamoa.gov/tax-office",
+    "corporate": "https://www.americansamoa.gov/tax-office"
+  },
+  "GU": {
+    "individual": "https://www.guamtax.com/forms/index.html",
+    "corporate": "https://www.guamtax.com/forms/index.html"
+  },
+  "MP": {
+    "individual": "https://www.finance.gov.mp/division-forms/revenue-taxation/2026/f1040nmi--2026.pdf",
+    "corporate": "https://www.finance.gov.mp/forms.php"
+  },
+  "PR": {
+    "individual": "https://hacienda.pr.gov/sites/default/files/codigo_de_rentas_internas_2011_segun_enmendado_28.08.2026.pdf",
+    "corporate": "https://hacienda.pr.gov/sites/default/files/codigo_de_rentas_internas_2011_segun_enmendado_28.08.2026.pdf"
+  },
+  "VI": {
+    "individual": "https://bir.vi.gov/",
+    "corporate": "https://bir.vi.gov/"
+  }
+}

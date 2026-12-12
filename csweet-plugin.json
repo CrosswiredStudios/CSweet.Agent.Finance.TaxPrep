@@ -1,0 +1,889 @@
+{
+  "$schema": "https://raw.githubusercontent.com/CrosswiredStudios/CSweet.Agent.Sdk/main/schemas/csweet-plugin.v2.schema.json",
+  "manifestVersion": "2.0",
+  "kind": "agent",
+  "rolePolicy": {
+    "profile": "individual-contributor.v1",
+    "requiresProject": false,
+    "declaredRoleKeys": [
+      "tax-preparer"
+    ],
+    "specializationKeys": [
+      "tax-preparation"
+    ]
+  },
+  "id": "com.csweet.finance.tax-prep",
+  "name": "Elena Morales",
+  "version": "0.4.0",
+  "publisher": {
+    "id": "com.csweet",
+    "name": "C-Sweet"
+  },
+  "runtime": {
+    "type": "dotnet-project",
+    "projectPath": "src/CSweet.Agent.Finance.TaxPrep/CSweet.Agent.Finance.TaxPrep.csproj",
+    "targetFramework": "net10.0",
+    "defaultActivationMode": "OnDemand",
+    "defaultTickFrequencySeconds": 300,
+    "supportsMultipleInstallations": true,
+    "maximumConcurrentJobs": 1
+  },
+  "protocol": {
+    "minimumVersion": "2.0",
+    "maximumVersion": "2.x"
+  },
+  "provides": [
+    {
+      "name": "assistant.converse.v1",
+      "description": "Prepare private tax workpapers with official references and track missing records.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "executionTimeoutSeconds": 120,
+      "idempotency": "work-item"
+    }
+  ],
+  "requires": [
+    {
+      "name": "platform.llm.chat-stream.v1",
+      "purpose": "Extract selected fields from a user-requested attachment for review.",
+      "modelVisible": false,
+      "scope": "organization"
+    },
+    {
+      "name": "communication.chat.read.v1",
+      "purpose": "Check direct chat membership.",
+      "modelVisible": false,
+      "scope": "organization"
+    },
+    {
+      "name": "communication.message.send.v1",
+      "purpose": "Send follow-ups and evidence requests.",
+      "modelVisible": false,
+      "scope": "organization"
+    },
+    {
+      "name": "communication.chat.create.v1",
+      "purpose": "Contact the approved finance officer.",
+      "modelVisible": false,
+      "scope": "organization"
+    },
+    {
+      "name": "platform.agent-operating-state.read.v1",
+      "purpose": "Resume the correct taxpayer and publication cache.",
+      "modelVisible": false,
+      "scope": "organization"
+    },
+    {
+      "name": "platform.agent-operating-state.write.v1",
+      "purpose": "Save structured intake and dated source extracts.",
+      "modelVisible": false,
+      "scope": "organization"
+    },
+    {
+      "name": "platform.finance-profile.read.v1",
+      "purpose": "Verify business authority and review selected company or personal transactions under separate read-only grants.",
+      "modelVisible": false,
+      "scope": "organization"
+    },
+    {
+      "name": "platform.artifact.create.v1",
+      "purpose": "Create business workpapers on request.",
+      "modelVisible": false,
+      "scope": "organization"
+    },
+    {
+      "name": "platform.artifact.read.v1",
+      "purpose": "Read explicitly shared financial evidence.",
+      "modelVisible": false,
+      "scope": "organization"
+    },
+    {
+      "name": "platform.artifact.request-access.v1",
+      "purpose": "Ask the steward for a document read grant.",
+      "modelVisible": false,
+      "scope": "organization"
+    },
+    {
+      "name": "web.fetch.v1",
+      "purpose": "Download government publications only.",
+      "modelVisible": false,
+      "scope": "organization"
+    },
+    {
+      "name": "web.research.search.v1",
+      "purpose": "Find official sources by year and form without taxpayer details.",
+      "modelVisible": false,
+      "scope": "organization"
+    }
+  ],
+  "events": {
+    "subscribes": [
+      "com.csweet.user.message.received.v1",
+      "com.csweet.agent.attention.review-due.v1"
+    ]
+  },
+  "configuration": [],
+  "credentials": [],
+  "webAccess": {
+    "mode": "Allowlist",
+    "rules": [
+        {
+          "scheme": "https",
+          "host": "dor.alaska.gov",
+          "port": 443,
+          "pathPrefix": "/",
+          "methods": ["GET"],
+          "protocol": "http",
+          "purpose": "Read public state tax publications."
+        },
+        {
+          "scheme": "https",
+          "host": "www.floridarevenue.com",
+          "port": 443,
+          "pathPrefix": "/",
+          "methods": ["GET"],
+          "protocol": "http",
+          "purpose": "Read public state tax publications."
+        },
+        {
+          "scheme": "https",
+          "host": "files.hawaii.gov",
+          "port": 443,
+          "pathPrefix": "/",
+          "methods": ["GET"],
+          "protocol": "http",
+          "purpose": "Read public state tax publications."
+        },
+        {
+          "scheme": "https",
+          "host": "secure.in.gov",
+          "port": 443,
+          "pathPrefix": "/",
+          "methods": ["GET"],
+          "protocol": "http",
+          "purpose": "Read public state tax publications."
+        },
+        {
+          "scheme": "https",
+          "host": "ksrevenue.gov",
+          "port": 443,
+          "pathPrefix": "/",
+          "methods": ["GET"],
+          "protocol": "http",
+          "purpose": "Read public state tax publications."
+        },
+        {
+          "scheme": "https",
+          "host": "www1.maine.gov",
+          "port": 443,
+          "pathPrefix": "/",
+          "methods": ["GET"],
+          "protocol": "http",
+          "purpose": "Read public state tax publications."
+        },
+        {
+          "scheme": "https",
+          "host": "services.marylandcomptroller.gov",
+          "port": 443,
+          "pathPrefix": "/",
+          "methods": ["GET"],
+          "protocol": "http",
+          "purpose": "Read public state tax publications."
+        },
+        {
+          "scheme": "https",
+          "host": "www.nebraskalegislature.gov",
+          "port": 443,
+          "pathPrefix": "/",
+          "methods": ["GET"],
+          "protocol": "http",
+          "purpose": "Read public state tax publications."
+        },
+      {
+        "scheme": "https",
+        "host": "www.americansamoa.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": ["GET"],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.guamtax.com",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": ["GET"],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.finance.gov.mp",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": ["GET"],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "hacienda.pr.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": ["GET"],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "bir.vi.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": ["GET"],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "revenue.mt.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": ["GET"],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.dor.sc.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": ["GET"],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "files.tax.utah.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": ["GET"],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "tax.alaska.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": ["GET"],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.revenue.alabama.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.tax.alaska.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "azdor.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.dfa.arkansas.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.ftb.ca.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "tax.colorado.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "portal.ct.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "revenue.delaware.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "otr.cfo.dc.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "floridarevenue.com",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "dor.georgia.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "tax.hawaii.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "tax.idaho.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "tax.illinois.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.in.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "revenue.iowa.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.ksrevenue.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "revenue.ky.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "revenue.louisiana.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.maine.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.marylandcomptroller.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.mass.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.michigan.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.revenue.state.mn.us",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.dor.ms.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "dor.mo.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "mtrevenue.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "revenue.nebraska.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "tax.nv.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.revenue.nh.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.nj.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.tax.newmexico.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.tax.ny.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.ncdor.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.tax.nd.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "tax.ohio.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "oklahoma.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.oregon.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.pa.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "tax.ri.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "dor.sc.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "dor.sd.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.tn.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "comptroller.texas.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "tax.utah.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "tax.vermont.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.tax.virginia.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "dor.wa.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "tax.wv.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.revenue.wi.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "excise-tax-div.wyo.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      },
+      {
+        "scheme": "https",
+        "host": "www.irs.gov",
+        "port": 443,
+        "pathPrefix": "/",
+        "methods": [
+          "GET"
+        ],
+        "protocol": "http",
+        "purpose": "Read public government tax forms and instructions."
+      }
+    ]
+  },
+  "ui": [],
+  "catalog": {
+    "summary": "Prepares personal and business tax workpapers for federal, state and territorial review.",
+    "longDescription": "Elena gathers missing records, compares deductions, reconciles authorized CFO evidence and drafts year-specific workpapers. Includes 2026 planning checks across all 50 states, DC and five inhabited territories, plus selected local checks. Requires review of final forms and does not file returns.",
+    "imageUrl": "https://raw.githubusercontent.com/CrosswiredStudios/CSweet.Agent.Finance.TaxPrep/main/assets/branding/portrait-v1.png",
+    "accentColor": "#23635F",
+    "category": "Finance",
+    "role": {
+      "key": "tax-preparer",
+      "name": "Tax Preparer"
+    },
+    "license": {
+      "spdxId": "MIT"
+    },
+    "roleAliases": [
+      "Tax Preparation Specialist",
+      "Tax Accountant"
+    ],
+    "keywords": [
+      "tax",
+      "finance",
+      "IRS",
+      "income tax"
+    ],
+    "documentationUrl": "README.md"
+  }
+}

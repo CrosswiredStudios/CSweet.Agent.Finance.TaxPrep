@@ -8,12 +8,13 @@ public partial class IntakeTests
 {
     int downloads;
     string? search;
-    void Web(string title, bool redirect = false, bool truncated = false, string? finalUrlOverride = null)
+    void Web(string title, bool redirect = false, bool truncated = false, string? finalUrlOverride = null, string? californiaTitle = null)
     {
         platform.RegisterCapability<JsonElement, object>(WebCapabilities.Fetch, (r, _) =>
         {
             downloads++;
             var url = r.GetProperty("url").GetString()!;
+            var heading = new Uri(url).Host == "www.ftb.ca.gov" ? californiaTitle ?? title : title;
             Assert.StartsWith("https://", url);
             Assert.Equal("GET", r.GetProperty("method").GetString());
             return Task.FromResult<object>(new
@@ -22,13 +23,13 @@ public partial class IntakeTests
                 finalUrl = redirect ? "https://invalid.example/" : finalUrlOverride ?? url,
                 contentType = "text/html",
                 truncated,
-                body = Encoding.UTF8.GetBytes($"<html><title>{title}</title><main>For this edition, check the standard deduction in the annual instructions. Keep records relating to the tax return with the taxpayer.<script>secret</script></main></html>")
+                body = Encoding.UTF8.GetBytes($"<html><title>{heading}</title><main>For this edition, check the standard deduction in the annual instructions. Keep records relating to the tax return with the taxpayer.<script>secret</script></main></html>")
             });
         });
         platform.RegisterCapability<WebSearchRequest, WebSearchResult>(ResearchCapabilities.Search, (r, _) =>
         {
             search = r.Query;
-            return Task.FromResult(new WebSearchResult([new("Distractor", "https://example.org/example", ""), new("Forms", "https://www.mass.gov/2025-individual-tax", "")], []));
+            return Task.FromResult(new WebSearchResult([new("Distractor", "https://example.org/example", ""), new("Forms", "https://www.mass.gov/forms", "")], []));
         });
     }
 
@@ -99,7 +100,7 @@ public partial class IntakeTests
     [Fact]
     public async Task PrepareChecksBothEditionsAndAvoidsRefetchingOnRestart()
     {
-        Web("2025 Form 1040 individual income tax instructions");
+        Web("2025 Form 1040 individual income tax instructions", californiaTitle: "2025 California 540 personal income tax booklet");
         await Say("personal 2025");
         await Say("states CA");
         var response = await Say("prepare");

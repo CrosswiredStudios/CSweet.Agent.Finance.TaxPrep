@@ -47,7 +47,7 @@ internal static class Library
     };
 
     private sealed record Download(int StatusCode, string FinalUrl, string ContentType, byte[] Body, bool Truncated);
-    private sealed record Source(string Url, string Digest, DateTimeOffset Fetched, bool Partial, byte[] Content)
+    private sealed record Source(string Url, string Digest, DateTimeOffset Fetched, bool Partial, byte[] Content, bool Instructions = false)
     {
         internal string ReadText()
         {
@@ -95,6 +95,20 @@ internal static class Library
     }
     private static string Id(string jurisdiction, int year, ReturnFile file) => $"{year}.{jurisdiction}.{Kind(file)}";
     private static string Key(string id) => "tax.library." + id;
+
+    internal static async Task<(string Detail, bool Complete)> CheckEditionAsync(
+        AgentRuntimeContext c, ReturnFile file, string area, DateTimeOffset now, CancellationToken ct)
+    {
+        var id = Id(area, file.Year, file);
+        var stored = await c.Platform.ReadOperatingStateAsync<Source>(Key(id), ct);
+        if (stored == null || !Allowed(stored.Payload.Url, area))
+            return ($"Missing {id} instructions. Use “fetch {area}” and verify [official forms]({Authorities[area]}).", false);
+        var s = stored.Payload;
+        string? issue = !s.Instructions ? "Annual instructions unverified" :
+            s.Partial ? "Only an excerpt is cached" :
+            s.Fetched > now || now - s.Fetched > TimeSpan.FromDays(30) ? "Edition needs refreshing" : null;
+        return (Cite(id, s) + (issue == null ? "" : $" · {issue}. Use “refresh {area}” and check the full publication."), issue == null);
+    }
     private static readonly string Scope = "Federal planning tables for 2025 and 2026. 2026 ordinary rate or alternative-tax checks for 50 states and DC. 2026 territory comparisons for AS, GU, MP, PR and VI. Local checks for NYC, Philadelphia earnings, Maryland counties and Indiana withholding. Other local rates need review. 2025 resident checks · " + string.Join(", ", Rates.Keys) + " (CA above 100,000 and MS single only) · general C corporations " + string.Join(", ", Corporate.Keys) + ". Verify final editions and liability on official forms before filing. Downloads add evidence only.";
 
     internal static async Task<string> CoverageAsync(AgentRuntimeContext c, CancellationToken ct)
@@ -201,6 +215,10 @@ internal static class Library
         // an older booklet must not make it eligible for the following tax year.
         if (Regex.Match(result.FinalUrl, @"--(20\d{2})\.pdf").Groups[1] is { Success: true } archived &&
             archived.Value != year.ToString()) return null;
+        if (area != "US" && Regex.Match(new Uri(result.FinalUrl).AbsolutePath,
+                @"/(?:forms/)?(20\d{2})(?:-(?:individual|personal|corporate|business|540|income)-|/[^/]+(?:\.pdf|\.htm[l]?)$)",
+                RegexOptions.IgnoreCase).Groups[1] is { Success: true } pathYear &&
+            pathYear.Value != year.ToString()) return null;
         if (publication == null && Regex.Match(title, @"\b20\d{2}\b") is { Success: true } firstYear &&
             firstYear.Value != year.ToString()) return null;
         if (publication == "f1040s1a")
@@ -220,11 +238,11 @@ internal static class Library
         {
             var match = file.Form switch
             {
-                "1120" => @"\b1120(?![- ]?S\b)\b",
+                "1120" => @"\b1120(?![-‑–][a-z]| S\b)\b",
                 "1120s" => @"\b1120[- ]?S\b",
                 "1065" => @"\b1065\b",
                 "1040sc" => @"\bschedule C\b",
-                _ => @"\b1040(?![- ]?(?:NR|SS|ES|X|PR)\b)\b"
+                _ => @"\b1040(?![-‑–][a-z]| (?:NR|SS|ES|X|PR)\b)\b"
             };
             // IRS HTML editions can have a title like "1040 (2025)" and
             // put the instruction identifier only in the canonical path.
@@ -235,6 +253,20 @@ internal static class Library
         else if (file.Business
             ? !Regex.IsMatch(title, @"corporat|business|franchise|partnership|pass.through|entity", RegexOptions.IgnoreCase)
             : Regex.IsMatch(title, @"corporat|franchise|partnership|pass.through", RegexOptions.IgnoreCase)) return null;
+        // A research source can be useful without qualifying as annual instructions.
+        // Leave older cache entries unverified until the next successful refresh.
+        bool Has(string pattern) => Regex.IsMatch(title, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        bool instructions = publication == null &&
+            !Has(@"\b(estimated|quarterly|vouchers?|withholding|extensions?|amended|updates?|supplement|nonresident|part.year)\b") &&
+            (area == "US" || Has(@"\b(instructions?|booklet)\b") && (file.Form switch
+            {
+                "1040" => Has(@"\b(individual|personal|resident|540|IT-?201)\b") && !Has(@"\b1040\b"),
+                "1120" => Has(@"corporat") && !Has(@"\bS[ -]corp|pass.through|partnership|1120-?S\b"),
+                "1120s" => Has(@"\bS[ -]corp|1120-?S\b"),
+                "1065" => Has(@"partnership|1065"),
+                "1040sc" => Has(@"sole propriet|schedule C\b"),
+                _ => false
+            }));
         // The platform limits a serialized checkpoint to 128,000 characters, including base64 overhead.
         int length = Math.Min(340000, text.Length);
         while (length >= 100)
@@ -243,7 +275,7 @@ internal static class Library
             using (var stream = new BrotliStream(buffer, CompressionLevel.Optimal, true))
                 stream.Write(Encoding.UTF8.GetBytes(text[..length]));
             if (buffer.Length < 85000)
-                return new(result.FinalUrl, Convert.ToHexString(SHA256.HashData(result.Body)), now, length < text.Length, buffer.ToArray());
+                return new(result.FinalUrl, Convert.ToHexString(SHA256.HashData(result.Body)), now, length < text.Length, buffer.ToArray(), instructions);
             length = length * 3 / 4;
         }
         return null;
@@ -293,7 +325,14 @@ internal static class Library
             try { return await ReadAsync(c, url, area, year, file, publication, now, ct); }
             catch (Exception e) when (!ct.IsCancellationRequested && e is not OutOfMemoryException) { return null; }
         }
-        foreach (var url in Candidates(area, year, file, publication)) if (await Try(url) is { } known) return known;
+        Source? background = null;
+        var attempted = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var url in Candidates(area, year, file, publication))
+        {
+            if (!attempted.Add(url) || await Try(url) is not { } known) continue;
+            if (publication != null || known.Instructions && !known.Partial) return known;
+            if (background == null || known.Instructions) background = known;
+        }
         var site = new Uri(Authorities[area]).Host;
         string track = file.Business ? file.Entity + " business" : "individual";
         try
@@ -301,11 +340,15 @@ internal static class Library
             var topic = publication == "f1040s1a" ? "IRS Schedule 1-A Additional Deductions" :
                 publication != null ? $"IRS publication {publication}" : $"{track} income tax instructions " + (area == "US" ? file.Form : "");
             var result = await c.Platform.Research.SearchAsync(new($"site:{site} {year} {topic}", 6), ct);
-            foreach (var url in result.Results.Select(x => x.Url).Where(x => Allowed(x, area)).Distinct().Take(2))
-                if (await Try(url) is { } found) return found;
+            foreach (var url in result.Results.Select(x => x.Url).Where(x => Allowed(x, area) && attempted.Add(x)).Take(2))
+            {
+                if (await Try(url) is not { } found) continue;
+                if (publication != null || found.Instructions && !found.Partial) return found;
+                if (background == null || found.Instructions) background = found;
+            }
         }
         catch (PlatformCapabilityException) { }
-        return null;
+        return background;
     }
 
     internal static async Task<string> PrepareAsync(AgentRuntimeContext c, ReturnFile file, DateTimeOffset now, Guid turn, CancellationToken ct)
@@ -370,6 +413,9 @@ internal static class Library
             Source? fresh = null;
             try { fresh = await DiscoverAsync(c, area, year, file, publication, now, timeout.Token); }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
+            if (publication == null && source?.Instructions == true &&
+                (fresh?.Instructions != true || !source.Partial && fresh.Partial))
+                fresh = null;
             if (fresh == null)
             {
                 warning = $"No matching {year} publication was confirmed. Check [{area} authority]({Authorities[area]}) and research grants. ";

@@ -2,6 +2,14 @@
 
 Elena prepares US calendar-year income tax workpapers for human review. She keeps individual and business interviews separate, requests missing information and checks financial evidence. She does not file, sign, pay, amend, provide an audit opinion or guarantee a refund.
 
+## Check a return before review
+
+In a private interview, open the case with `personal 2026` or `business 2026`. Use `check return` to see unanswered questions, W-2 issues, missing or outdated instructions and worksheet differences. Use `check return US` or `check return PA` to narrow the review. The check reads the current case and cached publications. It never changes an answer, downloads a document, signs a return or sends a filing.
+
+* Run `questions` to continue intake. Use `prepare` to work through missing editions or `fetch PA` for a specific jurisdiction. Use `refresh PA` for older caches or when annual instructions become available. Research pages, partial excerpts and estimated-tax materials can still be useful. They do not establish a complete annual edition. Verify the exact forms, tax year, effective dates and supporting schedules with the authority.
+* For a 2026 full-year resident or general C corporation, enter the state worksheet's taxable base, credits, additional tax and independently calculated liability. Enter zero only after verification. Review differences over one dollar. A match does not establish eligibility, legal accuracy, a refund or filing readiness.
+* If federal starting amounts, additions, reductions and an allocation percentage were provided, compare the resulting amount with the entered base. Check the jurisdiction's actual ordering and special rules. Review separate territory, local, part-year, nonresident, pass-through and alternative tax obligations independently.
+
 ## Try a personal case
 
 After installing the reviewed release in C-Sweet, open a direct chat with Elena. Use synthetic amounts for the first trial. Send one line per message.

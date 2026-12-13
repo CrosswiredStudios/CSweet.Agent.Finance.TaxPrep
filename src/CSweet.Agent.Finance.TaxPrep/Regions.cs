@@ -99,35 +99,48 @@ internal sealed partial class ReturnFile
             if (Business) AlternativeBusiness(output, code, sheet);
             return;
         }
-        var filing = sheet.Filing == "" ? Filing : sheet.Filing;
-        if (!lines.TryGetValue("base", out var basis) || !Business && filing == "") return;
-        decimal result;
-        if (Business)
-        {
-            decimal? entire = lines.TryGetValue("entire", out var net) ? net : null;
-            if (code == "NJ" && entire == null) return;
-            result = Corporate2026(code, basis, entire);
-        }
-        else result = Resident2026(code, filing, basis);
-        output.AppendLine($"2026 {(Business ? "general C corporation" : filing)} rate check · {Money(result)}. " +
+        var check = RateCheck(code, sheet);
+        if (check == null) return;
+        output.AppendLine($"2026 {(Business ? "general C corporation" : check.Filing)} rate check · {Money(check.Regular)}. " +
             "Before credits, special adjustments, alternative bases, minimums and final table rounding.");
-        if (!Business && code is "NY" or "CT")
+        if (check.Adjusted == null)
         {
-            if (!lines.TryGetValue("agi", out var agi) || agi < basis)
-            {
-                output.AppendLine("Confirm state AGI and taxable income before computing recapture or applying credits.");
-                return;
-            }
-            result = code == "CT" ? result + ConnecticutAdjustment(agi, filing) : NewYorkRecapture(agi, basis, filing, result);
-            output.AppendLine($"Tax including rate phase-out and recapture · {Money(result)} before credits.");
+            output.AppendLine("Confirm state AGI and taxable income before computing recapture or applying credits.");
+            return;
         }
-        if (lines.TryGetValue("credits", out var credits) && lines.TryGetValue("additional", out var other))
+        if (!Business && code is "NY" or "CT")
+            output.AppendLine($"Tax including rate phase-out and recapture · {Money(check.Adjusted.Value)} before credits.");
+        if (check.Modeled is decimal modeled)
         {
-            var modeled = Math.Max(0, result - credits) + other;
             output.AppendLine($"Provisional after supplied credits and additional taxes · {Money(modeled)}.");
             if (lines.TryGetValue("tax", out var reviewed) && Math.Abs(reviewed - modeled) > 1)
                 output.AppendLine($"Review {Money(Math.Abs(reviewed - modeled))} difference against the official worksheet.");
         }
+    }
+
+    private sealed record RegionalCheck(string Filing, decimal Regular, decimal? Adjusted, decimal? Modeled);
+
+    private RegionalCheck? RateCheck(string code, StateSheet sheet)
+    {
+        var lines = sheet.Lines;
+        var filing = sheet.Filing == "" ? Filing : sheet.Filing;
+        if (Year != 2026 || Territory(code) || Alternative(code, Business) ||
+            (Business ? Form != "1120" || sheet.Scope != "nexus" : sheet.Scope != "resident" || filing == "") ||
+            !lines.TryGetValue("base", out var basis)) return null;
+        decimal? entire = lines.TryGetValue("entire", out var net) ? net : null;
+        if (Business && code == "NJ" && entire == null) return null;
+        var regular = Business ? Corporate2026(code, basis, entire) : Resident2026(code, filing, basis);
+        var adjusted = regular;
+        if (!Business && code is "NY" or "CT")
+        {
+            if (!lines.TryGetValue("agi", out var agi) || agi < basis)
+                return new(filing, regular, null, null);
+            adjusted = code == "CT" ? regular + ConnecticutAdjustment(agi, filing)
+                : NewYorkRecapture(agi, basis, filing, regular);
+        }
+        decimal? modeled = lines.TryGetValue("credits", out var credits) && lines.TryGetValue("additional", out var other)
+            ? Math.Max(0, adjusted - credits) + other : null;
+        return new(filing, regular, adjusted, modeled);
     }
 
     private static void AlternativeBusiness(StringBuilder output, string code, StateSheet sheet)

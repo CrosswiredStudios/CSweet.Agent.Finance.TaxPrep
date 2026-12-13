@@ -9,7 +9,7 @@ internal sealed partial class ReturnFile
     internal string WageWorksheet()
     {
         const string scope = "The 1040 worksheet covers only personal 2026 single or joint W-2-only cases with the standard deduction and no additional items. Use “check return” for a broader review.";
-        if (Business || Year != 2026 || Family != null || Interests.Count > 0) return scope;
+        if (Business || Year != 2026 || Family != null || Interests.Count > 0 || Medicare != null || Investment != null) return scope;
         if (PendingW2 != null) return "Confirm or discard the pending form before exporting. Use “review w2s”.";
         if (ConfirmedW2.Count == 0) return "No confirmed W-2s. Use “w2” for redacted intake or enter box 1 and box 2 from each original directly in Finance → Tax prep.";
         if (ConfirmedW2.Count > 20 || ConfirmedW2.Any(f => !Valid(f.Boxes) || f.Boxes.Wages <= 0 ||

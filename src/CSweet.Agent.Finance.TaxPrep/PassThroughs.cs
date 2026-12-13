@@ -35,6 +35,8 @@ internal sealed partial class ReturnFile
         public decimal Earnings { get; init; }
         public decimal? AllowedOrdinary { get; set; }
         public decimal? AllowedRental { get; set; }
+        public string OrdinaryTreatment { get; set; } = "";
+        public string RentalTreatment { get; set; } = "";
         public bool Confirmed { get; set; }
         internal bool NeedsLimits => Ordinary < 0 && AllowedOrdinary == null || Rental < 0 && AllowedRental == null;
         internal decimal Net => (Ordinary < 0 ? -AllowedOrdinary.GetValueOrDefault() : Ordinary) +
@@ -52,6 +54,7 @@ internal sealed partial class ReturnFile
         Enter “guaranteed AMOUNT” for partnership line 10, already included in expenses. Verify actual allocations, separately stated items, distributions and capital accounts. Never use an ownership percentage as a substitute for the partner agreement.
         """;
     private const string InterestHelp = """
+        To allocate Schedule E Part II enter “k1 north primary treatment nonpassive passive” after entering the K-1. Select passive or nonpassive for boxes 1 and 2 respectively. Empty boxes do not affect totals. Use only if all guaranteed payments belong in column k. Verify limitations first and confirm again.
         On a personal 2026 case use one alias per entity and primary or spouse per recipient. Example “k1 north primary 1065 12000 0 500 12500”. After 1065 enter box 1, box 2, box 4c and the reviewed Schedule SE line 2 contribution from box 14 code A after adjustments. Use signed amounts for losses. For an S corporation use “k1 south spouse 1120s 6000 0 0 0”.
         Review each final K-1, associated activities, basis, at-risk rules, passive limits, guaranteed payments, other boxes, QBI and state differences. Do not duplicate amounts in other income, property or trade worksheets. If other items cannot be accounted for, leave this unconfirmed. Use “k1 north primary confirm” or “k1 north primary remove”.
         """;
@@ -97,6 +100,13 @@ internal sealed partial class ReturnFile
             var prior = Interests.GetValueOrDefault(key);
             if (w is [_, _, _, "remove"] && prior != null) Interests.Remove(key);
             else if (w[2] == "spouse" && Filing != "joint") return "Spouse entries require confirmed joint filing status.";
+            else if (w is [_, _, _, "treatment", "passive" or "nonpassive", "passive" or "nonpassive"] && prior != null)
+            {
+                if (prior.NeedsLimits) return "Review each allowed loss first. See “questions”.";
+                prior.OrdinaryTreatment = w[4];
+                prior.RentalTreatment = w[5];
+                prior.Confirmed = false;
+            }
             else if (w is [_, _, _, "confirm"] && prior != null)
             {
                 if (prior.NeedsLimits) return "Review each allowed loss first. See “questions”.";
@@ -108,6 +118,7 @@ internal sealed partial class ReturnFile
             {
                 prior.AllowedOrdinary = a;
                 prior.AllowedRental = b;
+                prior.OrdinaryTreatment = prior.RentalTreatment = "";
                 prior.Confirmed = false;
             }
             else if (w.Length == 8 && w[3] is "1065" or "1120s" && Signed(w[4], out var ordinary)

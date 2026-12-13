@@ -33,7 +33,7 @@ public class PublicationTableTests
                 for (int i = 0; i < 4; i++)
                 {
                     decimal expected = decimal.Parse(row.Groups[i + 3].Value);
-                    decimal actual = ReturnFile.OrdinaryTax(start, columns[i]);
+                    decimal actual = ReturnFile.OrdinaryTax(start, columns[i], year);
                     Assert.True(actual == expected, $"{year} {start}–{end} col {i} · table {expected}, got {actual}");
                 }
                 intervals.TryAdd(start, end);

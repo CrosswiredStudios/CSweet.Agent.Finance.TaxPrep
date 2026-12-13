@@ -7,7 +7,7 @@ namespace CSweet.Agent.Finance.TaxPrep;
 public sealed partial class TaxPreparer : CSweetAgentBase
 {
     public override string AgentId => "com.csweet.finance.tax-prep";
-    public override string Version => "0.11.0";
+    public override string Version => "0.12.0";
     private const string Help = "Start with “personal 2026” or “business 2026”. Include the tax year. Use “status”, “questions”, “savings”, “draft”, “sources” or “help”. Keep SSNs, EINs, credentials, addresses and bank numbers out of chat.";
     private const string Commands = """
         Answer one question at a time or use the field names from “questions”. Repeat a field to correct it. Enter 0 only when verified.
@@ -17,6 +17,7 @@ public sealed partial class TaxPreparer : CSweetAgentBase
         • “filing packet” reviews schedules, open items and filing routes. Use “form drafts” for 2026 individual or partnership review PDFs in Finance after checking records. Never paste a full return.
         • For 2026 use “family” for dependent credits or “k1” for a partner's share.
         • Use “payments” for withholding and estimates or “deductions” for itemized partnership expenses.
+        • For 2026 use “surtaxes” for Medicare and investment income, “resident” for state reconciliation and “llctax” for a regular California LLC.
         • “business 2026 north” opens a separate case for one entity using an alias. “business 2026” selects the original business case. Use “cases” to list your cases.
         • “states CA NV”, “filing single”, “wages 50000”, “paid 4300”
         • “w2” explains private image review. Redact identifiers first. Follow the confirmation instructions or use “discard w2”. “review w2s” compares confirmed totals by jurisdiction. “clear w2s” removes confirmed forms, wages and paid.
@@ -109,7 +110,9 @@ public sealed partial class TaxPreparer : CSweetAgentBase
         if (scoped.Success) input = scoped.Groups[3].Value.Trim();
         string text = input.TrimEnd('.', '!', '?').ToLowerInvariant();
         text = Regex.Replace(text, @"\bw[-‑]2\b", "w2");
-        if (text == "help") return Help + "\n" + Commands;
+        if (text == "help") return Help + "\n" + Commands + "\nUse “rule years” to check installed calculations.";
+        if (text == "rule years") return "Installed calculation editions · " + string.Join(", ", TaxEdition.Years.Select(year =>
+            $"{year} revision {TaxEdition.For(year).Revision}")) + ". Only supported programs apply. Downloaded publications do not activate calculations or authorize filing.";
         if (text is "years" or "coverage") return await Library.CoverageAsync(c, ct);
         var key = Key(owner, chat);
         var state = await c.Platform.ReadOperatingStateAsync<FileSet>(key, ct);
@@ -213,6 +216,8 @@ public sealed partial class TaxPreparer : CSweetAgentBase
         else if (text == "filing packet") return file.FilingPacket(now);
         else if (text == "form drafts") return file.FormDrafts();
         else if (text is "deductions" or "payments") return ReturnFile.DetailHelp(text);
+        else if (text is "medicare" or "niit" or "surtaxes") return ReturnFile.SurtaxHelp;
+        else if (text is "resident" or "llctax") return ReturnFile.StateCalculationHelp;
         else if (text is "family" or "k1" or "partner") return file.OrganizerHelp(text);
         else if (text == "filing options" || text.StartsWith("filing options ", StringComparison.Ordinal))
             return file.FilingOptions(now, text["filing options".Length..].Trim().ToUpperInvariant());
@@ -264,6 +269,8 @@ public sealed partial class TaxPreparer : CSweetAgentBase
             var error = file.Answer(text);
             if (error != null) return error;
             result = file.Status();
+            if (text.StartsWith("resident ") || text.StartsWith("llctax "))
+                result += "\n" + file.CalculationSummary(text.StartsWith("llctax ") ? "CA" : text.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1].ToUpperInvariant());
             if (text.StartsWith("family ") || text.StartsWith("k1 ") || text.StartsWith("partner "))
                 result += "\n" + file.OrganizerStatus();
         }

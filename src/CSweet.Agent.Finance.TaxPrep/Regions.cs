@@ -83,13 +83,13 @@ internal sealed partial class ReturnFile
             "Check 2026 Schedule IW, Schedule R sourcing, each member's Schedule K-1 (568), nonconsenting nonresident tax and elective pass-through tax separately.");
         if (!sheet.Lines.TryGetValue("revenue", out decimal amount)) { output.AppendLine(CaliforniaIncome); return; }
         var income = decimal.Round(amount, 0, MidpointRounding.AwayFromZero);
-        decimal fee = income switch { < 250000 => 0, < 500000 => 900, < 1000000 => 2500, < 5000000 => 6000, _ => 11790 };
+        decimal fee = CaliforniaFee(income);
         output.AppendLine($"Form 568 · California total income rounded {Money(income)} · " +
             $"[line 2 fee](https://www.ftb.ca.gov/forms/2026/2026-3536.pdf) {Money(fee)} · " +
-            $"[regular annual tax](https://www.ftb.ca.gov/forms/2026/2026-3522.pdf) {Money(800)} · combined {Money(800 + fee)}.");
+            $"[regular annual tax](https://www.ftb.ca.gov/forms/2026/2026-3522.pdf) {Money(California.AnnualTax)} · combined {Money(California.AnnualTax + fee)}.");
         output.AppendLine("Reconcile FTB 3522 and 3536 payments once. Check exceptions, prior estimates, penalties and interest. The amounts above do not replace reviewed liability.");
-        if (sheet.Lines.TryGetValue("tax", out var reviewed) && reviewed != 800 + fee)
-            output.AppendLine($"Explain the difference of {Money(Math.Abs(reviewed - 800 - fee))} from the reviewed California liability.");
+        if (sheet.Lines.TryGetValue("tax", out var reviewed) && reviewed != California.AnnualTax + fee)
+            output.AppendLine($"Explain the difference of {Money(Math.Abs(reviewed - California.AnnualTax - fee))} from the reviewed California liability.");
     }
 
     private void RegionalDraft(StringBuilder output, string code, StateSheet sheet)
@@ -154,6 +154,7 @@ internal sealed partial class ReturnFile
         decimal? entire = lines.TryGetValue("entire", out var net) ? net : null;
         if (Business && code == "NJ" && entire == null) return null;
         var regular = Business ? Corporate2026(code, basis, entire) : Resident2026(code, filing, basis);
+        if (code == "CA" && !Business && sheet.Calculation != null) regular = CaliforniaTax(filing, basis);
         var adjusted = regular;
         if (!Business && code is "NY" or "CT")
         {

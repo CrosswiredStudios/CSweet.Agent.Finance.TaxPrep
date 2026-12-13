@@ -16,6 +16,7 @@ internal sealed partial class ReturnFile
     public Dictionary<string, decimal> Comparison { get; set; } = [];
     public string[] Flags { get; set; } = [];
     public bool RecordsChecked { get; set; }
+    public string? ReviewedRules { get; set; }
     public bool Paused { get; set; }
     public DateTimeOffset NextContact { get; set; }
     public Guid? Request { get; set; }
@@ -46,6 +47,7 @@ internal sealed partial class ReturnFile
         public bool WageReviewPending { get; set; }
         public bool WageLiabilityPending { get; set; }
         public bool CaliforniaReviewPending { get; set; }
+        public StateCalculation? Calculation { get; set; }
         public bool WageDifferenceChecked { get; set; }
         internal void InvalidateWageReview()
         {
@@ -128,6 +130,7 @@ internal sealed partial class ReturnFile
     private IEnumerable<(string Key, string Prompt)> Missing()
     {
         if (PendingW2 != null) yield return ("w2", Confirmation);
+        foreach (var q in SurtaxQuestions()) yield return q;
         if (PaymentReviewPending) yield return ("payments", "The W-2 inputs changed. Review each component again with “payments” or replace the combined total using “paid AMOUNT”.");
         if (WageMismatch) yield return ("w2", "Resolve conflicting wages and paid totals, or use “clear w2s” to remove the forms and both amounts.");
         if (WageCodes.Except(States.Keys).Any()) yield return ("states", RestoreWageStates());
@@ -153,6 +156,7 @@ internal sealed partial class ReturnFile
             if (s.Scope == "") yield return ("state " + code, Business ? "Enter nexus, review or exempt after checking the state filing rules." :
                 "Enter resident, nonresident, part-year, review or exempt after checking filing rules.");
             if (s.Scope is "exempt") continue;
+            if (StateCalculationIssue(code, s) is string issue) yield return ("state " + code, issue);
             if (s.Scope is "review") yield return ("state " + code, "Confirm the filing obligation with the authority.");
             bool general = Year != 2026 || !(Territory(code) || Alternative(code, Business));
             bool caPartnership = Year == 2026 && code == "CA" && Form == "1065" && s.Scope == "nexus";
@@ -186,7 +190,9 @@ internal sealed partial class ReturnFile
             else if (!s.Lines.ContainsKey("paid")) yield return ("state " + code + " paid", "Total state withholding, payments and refundable credits?");
         }
         foreach (var q in MissingLocal()) yield return q;
-        if (!RecordsChecked) yield return ("records", (LossReviewPending ? "Recheck allowed losses, passive limits and carryovers across activities. " : "") +
+        if (RecordsChecked && TaxEdition.Years.Contains(Year) && ReviewedRules != Edition.Fingerprint)
+            yield return ("records", "Tax rules changed since review. Reconcile the new draft before saying “records checked” again.");
+        else if (!RecordsChecked) yield return ("records", (LossReviewPending ? "Recheck allowed losses, passive limits and carryovers across activities. " : "") +
             "Have you checked the full year against supporting records, applicable local taxes and prior returns? Say “records checked” after verification.");
     }
     internal string? Next()
@@ -201,12 +207,19 @@ internal sealed partial class ReturnFile
 
     internal string? Answer(string text)
     {
+        if (text.StartsWith("medicare ") || text.StartsWith("niit ")) return AnswerSurtax(text);
+        if (text.StartsWith("resident ") || text.StartsWith("llctax ")) return AnswerStateCalculation(text);
         if (text.StartsWith("payments ") || text.StartsWith("deductions ")) return AnswerDetail(text);
         if (Regex.IsMatch(text, @"^(rental|trade)( |$)")) return ChangeActivity(text);
         if (text.StartsWith("family ")) return AnswerFamily(text);
         if (text.StartsWith("k1 ") || text.StartsWith("partner ")) return AnswerOwnership(text);
         if (text.StartsWith("local ")) return RecordLocal(text);
-        if (text == "records checked") { RecordsChecked = true; return null; }
+        if (text == "records checked")
+        {
+            ReviewedRules = TaxEdition.Years.Contains(Year) ? Edition.Fingerprint : null;
+            RecordsChecked = true;
+            return null;
+        }
         var keys = Fields().Select(x => x.Field).Concat(["states", "filing", "entity", "review", "miles1", "miles2", "actual"])
             .Concat(States.Keys.SelectMany(k => new[] { "", " base", " paid", " tax", " additions", " reductions", " federal", " allocation", " bracket", " credits", " additional", " filing", " activity", " prior", " revenue", " entire", " agi", " code", " wages", " surtaxbase" }.Select(s => "state " + k.ToLowerInvariant() + s)))
             .OrderByDescending(k => k.Length);
@@ -292,6 +305,12 @@ internal sealed partial class ReturnFile
         {
             var parts = field.Split(' ');
             if (!States.TryGetValue(parts[1].ToUpperInvariant(), out var state)) return invalid;
+            if (state.Calculation is { } active &&
+                (parts.Length == 2 && value != state.Scope ||
+                 parts.Length > 2 && (parts[2] is "base" or "agi" or "credits" or "additional" or "filing" or "bracket" or "activity" ||
+                    parts[1] == "ca" && parts[2] == "tax")))
+                return active.Status == "llc" ? "Use “llctax clear” before changing the calculated treatment." :
+                    $"Re-enter the resident worksheet or use “resident {parts[1].ToUpperInvariant()} clear” before entering manual values.";
             if (parts.Length == 2)
             {
                 if (value is not ("review" or "exempt") && (Business ? value != "nexus" : value is not ("resident" or "part-year" or "nonresident"))) return invalid;

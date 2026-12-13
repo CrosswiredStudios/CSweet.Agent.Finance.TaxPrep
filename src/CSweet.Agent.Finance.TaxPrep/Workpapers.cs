@@ -4,35 +4,16 @@ namespace CSweet.Agent.Finance.TaxPrep;
 
 internal sealed partial class ReturnFile
 {
-    // IRS Rev. Proc. 2024-40 §3.01 and 2025-32 (2025 standard deduction amendments and 2026 tables).
-    internal static (decimal Standard, decimal[] Edges) Rules(int year, string filing) => (year, filing) switch
-    {
-        (2025, "single") => (15750, [11925, 48475, 103350, 197300, 250525, 626350]),
-        (2025, "separate") => (15750, [11925, 48475, 103350, 197300, 250525, 375800]),
-        (2025, "joint" or "surviving spouse") => (31500, [23850, 96950, 206700, 394600, 501050, 751600]),
-        (2025, "head of household") => (23625, [17000, 64850, 103350, 197300, 250500, 626350]),
-        (2026, "single") => (16100, [12400, 50400, 105700, 201775, 256225, 640600]),
-        (2026, "separate") => (16100, [12400, 50400, 105700, 201775, 256225, 384350]),
-        (2026, "joint" or "surviving spouse") => (32200, [24800, 100800, 211400, 403550, 512450, 768700]),
-        (2026, "head of household") => (24150, [17700, 67450, 105700, 201750, 256200, 640600]),
-        _ => throw new ArgumentOutOfRangeException(nameof(year))
-    };
+    private TaxEdition Edition => TaxEdition.For(Year);
+    internal static (decimal Standard, decimal[] Edges) Rules(int year, string filing) =>
+        TaxEdition.For(year).Ordinary(filing);
 
-    internal static decimal Progressive(decimal amount, decimal[] edges, decimal[] rates)
-    {
-        decimal result = 0, previous = 0;
-        for (int i = 0; i < rates.Length && amount > previous; i++)
-        {
-            var top = i == edges.Length ? amount : edges[i];
-            result += (Math.Min(amount, top) - previous) * rates[i] / 100;
-            previous = top;
-        }
-        return result;
-    }
+    internal static decimal Progressive(decimal amount, decimal[] edges, decimal[] rates) =>
+        new RateBands([..edges], [..rates]).Compute(amount);
 
     // Publication 1040, Tax Table below $100,000. The published cells are rounded
     // from interval midpoints. The live validation checks every cell for both editions.
-    internal static decimal OrdinaryTax(decimal amount, decimal[] brackets)
+    internal static decimal OrdinaryTax(decimal amount, decimal[] brackets, int year = 2026)
     {
         decimal midpoint = amount switch
         {
@@ -43,7 +24,7 @@ internal sealed partial class ReturnFile
             < 100000 => decimal.Floor(amount / 50) * 50 + 25,
             _ => amount
         };
-        var regular = Progressive(midpoint, brackets, [10, 12, 22, 24, 32, 35, 37]);
+        var regular = new RateBands([..brackets], TaxEdition.For(year).Rates).Compute(midpoint);
         return amount < 100000 ? decimal.Round(regular, 0, MidpointRounding.AwayFromZero) : regular;
     }
 
@@ -68,6 +49,7 @@ internal sealed partial class ReturnFile
         if (PendingW2 != null) output.AppendLine("Estimate withheld until you confirm or discard the proposed W-2.");
         else if (WageMismatch) output.AppendLine("Estimate withheld until wages and payments are reconciled.");
         else if (PaymentReviewPending) output.AppendLine("Estimate withheld until federal payment details are reviewed again.");
+        else if (SurtaxQuestions().Any()) output.AppendLine("Estimate withheld until additional taxes and withholding are reviewed again.");
         else if (DeductionMismatch) output.AppendLine("Estimate withheld until itemized costs agree with expenses and line 10.");
         else if (ActivityQuestions().Any()) output.AppendLine("Estimate withheld until all activity worksheets are complete and reviewed.");
         else if (!Business && (FamilyQuestions().Any() || OwnershipQuestions().Any()))
@@ -135,6 +117,35 @@ internal sealed partial class ReturnFile
         Settlement(output, Math.Max(0, tax - N("credits")), N("paid"));
     }
 
+    private decimal Earnings(decimal profit)
+    {
+        decimal earnings = Cents(profit * Edition.Payroll.EarningsFactor);
+        return earnings >= Edition.Payroll.Minimum ? earnings : 0;
+    }
+    private decimal Employment(string person, decimal profit, decimal wages, ReviewForms? forms)
+    {
+        decimal cap = Edition.Payroll.WageCap;
+        var earnings = Earnings(profit);
+        if (earnings == 0) return 0;
+        var room = Math.Max(0, cap - wages);
+        var social = Cents(Edition.Payroll.Social * Math.Min(earnings, room));
+        var medicare = Cents(Edition.Payroll.Medicare * earnings);
+        var amount = social + medicare;
+        forms?.Add("SE-" + person, ("2", profit), ("3", profit), ("4a", earnings), ("4c", earnings),
+            ("6", earnings), ("8d", wages), ("9", room), ("10", social), ("11", medicare),
+            ("12", amount), ("13", Cents(amount / 2)));
+        return amount;
+    }
+
+    private (decimal Total, decimal Half, decimal SE, decimal AGI, decimal Primary, decimal Spouse) FederalIncome(ReviewForms? forms)
+    {
+        decimal primary = Employment("primary", PrimaryProfit, Income("sswages"), forms);
+        decimal spouse = Employment("spouse", SpouseProfit, Income("spousewages"), forms);
+        decimal half = Cents(primary / 2) + Cents(spouse / 2);
+        decimal total = Income("wages") + Income("interest") + Income("other") + Income("profit") + RentalIncome + Shares;
+        return (total, half, primary + spouse, total - half - Income("adjustments"), primary, spouse);
+    }
+
     private void PersonalDraft(StringBuilder output, ReviewForms? forms = null)
     {
         output.AppendLine("\n### Federal Form 1040 · ordinary income planning estimate");
@@ -150,51 +161,33 @@ internal sealed partial class ReturnFile
             return;
         }
         decimal N(string k) => Amounts.GetValueOrDefault(k);
-        decimal cap = Year == 2025 ? 176100 : 184500;
-        decimal Employment(string person, decimal profit, decimal wages)
-        {
-            var earnings = Cents(profit * .9235m);
-            if (earnings < 400) return 0;
-            var room = Math.Max(0, cap - wages);
-            var social = Cents(.124m * Math.Min(earnings, room));
-            var medicare = Cents(.029m * earnings);
-            var amount = social + medicare;
-            forms?.Add("SE-" + person, ("2", profit), ("3", profit), ("4a", earnings), ("4c", earnings),
-                ("6", earnings), ("8d", wages), ("9", room), ("10", social), ("11", medicare),
-                ("12", amount), ("13", Cents(amount / 2)));
-            return amount;
-        }
-        var primary = Employment("primary", PrimaryProfit, N("sswages"));
-        var spouse = Employment("spouse", SpouseProfit, N("spousewages"));
-        decimal se = primary + spouse;
-        decimal half = Cents(primary / 2) + Cents(spouse / 2);
-        decimal passThrough = Interests.Values.Sum(x => x.Net);
+        var (total, half, se, agi, primary, spouse) = FederalIncome(forms);
+        decimal passThrough = Shares;
         if (Interests.Count != 0 || Activities.Keys.Any(Rental))
         {
             output.AppendLine($"Schedule E line 26 {Money(RentalIncome)} · line 32 {Money(passThrough)} · Schedule 1 line 5 {Money(RentalIncome + passThrough)} from these activities.");
             if (Interests.Count != 0)
                 output.AppendLine($"Schedule SE · primary {Money(primary)} · spouse {Money(spouse)}. Box 14 is used for SE only. Check Additional Medicare Tax and net investment income tax separately.");
         }
-        decimal total = N("wages") + N("interest") + N("other") + N("profit") + RentalIncome + passThrough;
-        decimal agi = total - half - N("adjustments");
+        Surtaxes taxes = Year == 2026 ? CalculateSurtaxes(agi, Earnings(PrimaryProfit) + Earnings(SpouseProfit), output, forms) : default;
         output.AppendLine($"Total income {Money(total)} · adjustments including deductible half of SE tax {Money(half + N("adjustments"))}");
         output.AppendLine($"Estimated Schedule SE {Money(se)} · adjusted gross income {Money(agi)}");
         var (standard, brackets) = Rules(Year, Filing);
         decimal additional = 0, gifts = 0;
         if (Year == 2026)
         {
-            standard += (N("aged") + N("blindcount")) * (Filing is "joint" or "surviving spouse" ? 1650 : 2050);
+            standard += (N("aged") + N("blindcount")) * (Filing is "joint" or "surviving spouse" ? Edition.Deductions.ExtraMarried : Edition.Deductions.Extra);
             if (Flags.Contains("charity"))
             {
-                gifts = Math.Min(N("cashgifts"), Filing == "joint" ? 2000 : 1000);
+                gifts = Math.Min(N("cashgifts"), Edition.Deductions.CashGifts * (Filing == "joint" ? 2 : 1));
                 output.AppendLine($"[Eligible nonitemizer gifts](https://www.irs.gov/taxtopics/tc506) · {Money(gifts)} added only to the standard option. Verify the itemized alternative after the applicable floor.");
                 standard += gifts;
             }
             if (Flags.Intersect(["tips", "overtime", "vehicle", "senior"]).Any())
-                additional = Cents(Schedule1A(output, agi));
+                additional = Cents(Schedule1A(output, agi, forms));
         }
         decimal Base(decimal deduction) => Math.Max(0, agi - deduction - N("extra") - additional);
-        decimal Available(decimal deduction) => Math.Max(0, Cents(OrdinaryTax(Base(deduction), brackets)) - N("credits"));
+        decimal Available(decimal deduction) => Math.Max(0, Cents(OrdinaryTax(Base(deduction), brackets, Year)) - N("credits"));
         decimal Projected(decimal deduction)
         {
             var available = Available(deduction);
@@ -205,30 +198,63 @@ internal sealed partial class ReturnFile
         var best = Math.Max(standard, itemized);
         output.AppendLine($"Standard option {Money(standard)} vs allowable itemized {Money(itemized)}. Using {(standard >= itemized ? "standard" : "itemized")} reduces modeled tax by {Money(Math.Abs(Projected(standard) - Projected(itemized)))} versus the other option. Recheck income-dependent deductions and credit limits under both scenarios.");
         var credit = FamilyCredit(agi, Available(best), output, forms);
-        var tax = Available(best) - credit.Nonrefundable + se;
+        var tax = Available(best) - credit.Nonrefundable + se + taxes.Total;
         if (forms != null)
             PersonalForms(forms, total, agi, half, passThrough, best, best == standard ? gifts : 0,
-                additional, Base(best), Cents(OrdinaryTax(Base(best), brackets)), credit, se, tax);
+                additional, Base(best), Cents(OrdinaryTax(Base(best), brackets, Year)), credit, se, taxes, tax);
         output.AppendLine($"Taxable income {Money(Base(best))} · estimated federal tax including SE {Money(tax)}");
         if (Year == 2026)
-            output.AppendLine($"Form 1040 cross-check · line 9 {Money(total)} · 11b {Money(agi)} · 15 {Money(Base(best))} · 16 {Money(OrdinaryTax(Base(best), brackets))}.");
+            output.AppendLine($"Form 1040 cross-check · line 9 {Money(total)} · 11b {Money(agi)} · 15 {Money(Base(best))} · 16 {Money(OrdinaryTax(Base(best), brackets, Year))}.");
         if (credit.Additional > 0) output.AppendLine(RefundReview);
         else Settlement(output, tax, N("paid"));
         var url = Year == 2025 ? "https://www.irs.gov/pub/irs-prior/p1040--2025.pdf" : "https://www.irs.gov/pub/irs-pdf/p1040.pdf";
         output.AppendLine($"[IRS Publication 1040 · {Year}]({url}) · tax table below 100,000 and marginal computation above. Verify the edition, credits, special taxes, AMT, additional Medicare, penalties and any missing income before relying on the result.");
     }
 
-    private decimal Schedule1A(StringBuilder output, decimal agi)
+    private decimal Schedule1A(StringBuilder output, decimal agi, ReviewForms? forms)
     {
         decimal N(string k) => Amounts.GetValueOrDefault(k);
         decimal magi = agi + N("magiadds");
         bool joint = Filing == "joint";
-        decimal reduction = 100 * decimal.Floor(Math.Max(0, magi - (joint ? 300000 : 150000)) / 1000);
-        decimal tips = Math.Max(0, Math.Min(N("tips"), 25000) - reduction);
-        decimal overtime = Math.Max(0, Math.Min(N("overtime"), joint ? 25000 : 12500) - reduction);
-        decimal car = Math.Max(0, Math.Min(N("carinterest"), 10000) - 200 * decimal.Ceiling(Math.Max(0, magi - (joint ? 200000 : 100000)) / 1000));
-        decimal seniors = N("enhanced") * Math.Max(0, 6000 - .06m * Math.Max(0, magi - (joint ? 150000 : 75000)));
+        var d = Edition.Deductions;
+        decimal scale = joint ? 2 : 1;
+        decimal reduction = d.WorkReduction * decimal.Floor(Math.Max(0, magi - (d.WorkThreshold * scale)) / d.Step);
+        decimal tips = Math.Max(0, Math.Min(N("tips"), d.Tips) - reduction);
+        decimal overtime = Math.Max(0, Math.Min(N("overtime"), d.Overtime * scale) - reduction);
+        decimal car = Math.Max(0, Math.Min(N("carinterest"), d.Vehicle) - d.VehicleReduction * decimal.Ceiling(Math.Max(0, magi - (d.VehicleThreshold * scale)) / d.Step));
+        decimal seniors = N("enhanced") * Math.Max(0, d.Senior - Cents(d.SeniorRate * Math.Max(0, magi - (d.SeniorThreshold * scale))));
         decimal total = tips + overtime + car + seniors;
+        if (forms != null)
+        {
+            List<(string, decimal?)> lines = [("1", agi), ("2e", N("magiadds")), ("3", magi)];
+            decimal cutoff = d.WorkThreshold * scale;
+            decimal above = Math.Max(0, magi - cutoff);
+            if (Flags.Contains("tips"))
+                lines.AddRange([("8", N("tips")), ("9", Math.Min(N("tips"), d.Tips)), ("10", magi), ("11", cutoff),
+                    ("12", above), ("13", reduction / d.WorkReduction), ("14", reduction), ("15", tips)]);
+            if (Flags.Contains("overtime"))
+                lines.AddRange([("20", N("overtime")), ("21", Math.Min(N("overtime"), d.Overtime * scale)),
+                    ("22", magi), ("23", cutoff), ("24", above), ("25", reduction / d.WorkReduction), ("26", reduction), ("27", overtime)]);
+            if (Flags.Contains("vehicle"))
+            {
+                decimal excess = Math.Max(0, magi - (d.VehicleThreshold * scale));
+                decimal steps = decimal.Ceiling(excess / d.Step);
+                lines.AddRange([("29", N("carinterest")), ("30", Math.Min(N("carinterest"), d.Vehicle)), ("31", magi),
+                    ("32", d.VehicleThreshold * scale), ("33", excess), ("34", steps), ("35", steps * d.VehicleReduction), ("36", car)]);
+            }
+            if (Flags.Contains("senior"))
+            {
+                decimal excess = Math.Max(0, magi - (d.SeniorThreshold * scale));
+                decimal phase = Cents(excess * d.SeniorRate);
+                decimal perPerson = Math.Max(0, d.Senior - phase);
+                lines.AddRange([("37", magi), ("38", d.SeniorThreshold * scale), ("39", excess), ("40", phase), ("41", perPerson),
+                    ("42a", N("enhanced") == 2 || !joint && N("enhanced") == 1 ? perPerson : null),
+                    ("42b", N("enhanced") == 2 ? perPerson : null), ("43", seniors)]);
+            }
+            lines.Add(("44", total));
+            forms.Add("S1A", lines.ToArray());
+            forms.Notes.AppendLine("Schedule 1-A · verify source rows, excluded income, occupations, vehicle eligibility and which spouse qualifies for each deduction. Complete identifying fields offline.");
+        }
         output.AppendLine($"[2026 Schedule 1-A](https://www.irs.gov/pub/irs-pdf/f1040s1a.pdf) · MAGI {Money(magi)}. " +
             $"Tips {Money(tips)}, overtime {Money(overtime)}, vehicle interest {Money(car)}, enhanced senior {Money(seniors)}. Additional deductions {Money(total)}.");
         output.AppendLine("Check qualifying amounts, filing status and identifier eligibility offline. Exclude these deductions from extra. Payroll tax still needs separate review.");
@@ -240,6 +266,8 @@ internal sealed partial class ReturnFile
         var lines = sheet.Lines;
         output.AppendLine($"\n### [{code} authority]({Library.Authorities[code]}) · {Year} · {sheet.Scope}");
         if (sheet.Scope == "exempt") { output.AppendLine("User marked no filing. Verify with authority."); return; }
+        if (StateCalculationIssue(code, sheet) is string issue) { output.AppendLine(issue); return; }
+        WriteCalculation(output, code, sheet);
         if (Year == 2026) RegionalDraft(output, code, sheet);
         output.AppendLine(Business ? "Check entity and owner filings, apportionment, franchise, gross receipts, payroll and sales/use obligations." :
             "Reconcile resident and source income, part-year dates, additions, subtractions, credits and local tax.");

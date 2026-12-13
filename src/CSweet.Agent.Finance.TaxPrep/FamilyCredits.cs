@@ -106,24 +106,26 @@ internal sealed partial class ReturnFile
     private (decimal Nonrefundable, decimal Additional) FamilyCredit(decimal agi, decimal available, StringBuilder? output, ReviewForms? forms = null)
     {
         if (Year != 2026 || Family is not { Confirmed: true } f) return (0, 0);
-        decimal amount = 2200m * f.Children + 500m * f.Others;
-        decimal threshold = Filing == "joint" ? 400000 : 200000;
-        decimal reduction = 50m * decimal.Ceiling(Math.Max(0, agi - threshold) / 1000m);
+        var rules = Edition.Family;
+        decimal amount = rules.Child * f.Children + rules.Other * f.Others;
+        decimal threshold = Filing == "joint" ? rules.JointThreshold : rules.Threshold;
+        decimal excess = rules.Step * decimal.Ceiling(Math.Max(0, agi - threshold) / rules.Step);
+        decimal reduction = rules.Reduction * excess / rules.Step;
         decimal after = Math.Max(0, amount - reduction);
         decimal limit = Math.Min(available, f.Limit ?? available);
         decimal used = Math.Min(after, limit);
-        decimal remaining = Math.Min(after - used, f.Children * 1700m);
-        decimal earnedTest = Cents(.15m * Math.Max(0, (f.Earned ?? 0) - 2500));
+        decimal remaining = Math.Min(after - used, f.Children * rules.Refundable);
+        decimal earnedTest = Cents(rules.EarnedRate * Math.Max(0, (f.Earned ?? 0) - rules.EarnedFloor));
         decimal refundable = Math.Min(remaining, Math.Max(earnedTest, f.Children >= 3 ? f.Line25 ?? 0 : 0));
         if (forms != null)
         {
             bool alternative = f.Children >= 3 && remaining > earnedTest;
-            forms.Add("8812", ("1", agi), ("2d", 0), ("3", agi), ("4", f.Children), ("5", 2200 * f.Children),
-                ("6", f.Others), ("7", 500 * f.Others), ("8", amount), ("9", threshold), ("10", reduction * 20),
+            forms.Add("8812", ("1", agi), ("2d", 0), ("3", agi), ("4", f.Children), ("5", rules.Child * f.Children),
+                ("6", f.Others), ("7", rules.Other * f.Others), ("8", amount), ("9", threshold), ("10", excess),
                 ("11", reduction), ("12", after), ("13", limit), ("14", used), ("16a", after - used),
-                ("count", after > used ? f.Children : null), ("16b", after > used ? 1700 * f.Children : null),
+                ("count", after > used ? f.Children : null), ("16b", after > used ? rules.Refundable * f.Children : null),
                 ("17", remaining > 0 ? remaining : null), ("18a", remaining > 0 ? f.Earned : null),
-                ("19", remaining > 0 && f.Earned > 2500 ? f.Earned - 2500 : null), ("20", remaining > 0 ? earnedTest : null),
+                ("19", remaining > 0 && f.Earned > rules.EarnedFloor ? f.Earned - rules.EarnedFloor : null), ("20", remaining > 0 ? earnedTest : null),
                 ("21", alternative ? f.Line21 : null), ("22", alternative ? f.Line22 : null),
                 ("23", alternative ? f.Line21 + f.Line22 : null), ("24", alternative ? f.Line24 : null),
                 ("25", alternative ? f.Line25 : null), ("26", alternative ? Math.Max(earnedTest, f.Line25!.Value) : null),

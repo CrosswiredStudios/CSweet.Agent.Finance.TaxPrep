@@ -96,7 +96,7 @@ internal sealed partial class ReturnFile
             }
             return;
         }
-        decimal mirror = Business ? taxable * .21m : OrdinaryTax(taxable, Rules(Year, status).Edges);
+        decimal mirror = Business ? taxable * .21m : OrdinaryTax(taxable, Rules(Year, status).Edges, Year);
         output.AppendLine($"Confirmed mirror basis · ordinary comparison {Money(mirror)}. Verify local modifications, allocation, rebates, credits and separate levies.");
         if (code == "VI" && Business && l.TryGetValue("surtaxbase", out var liability))
             output.AppendLine($"[USVI corporate surtax check](https://bir.vi.gov/content/booklets/tax_structure.pdf) · {Money(liability * .10m)} on reviewed tax.");

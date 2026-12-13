@@ -4,7 +4,7 @@ Elena prepares US calendar-year income tax workpapers for human review. She keep
 
 ## Prepare multiple 2026 returns
 
-With TaxPrep 0.11.0, request `form drafts` after the interview and `records checked`. In a compatible Finance client choose **Download draft forms (.zip)**. The PDF drafts and separate state worksheets are for checking amounts. Read the accompanying notes for totals that still need line allocation. Keep the unencrypted ZIP private and regenerate it after every correction. Do not sign, submit or issue these copies.
+With TaxPrep 0.12.0, request `form drafts` after the interview and `records checked`. In a compatible Finance client choose **Download draft forms (.zip)**. The PDF drafts and separate state worksheets are for checking amounts. Read the accompanying notes for totals that still need line allocation. Keep the unencrypted ZIP private and regenerate it after every correction. Do not sign, submit or issue these copies.
 
 For 2026 use `payments 10268 0 0 1500` to replace the personal payment total with W-2, 1099, other withholding and estimates. Recheck it after correcting wages. In a partnership case use `deductions 9=5000 13=6000 bank=500` to replace itemized expenses. Costs plus guaranteed payments must equal expenses. Use `partner west 12000 300 100` for ordinary income and guaranteed payments for services and capital. Then `partner west capital 9000 0 12000 0 2000` records beginning tax capital, contributions, current net, other changes and withdrawals. Verify capital and basis separately. Use thousands separators above 99,999,999.99 in partnership entries.
 
@@ -157,3 +157,5 @@ Use SDK and Agent.Testing 5.56.0. The public callback tests in `IntakeTests` res
 Run `dotnet test -c Release --filter Category=AgentHarness`. With the CFO repository beside this checkout or `-p:CfoRoot=<path>`, the suite includes the real two-agent journey. Run `dotnet test -c Release` for the manifest check too. Set `CSWEET_TAX_DEMO=1` to enable public-source tests. They fetch official PDFs and HTML, test the agent's retrieval and compare every ordinary tax-table cell for both years. Update the rolling publication URL to the archived edition when the IRS rolls it forward. The public-source fixture substitutes HTTP for the broker. It uses no real taxpayer or bank data.
 
 The release workflow publishes the Linux package for reviewed versions. Verify the release, install through Installed Agents and confirm the required event and tool grants. Do not replace a running installation's files.
+
+Use `rule years` for installed calculations and `years` for publication coverage. See the [annual rule workflow](docs/annual-rules.md) for data files, new programs, source verification and release checks. In a selected case use `surtaxes`, `resident` or `llctax` for the supported inputs.

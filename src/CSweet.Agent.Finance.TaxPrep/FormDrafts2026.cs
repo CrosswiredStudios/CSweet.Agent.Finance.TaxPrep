@@ -47,6 +47,7 @@ internal sealed partial class ReturnFile
         var output = new StringBuilder($"# 2026 form drafts · {Label}\n");
         output.AppendLine("Incomplete review copy only. Do not file, sign or issue. This snapshot stays in chat. Regenerate after edits.")
             .AppendLine("Check the current instructions, missing lines, attachments, names, identifiers and elections offline. Blank fields are unresolved or outside this calculation.")
+            .AppendLine(FormattableString.Invariant($"Tax rules · {Edition.Year} revision {Edition.Revision} · {Edition.Fingerprint}"))
             .Append(forms.Notes)
             .AppendLine("Download in Finance. The private ZIP contains federal PDF drafts and separate state worksheets.")
             .AppendLine("```text").AppendLine("CSWEET-2026/1").Append(forms.Lines).AppendLine("END").AppendLine("```");
@@ -54,6 +55,7 @@ internal sealed partial class ReturnFile
         foreach (var (code, sheet) in States.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
             output.AppendLine($"## State worksheet · {code}");
+            ExportState(output, code, sheet);
             output.AppendLine($"2026 · {Form} · {Filing}{Entity} · Review only. Verify state adjustments, taxes and payments separately.");
             StateDraft(output, code, sheet);
         }
@@ -100,7 +102,7 @@ internal sealed partial class ReturnFile
 
     private void PersonalForms(ReviewForms forms, decimal total, decimal agi, decimal half, decimal passThrough,
         decimal best, decimal gifts, decimal additional, decimal taxable, decimal regular,
-        (decimal Nonrefundable, decimal Additional) credit, decimal se, decimal tax)
+        (decimal Nonrefundable, decimal Additional) credit, decimal se, Surtaxes taxes, decimal tax)
     {
         decimal N(string field) => Amounts.GetValueOrDefault(field);
         decimal? paid = credit.Additional == 0 ? N("paid") : null;
@@ -126,7 +128,7 @@ internal sealed partial class ReturnFile
             ("8", other == 0 ? income : null), ("9", total), ("10", total - agi), ("11a", agi), ("11b", agi),
             ("12e", best - gifts), ("12f", gifts), ("13a", additional), ("14", best + deductions), ("15", taxable),
             ("16", regular), ("18", regular), ("19", credit.Nonrefundable), ("21", N("credits") + credit.Nonrefundable),
-            ("22", tax - se), ("23", se), ("24a", tax), ("24c", tax), ("25a", Payments?.Wages ?? wages),
+            ("22", tax - se - taxes.Total), ("23", se + taxes.Total), ("24a", tax), ("24c", tax), ("25a", Payments?.Wages ?? wages),
             ("25b", Payments?.Information), ("25c", Payments?.Other), ("25d", Payments?.Withheld),
             ("26", Payments?.Estimated), ("28", credit.Additional),
             ("33", paid), ("34", paid > tax ? paid - tax : null), ("37", tax > paid ? tax - paid : null));
@@ -134,16 +136,44 @@ internal sealed partial class ReturnFile
         if (hasE || N("profit") != 0 || agi != total)
             forms.Add("S1", ("3", N("profit")), ("5", scheduleE), ("10", other == 0 ? income : null),
                 ("15", half), ("26", total - agi));
-        if (se > 0) forms.Add("S2", ("4", se), ("15", se), ("21", se));
+        if (Medicare != null || Investment != null)
+            forms.Add("S2", ("4", se), ("6", taxes.Investment), ("11", taxes.SelfEmployment),
+                ("15", se + taxes.SelfEmployment + taxes.Investment), ("17b", taxes.Employment),
+                ("17d", taxes.Employment), ("20", taxes.Employment), ("21", se + taxes.Total));
+        else if (se > 0) forms.Add("S2", ("4", se), ("15", se), ("21", se));
         if (hasE) RentalForms(forms, passThrough);
+    }
+
+    private sealed record IncomeColumns(string Name, decimal G, decimal H, decimal I, decimal K);
+    private static IncomeColumns Columns(string alias, Interest interest)
+    {
+        decimal g = 0, h = 0, i = 0, k = interest.Guaranteed;
+        void Allocate(decimal amount, decimal? loss, string treatment)
+        {
+            if (amount < 0)
+            {
+                if (treatment == "passive") g += loss!.Value;
+                else i += loss!.Value;
+            }
+            else if (treatment == "passive") h += amount;
+            else k += amount;
+        }
+        Allocate(interest.Ordinary, interest.AllowedOrdinary, interest.OrdinaryTreatment);
+        Allocate(interest.Rental, interest.AllowedRental, interest.RentalTreatment);
+        return new(alias, g, h, i, k);
     }
 
     private void RentalForms(ReviewForms forms, decimal passThrough)
     {
         var rentals = Activities.Where(p => Rental(p.Key)).OrderBy(p => p.Key, StringComparer.Ordinal).ToArray();
+        var rows = Interests.Values.All(x => x.OrdinaryTreatment.Length > 0 && x.RentalTreatment.Length > 0)
+            ? Interests.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => Columns(x.Key, x.Value)).ToArray() : [];
         if (Interests.Count > 0)
         {
-            forms.Notes.AppendLine("Classify each K-1 in Schedule E Part II. Line 32 carries the reviewed net. Verify basis, passive losses, QBI and state differences.");
+            forms.Notes.AppendLine(rows.Length == 0
+                ? "Classify each K-1 in Schedule E Part II using “k1 north primary treatment nonpassive passive” and confirm. Line 32 carries the reviewed net."
+                : "Verify Schedule E line 28 details, column k guaranteed payments and any required separate activity statements. Totals appear on the first copy.");
+            forms.Notes.AppendLine("Review basis, passive losses, section 179, QBI and state differences separately.");
             OwnershipDraft(forms.Notes);
         }
         int copy = 0;
@@ -169,6 +199,12 @@ internal sealed partial class ReturnFile
                 Add("21", a.Net(true));
                 if (a.Net(true) < 0) Add("22", -a.Carry(true));
             }
+            foreach (var (index, row) in rows.Skip(copy * 4).Take(4).Index())
+            {
+                string prefix = "P" + "ABCD"[index];
+                fields.AddRange([(prefix + "g", row.G), (prefix + "h", row.H), (prefix + "i", row.I), (prefix + "k", row.K)]);
+                forms.Notes.AppendLine($"Schedule E copy {copy + 1} · line 28 row {prefix[1]} · {row.Name}");
+            }
             if (copy++ == 0)
             {
                 decimal Sum(Func<OwnerActivity, decimal> selector) => rentals.Sum(p => selector(p.Value));
@@ -178,9 +214,13 @@ internal sealed partial class ReturnFile
                         ("24", Sum(x => Math.Max(0, x.Carry(true)))), ("25", Sum(x => Math.Max(0, -x.Carry(true)))),
                         ("26", RentalIncome)]);
                 if (Interests.Count > 0) fields.AddRange([("32", passThrough), ("41", RentalIncome + passThrough)]);
+                if (rows.Length > 0)
+                    fields.AddRange([("29ah", rows.Sum(x => x.H)), ("29ak", rows.Sum(x => x.K)),
+                        ("29bg", rows.Sum(x => x.G)), ("29bi", rows.Sum(x => x.I)),
+                        ("30", rows.Sum(x => x.H + x.K)), ("31", rows.Sum(x => x.G + x.I))]);
             }
             forms.Add("E", fields.ToArray());
-        } while (copy * 3 < rentals.Length);
+        } while (copy * 3 < rentals.Length || copy * 4 < rows.Length);
         if (rentals.Length > 0)
             forms.Notes.AppendLine("Totals appear once on the first Schedule E. Verify property details, improvements, depreciation, loss limitations, carryovers and Forms 4562 and 8582.");
     }

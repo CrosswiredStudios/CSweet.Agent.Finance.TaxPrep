@@ -2,6 +2,14 @@
 
 Elena prepares US calendar-year income tax workpapers for human review. She keeps individual and business interviews separate, requests missing information and checks financial evidence. She does not file, sign, pay, amend, provide an audit opinion or guarantee a refund.
 
+## Find a filing route
+
+Use `filing options` in the private interview or narrow the request with `filing options US` or `filing options PA`. The preparer checks the selected year, entity classification, jurisdictions and wage review status locally. It sends no data to a filing site. Verify the season, supported forms, fees and deadlines on each official site.
+
+* Individuals and sole proprietors can check [federal self-entry](https://www.irs.gov/e-file-providers/free-file-fillable-forms), [guided filing](https://www.irs.gov/e-file-do-your-taxes-for-free) and [volunteer assistance](https://www.irs.gov/individuals/irs-free-tax-return-preparation-programs). The IRS Free File program involves private partners. Start on IRS.gov. State costs and eligibility vary.
+* For a partnership, S corporation or C corporation, check [business filing](https://www.irs.gov/e-file-providers/e-file-for-business-and-self-employed-taxpayers) and [electronic filing requirements](https://www.irs.gov/taxtopics/tc803). An owner's individual return is separate.
+* In the Finance Tax center, check each government route and record external responses separately. A tax review file cannot be uploaded as a return. Keep complete originals, identity data, PINs and acknowledgements outside chat.
+
 ## Check a return before review
 
 In a private interview, open the case with `personal 2026` or `business 2026`. Use `check return` to see unanswered questions, W-2 issues, missing or outdated instructions and worksheet differences. Use `check return US` or `check return PA` to narrow the review. The check reads the current case and cached publications. It never changes an answer, downloads a document, signs a return or sends a filing.

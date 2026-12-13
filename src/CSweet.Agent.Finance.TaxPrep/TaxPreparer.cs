@@ -7,11 +7,12 @@ namespace CSweet.Agent.Finance.TaxPrep;
 public sealed partial class TaxPreparer : CSweetAgentBase
 {
     public override string AgentId => "com.csweet.finance.tax-prep";
-    public override string Version => "0.6.0";
+    public override string Version => "0.7.0";
     private const string Help = "Start with “personal 2026” or “business 2026”. Include the tax year. Use “status”, “questions”, “savings”, “draft”, “sources” or “help”. Keep SSNs, EINs, credentials, addresses and bank numbers out of chat.";
     private const string Commands = """
         Answer one question at a time or use the field names from “questions”. Repeat a field to correct it. Enter 0 only when verified.
         • “check return” checks the current case against its year-specific sources and worksheets. Use “check return PA” for one jurisdiction. Verify any official worksheet differences before relying on a draft.
+        • “filing options” shows how to look for free filing for the active year and return type. “filing options PA” narrows the search. No data is sent to a filing service.
         • “states CA NV”, “filing single”, “wages 50000”, “paid 4300”
         • “w2” explains private image review. Redact identifiers first. Follow the confirmation instructions or use “discard w2”. “review w2s” compares confirmed totals by jurisdiction. “clear w2s” removes confirmed forms, wages and paid.
         • “bank” shows personal connection settings or the company summary. “review bank” examines selected transactions. “review bank 2” opens another page.
@@ -186,6 +187,8 @@ public sealed partial class TaxPreparer : CSweetAgentBase
             return await ReviewActivityAsync(file.Year, file.Business ? null : turn, 1, c, ct,
                 Guid.ParseExact(posting.Groups[1].Value, "N"), posting.Groups[2].Value.ToUpperInvariant());
         }
+        else if (text == "filing options" || text.StartsWith("filing options ", StringComparison.Ordinal))
+            return file.FilingOptions(now, text["filing options".Length..].Trim().ToUpperInvariant());
         else if (text == "check return" || text.StartsWith("check return ", StringComparison.Ordinal))
             return await file.CheckReturnAsync(c, now, text["check return".Length..].Trim().ToUpperInvariant(), ct);
         else if (text is "questions" or "checklist") return file.Questions();

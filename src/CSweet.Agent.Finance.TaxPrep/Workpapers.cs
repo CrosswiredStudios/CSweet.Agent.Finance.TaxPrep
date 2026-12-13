@@ -64,8 +64,11 @@ internal sealed partial class ReturnFile
         WageDraft(output);
         ActivityDraft(output);
         OwnershipDraft(output);
+        DetailDraft(output);
         if (PendingW2 != null) output.AppendLine("Estimate withheld until you confirm or discard the proposed W-2.");
         else if (WageMismatch) output.AppendLine("Estimate withheld until wages and payments are reconciled.");
+        else if (PaymentReviewPending) output.AppendLine("Estimate withheld until federal payment details are reviewed again.");
+        else if (DeductionMismatch) output.AppendLine("Estimate withheld until itemized costs agree with expenses and line 10.");
         else if (ActivityQuestions().Any()) output.AppendLine("Estimate withheld until all activity worksheets are complete and reviewed.");
         else if (!Business && (FamilyQuestions().Any() || OwnershipQuestions().Any()))
             output.AppendLine("Estimate withheld until dependent and K-1 entries have been reviewed. See open items.");

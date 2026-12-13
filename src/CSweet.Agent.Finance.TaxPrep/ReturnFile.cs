@@ -128,6 +128,7 @@ internal sealed partial class ReturnFile
     private IEnumerable<(string Key, string Prompt)> Missing()
     {
         if (PendingW2 != null) yield return ("w2", Confirmation);
+        if (PaymentReviewPending) yield return ("payments", "The W-2 inputs changed. Review each component again with “payments” or replace the combined total using “paid AMOUNT”.");
         if (WageMismatch) yield return ("w2", "Resolve conflicting wages and paid totals, or use “clear w2s” to remove the forms and both amounts.");
         if (WageCodes.Except(States.Keys).Any()) yield return ("states", RestoreWageStates());
         else if (!StatesConfirmed) yield return ("states", Business ? "Where was the business formed and where did it have sales, staff or property? Use “states CA OR”." :
@@ -200,6 +201,7 @@ internal sealed partial class ReturnFile
 
     internal string? Answer(string text)
     {
+        if (text.StartsWith("payments ") || text.StartsWith("deductions ")) return AnswerDetail(text);
         if (Regex.IsMatch(text, @"^(rental|trade)( |$)")) return ChangeActivity(text);
         if (text.StartsWith("family ")) return AnswerFamily(text);
         if (text.StartsWith("k1 ") || text.StartsWith("partner ")) return AnswerOwnership(text);
@@ -263,7 +265,8 @@ internal sealed partial class ReturnFile
                 _ => ""
             };
             if (kind == "") return "Confirm the tax election. An LLC name alone does not establish its classification.";
-            if (Entity != "" && Entity != kind && (Partners.Count > 0 || Amounts.Count > 0 || Locals.Count > 0 || States.Values.Any(x => x.Lines.Count > 0 || x.Row != null || x.TaxCode != "")))
+            if (Entity != "" && Entity != kind && (Partners.Count > 0 || DeductionLines.Count > 0 || Amounts.Count > 0 ||
+                Locals.Count > 0 || States.Values.Any(x => x.Lines.Count > 0 || x.Row != null || x.TaxCode != "")))
                 return "Entity change would mix tax treatments. Save your existing draft, then use “forget this case” and reopen it before changing classification.";
             Entity = kind;
         }
@@ -361,7 +364,8 @@ internal sealed partial class ReturnFile
                 state.Lines[parts[2]] = n;
             }
         }
-        else if (Fields().Any(q => q.Field == field) && Amount(value, out var amount))
+        else if (Fields().Any(q => q.Field == field) &&
+                 (Year == 2026 && Form == "1065" ? PartnershipAmount(value, out var amount) : Amount(value, out amount)))
         {
             if (field is "aged" or "enhanced" or "blindcount")
             {
@@ -371,6 +375,13 @@ internal sealed partial class ReturnFile
                     return "Confirm aged first. The eligible count cannot exceed the number meeting the age test.";
                 if (field == "aged" && Amounts.GetValueOrDefault("enhanced") > amount) Amounts.Remove("enhanced");
             }
+            if (field == "paid")
+            {
+                Payments = null;
+                PaymentReviewPending = false;
+            }
+            if (field == "wages" && Payments != null && Amounts.GetValueOrDefault("wages") != amount)
+                PaymentReviewPending = true;
             Amounts[field] = amount;
         }
         else return invalid;

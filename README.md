@@ -4,7 +4,9 @@ Elena prepares US calendar-year income tax workpapers for human review. She keep
 
 ## Prepare multiple 2026 returns
 
-With TaxPrep 0.10.0, request `form drafts` after the interview and `records checked`. In a compatible Finance client choose **Download draft forms (.zip)**. The PDF drafts and separate state worksheets are for checking amounts. Read the accompanying notes for totals that still need line allocation. Keep the unencrypted ZIP private and regenerate it after every correction. Do not sign, submit or issue these copies.
+With TaxPrep 0.11.0, request `form drafts` after the interview and `records checked`. In a compatible Finance client choose **Download draft forms (.zip)**. The PDF drafts and separate state worksheets are for checking amounts. Read the accompanying notes for totals that still need line allocation. Keep the unencrypted ZIP private and regenerate it after every correction. Do not sign, submit or issue these copies.
+
+For 2026 use `payments 10268 0 0 1500` to replace the personal payment total with W-2, 1099, other withholding and estimates. Recheck it after correcting wages. In a partnership case use `deductions 9=5000 13=6000 bank=500` to replace itemized expenses. Costs plus guaranteed payments must equal expenses. Use `partner west 12000 300 100` for ordinary income and guaranteed payments for services and capital. Then `partner west capital 9000 0 12000 0 2000` records beginning tax capital, contributions, current net, other changes and withdrawals. Verify capital and basis separately. Use thousands separators above 99,999,999.99 in partnership entries.
 
 For a California partnership with nexus, confirm the legal form separately. Use `state CA activity llc` only for an LLC subject to the regular annual tax and fee, then `state CA revenue AMOUNT` for reviewed California total income. Use `state CA activity partnership` for a non-LLC partnership or `state CA activity special` for a separately reviewed exception. See [FTB 3536](https://www.ftb.ca.gov/forms/2026/2026-3536.pdf) and [FTB 3522](https://www.ftb.ca.gov/forms/2026/2026-3522.pdf). Reconcile the entity’s liability and payments separately.
 

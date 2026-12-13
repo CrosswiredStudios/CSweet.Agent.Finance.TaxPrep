@@ -14,9 +14,14 @@ internal sealed partial class ReturnFile
         return true;
     }
 
-    public sealed record Allocation(decimal Ordinary, decimal Guaranteed);
+    public sealed record Allocation(decimal Ordinary, decimal Guaranteed)
+    {
+        public decimal? Services { get; init; }
+        public MemberCapital? Capital { get; init; }
+    }
     public Dictionary<string, Allocation> Partners { get; set; } = [];
-    private bool TrackPartners => Year == 2026 && Business && Form == "1065" && (Alias != "" || Partners.Count > 0);
+    private bool TrackPartners => Year == 2026 && Business && Form == "1065" &&
+        (Alias != "" || Partners.Count > 0 || DeductionLines.Count > 0 || Amounts.ContainsKey("guaranteed"));
     private decimal PartnershipResult => Amounts.GetValueOrDefault("receipts") - Amounts.GetValueOrDefault("returns") -
         Amounts.GetValueOrDefault("cogs") + Amounts.GetValueOrDefault("other") -
         Amounts.GetValueOrDefault("expenses") - Amounts.GetValueOrDefault("depreciation");
@@ -42,6 +47,7 @@ internal sealed partial class ReturnFile
     private decimal SpouseProfit => EarningsFor("spouse");
 
     private const string PartnerHelp = """
+        To split guaranteed payments, use “partner west 12000 300 200” for box 1, services (4a) and use of capital (4b). To enter item L use “partner west capital OPEN CONTRIBUTIONS NET OTHER WITHDRAWALS”. Use signed net income and other changes. Check tax basis separately.
         On a 2026 partnership case, enter “partner west 12000 500” for one member's reviewed K-1 box 1 and total box 4c. Repeat with a different alias for every member. Use a leading minus for a loss. Use “partner west remove” to correct the roster.
         Enter “guaranteed AMOUNT” for partnership line 10, already included in expenses. Verify actual allocations, separately stated items, distributions and capital accounts. Never use an ownership percentage as a substitute for the partner agreement.
         """;
@@ -63,9 +69,25 @@ internal sealed partial class ReturnFile
             {
                 if (!Partners.Remove(w[1])) return PartnerHelp;
             }
-            else if (w.Length == 4 && Signed(w[2], out var ordinary) && Amount(w[3], out var guaranteed) &&
-                (Partners.Count < 32 || Partners.ContainsKey(w[1])))
-                Partners[w[1]] = new(ordinary, guaranteed);
+            else if (w.Length == 8 && w[2] == "capital" && Partners.TryGetValue(w[1], out var member) &&
+                PartnershipAmount(w[3], out var start, true) && PartnershipAmount(w[4], out var contributions) &&
+                PartnershipAmount(w[5], out var net, true) && PartnershipAmount(w[6], out var other, true) &&
+                PartnershipAmount(w[7], out var withdrawals))
+                Partners[w[1]] = member with { Capital = new(start, contributions, net, other, withdrawals) };
+            else if (w.Length is 4 or 5 && PartnershipAmount(w[2], out var ordinary, true) &&
+                PartnershipAmount(w[3], out var guaranteed) && (Partners.Count < 32 || Partners.ContainsKey(w[1])))
+            {
+                decimal capital = 0;
+                if (w.Length == 5 && !PartnershipAmount(w[4], out capital)) return PartnerHelp;
+                var next = new Allocation(ordinary, guaranteed + capital) { Services = w.Length == 5 ? guaranteed : null };
+                if (Partners.TryGetValue(w[1], out var old) && old.Capital != null)
+                {
+                    if (old.Ordinary != next.Ordinary || old.Guaranteed != next.Guaranteed)
+                        return "Remove this member first to clear item L, then enter the revised allocation and recheck capital.";
+                    next = next with { Capital = old.Capital };
+                }
+                Partners[w[1]] = next;
+            }
             else return PartnerHelp;
         }
         else
@@ -108,6 +130,8 @@ internal sealed partial class ReturnFile
 
     private IEnumerable<(string Key, string Prompt)> OwnershipQuestions()
     {
+        if (DeductionMismatch)
+            yield return ("deductions", "Itemized costs plus guaranteed payments must equal expenses. Reconcile the breakdown with “deductions” or use “deductions clear” to retain only the total.");
         if (TrackPartners)
         {
             if (Partners.Count < 2) yield return ("partner", PartnerHelp);

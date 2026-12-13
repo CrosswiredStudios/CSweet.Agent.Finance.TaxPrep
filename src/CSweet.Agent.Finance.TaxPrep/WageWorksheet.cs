@@ -15,7 +15,7 @@ internal sealed partial class ReturnFile
         if (ConfirmedW2.Count > 20 || ConfirmedW2.Any(f => !Valid(f.Boxes) || f.Boxes.Wages <= 0 ||
             f.Boxes.Withheld > f.Boxes.Wages) || ConfirmedW2.Select(f => f.Digest).Distinct().Count() != ConfirmedW2.Count)
             return "Review the original statements. This worksheet supports 1 to 20 distinct, verified W-2s.";
-        if (WageMismatch || ConfirmedW2.Sum(f => f.Boxes.Withheld!.Value) != Amounts.GetValueOrDefault("paid"))
+        if (PaymentReviewPending || WageMismatch || ConfirmedW2.Sum(f => f.Boxes.Withheld!.Value) != Amounts.GetValueOrDefault("paid"))
             return "Wages or payments differ from the confirmed W-2s. Reconcile the originals with “review w2s”. If you have other payments, use the full interview.";
         if (States.Keys.Union(WageCodes).Any(Territory)) return "Check territory residence, sourcing and filing destination separately.";
         if (Filing == "" || !StatesConfirmed || Flags.Length == 0 || Fields().Any(f => !Amounts.ContainsKey(f.Field)))

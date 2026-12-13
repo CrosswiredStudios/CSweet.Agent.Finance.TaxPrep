@@ -65,17 +65,36 @@ internal sealed partial class ReturnFile
         decimal N(string field) => Amounts[field];
         var balance = N("receipts") - N("returns");
         var gross = balance - N("cogs");
-        forms.Add("1065", ("1a", N("receipts")), ("1b", N("returns")), ("1c", balance),
+        List<(string, decimal?)> entries = [("1a", N("receipts")), ("1b", N("returns")), ("1c", balance),
             ("2", N("cogs")), ("3", gross), ("7", N("other")), ("8", gross + N("other")),
             ("10", N("guaranteed")), ("16c", N("depreciation")), ("22", N("expenses") + N("depreciation")),
-            ("23", PartnershipResult), ("K1", PartnershipResult), ("K4c", N("guaranteed")));
-        forms.Notes.AppendLine($"Form 1065 · allocate {Money(N("expenses") - N("guaranteed"))} of remaining operating costs by deduction line. Verify line 7, depreciation and the guaranteed payment split.")
-            .AppendLine("Complete Schedule B, separately stated items, capital, liabilities, ownership, book reconciliation, any required K-2/K-3 and state schedules. K-1 drafts cover boxes 1 and 4c only.");
+            ("23", PartnershipResult), ("K1", PartnershipResult), ("K4c", N("guaranteed"))];
+        if (DeductionLines.Count == 0)
+            forms.Notes.AppendLine($"Form 1065 · allocate {Money(N("expenses") - N("guaranteed"))} of remaining costs with “deductions”.");
+        else
+        {
+            foreach (string line in OperatingLines) entries.Add((line, DeductionLines.GetValueOrDefault(line)));
+            entries.Add(("21", Line21));
+        }
+        if (Partners.Values.All(p => p.Services.HasValue || p.Guaranteed == 0))
+        {
+            var services = Partners.Values.Sum(p => p.Services.GetValueOrDefault());
+            entries.Add(("K4a", services));
+            entries.Add(("K4b", N("guaranteed") - services));
+        }
+        else forms.Notes.AppendLine("Verify each member’s services and capital split to populate Schedule K lines 4a and 4b.");
+        forms.Add("1065", entries.ToArray());
+        DetailDraft(forms.Notes);
+        forms.Notes.AppendLine("Verify line 7 and depreciation. Complete Schedule B, other K-1 items, capital, liabilities, ownership, book reconciliation, any required K-2/K-3 and state schedules.");
         int index = 0;
         foreach (var (alias, share) in Partners.OrderBy(x => x.Key, StringComparer.Ordinal))
         {
             forms.Notes.AppendLine($"K-1 copy {++index} · {alias}");
-            forms.Add("K1", ("1", share.Ordinary), ("4c", share.Guaranteed));
+            var c = share.Capital;
+            forms.Add("K1", ("1", share.Ordinary), ("4c", share.Guaranteed),
+                ("4a", share.Services), ("4b", share.Guaranteed - share.Services),
+                ("L1", c?.Start), ("L2", c?.Contributions), ("L3", c?.Income),
+                ("L4", c?.Other), ("L5", c?.Withdrawals), ("L6", c?.End));
         }
     }
 
@@ -92,7 +111,9 @@ internal sealed partial class ReturnFile
         var income = N("profit") + scheduleE;
         var deductions = Cents(additional) + N("extra");
         forms.Notes.AppendLine($"Form 1040 · {Filing}. Check age, blindness, dependents, income classifications, deduction eligibility, credit limits, AMT, NIIT and Additional Medicare Tax.")
-            .AppendLine($"Reconcile {Money(N("paid"))} of payments before the additional child credit. Only confirmed W-2 withholding is assigned to 25a.");
+            .AppendLine($"Reconcile {Money(N("paid"))} of payments before the additional child credit.");
+        if (Payments == null) forms.Notes.AppendLine("Only confirmed W-2 withholding is assigned to 25a. Use “payments” to allocate the total across lines 25 and 26.");
+        DetailDraft(forms.Notes);
         if (other != 0) forms.Notes.AppendLine($"Classify other ordinary income {Money(other)} included in total income before completing line 8.");
         if (N("extra") != 0) forms.Notes.AppendLine($"Verify {Money(N("extra"))} of other deductions included in line 14 against their supporting forms.");
         if (N("adjustments") != 0) forms.Notes.AppendLine($"Allocate {Money(N("adjustments"))} of other adjustments within Schedule 1.");
@@ -105,7 +126,9 @@ internal sealed partial class ReturnFile
             ("8", other == 0 ? income : null), ("9", total), ("10", total - agi), ("11a", agi), ("11b", agi),
             ("12e", best - gifts), ("12f", gifts), ("13a", additional), ("14", best + deductions), ("15", taxable),
             ("16", regular), ("18", regular), ("19", credit.Nonrefundable), ("21", N("credits") + credit.Nonrefundable),
-            ("22", tax - se), ("23", se), ("24a", tax), ("24c", tax), ("25a", wages), ("28", credit.Additional),
+            ("22", tax - se), ("23", se), ("24a", tax), ("24c", tax), ("25a", Payments?.Wages ?? wages),
+            ("25b", Payments?.Information), ("25c", Payments?.Other), ("25d", Payments?.Withheld),
+            ("26", Payments?.Estimated), ("28", credit.Additional),
             ("33", paid), ("34", paid > tax ? paid - tax : null), ("37", tax > paid ? tax - paid : null));
         bool hasE = Activities.Keys.Any(Rental) || Interests.Count > 0;
         if (hasE || N("profit") != 0 || agi != total)

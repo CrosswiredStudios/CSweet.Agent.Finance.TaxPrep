@@ -12,6 +12,9 @@ internal sealed partial class ReturnFile
         public decimal? Earned { get; set; }
         public decimal? Limit { get; set; }
         public decimal? Line25 { get; set; }
+        public decimal? Line21 { get; set; }
+        public decimal? Line22 { get; set; }
+        public decimal? Line24 { get; set; }
         public bool Confirmed { get; set; }
     }
 
@@ -33,6 +36,7 @@ internal sealed partial class ReturnFile
         if (Family == null) return;
         Family.Confirmed = false;
         Family.Limit = Family.Earned = Family.Line25 = null;
+        Family.Line21 = Family.Line22 = Family.Line24 = null;
     }
 
     private string? AnswerFamily(string text)
@@ -66,6 +70,7 @@ internal sealed partial class ReturnFile
                  Amount(l22, out var n22) && Amount(l24, out var n24))
         {
             Family.Line25 = Math.Max(0, n21 + n22 - n24);
+            (Family.Line21, Family.Line22, Family.Line24) = (n21, n22, n24);
             Family.Confirmed = false;
         }
         else if (words is [_, "earned" or "limit", var value] && Amount(value, out var amount))
@@ -98,7 +103,7 @@ internal sealed partial class ReturnFile
     }
 
     // Line 13 is an estimate only for the ordinary-tax case with no competing credits.
-    private (decimal Nonrefundable, decimal Additional) FamilyCredit(decimal agi, decimal available, StringBuilder? output)
+    private (decimal Nonrefundable, decimal Additional) FamilyCredit(decimal agi, decimal available, StringBuilder? output, ReviewForms? forms = null)
     {
         if (Year != 2026 || Family is not { Confirmed: true } f) return (0, 0);
         decimal amount = 2200m * f.Children + 500m * f.Others;
@@ -108,8 +113,24 @@ internal sealed partial class ReturnFile
         decimal limit = Math.Min(available, f.Limit ?? available);
         decimal used = Math.Min(after, limit);
         decimal remaining = Math.Min(after - used, f.Children * 1700m);
-        decimal earnedTest = .15m * Math.Max(0, (f.Earned ?? 0) - 2500);
+        decimal earnedTest = Cents(.15m * Math.Max(0, (f.Earned ?? 0) - 2500));
         decimal refundable = Math.Min(remaining, Math.Max(earnedTest, f.Children >= 3 ? f.Line25 ?? 0 : 0));
+        if (forms != null)
+        {
+            bool alternative = f.Children >= 3 && remaining > earnedTest;
+            forms.Add("8812", ("1", agi), ("2d", 0), ("3", agi), ("4", f.Children), ("5", 2200 * f.Children),
+                ("6", f.Others), ("7", 500 * f.Others), ("8", amount), ("9", threshold), ("10", reduction * 20),
+                ("11", reduction), ("12", after), ("13", limit), ("14", used), ("16a", after - used),
+                ("count", after > used ? f.Children : null), ("16b", after > used ? 1700 * f.Children : null),
+                ("17", remaining > 0 ? remaining : null), ("18a", remaining > 0 ? f.Earned : null),
+                ("19", remaining > 0 && f.Earned > 2500 ? f.Earned - 2500 : null), ("20", remaining > 0 ? earnedTest : null),
+                ("21", alternative ? f.Line21 : null), ("22", alternative ? f.Line22 : null),
+                ("23", alternative ? f.Line21 + f.Line22 : null), ("24", alternative ? f.Line24 : null),
+                ("25", alternative ? f.Line25 : null), ("26", alternative ? Math.Max(earnedTest, f.Line25!.Value) : null),
+                ("27", remaining > 0 ? refundable : null));
+            if (alternative && f.Line21 == null)
+                forms.Notes.AppendLine("Older payroll review. Re-enter family payroll to show lines 21–24.");
+        }
         output?.AppendLine($"[2026 Schedule 8812](https://www.irs.gov/pub/irs-pdf/f1040s8.pdf) · line 4 {f.Children} · line 6 {f.Others} · line 8 {Money(amount)} · phaseout {Money(reduction)} · line 12 {Money(after)} · estimated limit {Money(limit)}.");
         output?.AppendLine($"Form 1040 line 19 {Money(used)} · line 28 {Money(refundable)}. Verify Worksheet A, the earned income computation and all eligibility tests.");
         return (used, refundable);

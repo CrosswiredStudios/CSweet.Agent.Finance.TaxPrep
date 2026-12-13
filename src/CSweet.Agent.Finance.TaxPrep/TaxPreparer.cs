@@ -7,14 +7,15 @@ namespace CSweet.Agent.Finance.TaxPrep;
 public sealed partial class TaxPreparer : CSweetAgentBase
 {
     public override string AgentId => "com.csweet.finance.tax-prep";
-    public override string Version => "0.9.0";
+    public override string Version => "0.10.0";
     private const string Help = "Start with “personal 2026” or “business 2026”. Include the tax year. Use “status”, “questions”, “savings”, “draft”, “sources” or “help”. Keep SSNs, EINs, credentials, addresses and bank numbers out of chat.";
     private const string Commands = """
         Answer one question at a time or use the field names from “questions”. Repeat a field to correct it. Enter 0 only when verified.
         • “check return” checks the current case against its year-specific sources and worksheets. Use “check return PA” for one jurisdiction. Verify any official worksheet differences before relying on a draft.
         • “filing options” shows how to look for free filing for the active year and return type. “filing options PA” narrows the search. No data is sent to a filing service.
         • “1040 worksheet” prepares a local draft handoff for eligible personal 2026 W-2-only cases. Verify the originals in Finance → Tax prep.
-        • “filing packet” reviews the current case, schedules, unresolved questions and filing routes. For 2026 use “family” for dependent credits or “k1” for a partner's share. Never paste a full return.
+        • “filing packet” reviews schedules, open items and filing routes. Use “form drafts” for 2026 individual or partnership review PDFs in Finance after checking records. Never paste a full return.
+        • For 2026 use “family” for dependent credits or “k1” for a partner's share.
         • “business 2026 north” opens a separate case for one entity using an alias. “business 2026” selects the original business case. Use “cases” to list your cases.
         • “states CA NV”, “filing single”, “wages 50000”, “paid 4300”
         • “w2” explains private image review. Redact identifiers first. Follow the confirmation instructions or use “discard w2”. “review w2s” compares confirmed totals by jurisdiction. “clear w2s” removes confirmed forms, wages and paid.
@@ -209,6 +210,7 @@ public sealed partial class TaxPreparer : CSweetAgentBase
         }
         else if (text == "1040 worksheet") return file.WageWorksheet();
         else if (text == "filing packet") return file.FilingPacket(now);
+        else if (text == "form drafts") return file.FormDrafts();
         else if (text is "family" or "k1" or "partner") return file.OrganizerHelp(text);
         else if (text == "filing options" || text.StartsWith("filing options ", StringComparison.Ordinal))
             return file.FilingOptions(now, text["filing options".Length..].Trim().ToUpperInvariant());

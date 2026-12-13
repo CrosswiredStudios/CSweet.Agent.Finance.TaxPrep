@@ -69,6 +69,29 @@ internal sealed partial class ReturnFile
         return $"[2026 {code} reference]({RegionalSource(code, Business)}) · {route}. " + BasisNote(code);
     }
 
+    private const string CaliforniaIncome = "Enter “state CA revenue AMOUNT” for reviewed California total income from Form 568 Schedule IW after applicable sourcing. Exclude other entities. Do not substitute net profit or raw bank deposits.";
+
+    private static void CaliforniaPartnership(StringBuilder output, StateSheet sheet)
+    {
+        if (sheet.Activity != "llc")
+        {
+            output.AppendLine(sheet.Activity == "partnership" ? "Review Form 565 and each partner's California Schedule K-1." :
+                "Verify legal form, annual tax exceptions and Form 565 or 568. No LLC charges assumed.");
+            return;
+        }
+        output.AppendLine("[California LLC](https://www.ftb.ca.gov/file/business/types/limited-liability-company/index.html) · " +
+            "Check 2026 Schedule IW, Schedule R sourcing, each member's Schedule K-1 (568), nonconsenting nonresident tax and elective pass-through tax separately.");
+        if (!sheet.Lines.TryGetValue("revenue", out decimal amount)) { output.AppendLine(CaliforniaIncome); return; }
+        var income = decimal.Round(amount, 0, MidpointRounding.AwayFromZero);
+        decimal fee = income switch { < 250000 => 0, < 500000 => 900, < 1000000 => 2500, < 5000000 => 6000, _ => 11790 };
+        output.AppendLine($"Form 568 · California total income rounded {Money(income)} · " +
+            $"[line 2 fee](https://www.ftb.ca.gov/forms/2026/2026-3536.pdf) {Money(fee)} · " +
+            $"[regular annual tax](https://www.ftb.ca.gov/forms/2026/2026-3522.pdf) {Money(800)} · combined {Money(800 + fee)}.");
+        output.AppendLine("Reconcile FTB 3522 and 3536 payments once. Check exceptions, prior estimates, penalties and interest. The amounts above do not replace reviewed liability.");
+        if (sheet.Lines.TryGetValue("tax", out var reviewed) && reviewed != 800 + fee)
+            output.AppendLine($"Explain the difference of {Money(Math.Abs(reviewed - 800 - fee))} from the reviewed California liability.");
+    }
+
     private void RegionalDraft(StringBuilder output, string code, StateSheet sheet)
     {
         output.AppendLine(RegionalGuide(code));
@@ -83,6 +106,7 @@ internal sealed partial class ReturnFile
         if (Business && Form == "") return;
         if (Business && Form != "1120")
         {
+            if (code == "CA" && Form == "1065") CaliforniaPartnership(output, sheet);
             output.AppendLine(Form == "1040sc"
                 ? "Reconcile this business with its owner's individual state return. Check independent business levies."
                 : "Check pass-through entity elections, owner allocation and withholding, composite filing and entity minimums.");

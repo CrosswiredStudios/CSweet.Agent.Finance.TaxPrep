@@ -45,6 +45,7 @@ internal sealed partial class ReturnFile
         public RateRow? Row { get; set; }
         public bool WageReviewPending { get; set; }
         public bool WageLiabilityPending { get; set; }
+        public bool CaliforniaReviewPending { get; set; }
         public bool WageDifferenceChecked { get; set; }
         internal void InvalidateWageReview()
         {
@@ -153,7 +154,12 @@ internal sealed partial class ReturnFile
             if (s.Scope is "exempt") continue;
             if (s.Scope is "review") yield return ("state " + code, "Confirm the filing obligation with the authority.");
             bool general = Year != 2026 || !(Territory(code) || Alternative(code, Business));
-            bool needsBase = general || Year == 2026 && Business && code is "TX" or "NV" or "OH" or "WA";
+            bool caPartnership = Year == 2026 && code == "CA" && Form == "1065" && s.Scope == "nexus";
+            if (caPartnership && s.Activity == "")
+                yield return ("state CA activity", "Use “state CA activity llc” only for an LLC subject to the regular annual tax and fee. Use “state CA activity partnership” for a non-LLC partnership or “state CA activity special” after separate review of exceptions.");
+            if (caPartnership && s.Activity == "llc" && !s.Lines.ContainsKey("revenue"))
+                yield return ("state CA revenue", CaliforniaIncome);
+            bool needsBase = general && !(caPartnership && s.Activity == "llc") || Year == 2026 && Business && code is "TX" or "NV" or "OH" or "WA";
             if (needsBase && !s.Lines.ContainsKey("base")) yield return ("state " + code + " base", Year == 2026 ? BasisNote(code) + " What is the reviewed base?" : "State taxable base from the state worksheet after sourcing, allocation and adjustments?");
             if (Year == 2026 && Form == "1120" && code == "NJ" && !s.Lines.ContainsKey("entire"))
                 yield return ("state NJ entire", "What is the entire net income before apportionment?");
@@ -172,7 +178,8 @@ internal sealed partial class ReturnFile
                 yield return ("state " + code + " agi", "State adjusted gross income for the rate recapture worksheet?");
             if (Year == 2026 && Territory(code) && s.Scope is "resident" or "nexus")
                 foreach (var q in TerritoryQuestions(code, s)) yield return q;
-            if (s.WageLiabilityPending) yield return ("state " + code + " tax", $"Recheck {code} liability after the wage change. Re-enter “state {code} tax AMOUNT” after review.");
+            if (caPartnership && s.CaliforniaReviewPending) yield return ("state CA tax", "Recheck the California entity obligation and re-enter “state CA tax AMOUNT” after review.");
+            else if (s.WageLiabilityPending) yield return ("state " + code + " tax", $"Recheck {code} liability after the wage change. Re-enter “state {code} tax AMOUNT” after review.");
             else if (!s.Lines.ContainsKey("tax")) yield return ("state " + code + " tax", "Reviewed total liability after credits, including additional taxes?");
             if (PaymentCheck(code, s) is { } reason) yield return ("state " + code + " paid", reason);
             else if (!s.Lines.ContainsKey("paid")) yield return ("state " + code + " paid", "Total state withholding, payments and refundable credits?");
@@ -304,11 +311,17 @@ internal sealed partial class ReturnFile
             {
                 if (!Business || !(parts[1] switch
                 {
+                    "ca" => Year == 2026 && Form == "1065" && state.Scope == "nexus" && value is "llc" or "partnership" or "special",
                     "tx" => value is "retail" or "wholesale" or "general" or "review",
                     "nv" => value == "review" || NevadaRate(value) != null,
                     "wa" => value is "retail" or "manufacturing" or "service" or "review",
                     _ => false
                 })) return invalid;
+                if (parts[1] == "ca" && state.Activity != value)
+                {
+                    state.Lines.Remove("revenue");
+                    state.CaliforniaReviewPending = state.Lines.ContainsKey("tax");
+                }
                 state.Activity = value;
             }
             else if (parts[2] == "bracket")
@@ -332,10 +345,14 @@ internal sealed partial class ReturnFile
                     parts[2] == "wages" && (Year != 2026 || Business || parts[1] is not ("mp" or "as")) ||
                     parts[2] == "entire" && (Year != 2026 || Form != "1120" || parts[1] != "nj") ||
                     parts[2] == "agi" && (Year != 2026 || Business || parts[1] is not ("ny" or "ct")) ||
-                    parts[2] == "revenue" && (!Business || parts[1] != "tx") ||
+                    parts[2] == "revenue" && !(Business && parts[1] == "tx" ||
+                        Year == 2026 && Form == "1065" && parts[1] == "ca" && state.Scope == "nexus" && state.Activity == "llc") ||
                     parts[2] == "prior" && (!Business || parts[1] != "wa")) return invalid;
                 if (parts[2] == "base" && state.Lines.GetValueOrDefault("base") != n) state.Row = null;
-                if (parts[2] == "tax") state.WageLiabilityPending = false;
+                if (parts[2] == "revenue" && parts[1] == "ca" &&
+                    (!state.Lines.TryGetValue("revenue", out var old) || n != old))
+                    state.CaliforniaReviewPending = state.Lines.ContainsKey("tax");
+                if (parts[2] == "tax") state.WageLiabilityPending = state.CaliforniaReviewPending = false;
                 if (parts[2] == "paid")
                 {
                     state.WageReviewPending = false;

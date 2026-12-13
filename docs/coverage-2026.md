@@ -20,6 +20,8 @@ Use aliases of up to 20 letters and hyphens, starting with a letter. Never send 
 
 Use `research 8812`, `research schedulee`, `research schedulese`, `research partner` and `research partnership` to cache annual forms. Schedule excerpts do not replace annual instructions. The estimates do not compute every K-1 box, QBI, depreciation, prior carryover, loss limitation, alternative minimum tax, net investment income tax, Additional Medicare Tax, earned income credit or state return. Review those separately. Do not file the packet.
 
+`form drafts` exports a numeric review snapshot for Form 1040 with applicable Schedules 1, 2, E, SE and 8812 or Form 1065 with partial K-1s. The [2026 Form 1040](https://www.irs.gov/pub/irs-pdf/f1040.pdf) calls for Schedule 3-A for affected refundable credits. The additional child credit remains provisional and blocks settlement. Unclassified income, deductions and payments require line allocation. No identifying, signing or banking data is requested. State worksheets use reviewed liability. The [California LLC fee table](https://www.ftb.ca.gov/file/business/types/limited-liability-company/index.html) applies only after confirming the regular LLC treatment.
+
 ## Federal checks
 
 - `w2` asks for one redacted image. Only `read w2` with an attachment requests extraction. Review [W-2 boxes](https://www.irs.gov/pub/irs-pdf/fw2.pdf) 1 and 2 before confirming. State rows 15–17 are supporting evidence. Reconcile all other boxes, state sourcing and payments separately.

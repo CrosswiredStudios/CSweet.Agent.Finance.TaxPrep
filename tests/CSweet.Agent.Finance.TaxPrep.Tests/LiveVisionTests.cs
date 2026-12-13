@@ -90,6 +90,14 @@ public partial class IntakeTests
         Assert.Contains("adjusted gross income 62,348.27", draft);
         Assert.Contains("estimated federal tax including SE", draft);
         Assert.Contains("State settlement pending", draft);
+        var worksheet = (await Say("[personal 2026] 1040 worksheet")).ReplaceLineEndings("\n");
+        var block = worksheet.Split("```text\n")[1].Split("\n```")[0];
+        Assert.Equal("W2-2026|single|1\n62348.27|6721.49", block);
+        Assert.Contains("16 5,299.00 USD", worksheet);
+        // Only this exact synthetic fixture may be handed to the UI test.
+        var directory = Environment.GetEnvironmentVariable("CSWEET_TEST_WAGE_PDF_DIR");
+        if (!string.IsNullOrEmpty(directory))
+            await File.WriteAllTextAsync(Path.Combine(directory, "synthetic-worksheet.txt"), block);
         Assert.Single(Calls(PlatformCapabilities.LlmChatStream));
     }
 }

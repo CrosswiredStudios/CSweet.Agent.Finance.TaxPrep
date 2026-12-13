@@ -2,6 +2,14 @@
 
 Elena prepares US calendar-year income tax workpapers for human review. She keeps individual and business interviews separate, requests missing information and checks financial evidence. She does not file, sign, pay, amend, provide an audit opinion or guarantee a refund.
 
+## Prepare a 2026 federal wage review PDF
+
+In a private personal 2026 interview, confirm each redacted W-2, the jurisdiction list, filing status, other federal fields and review topics. Then ask for `1040 worksheet`. Copy only the block starting with `W2-2026` into **Finance → Personal → Tax prep → 2026 wage draft**. It contains the filing status, a count and the amounts in boxes 1 and 2 from each confirmed W-2. Keep the clipboard private. Review against each original and request a new block after edits. The chat retains the response. Users can also enter the two boxes directly on their own device.
+
+The draft covers single and joint returns with 1–20 W-2s, the basic standard deduction, at least $40,000 in rounded wages and taxable income under $100,000. The limits describe this feature. They are not IRS filing thresholds. Additional income, payments, deductions, credits, taxes, special status, dependents, territory concerns and additional schedules need separate review. The agent withholds the block if the supported case cannot be established from the interview.
+
+The PDF is an incomplete, unencrypted federal review copy. It omits identity, signature, refund elections, banking details and other declarations. Edits outside C-Sweet do not recalculate totals. Never submit this draft. Check the year on [Form 1040](https://www.irs.gov/pub/irs-pdf/f1040.pdf), [Publication 1040](https://www.irs.gov/publications/p1040) and the instructions before using any figures.
+
 ## Find a filing route
 
 Use `filing options` in the private interview or narrow the request with `filing options US` or `filing options PA`. The preparer checks the selected year, entity classification, jurisdictions and wage review status locally. It sends no data to a filing site. Verify the season, supported forms, fees and deadlines on each official site.

@@ -98,6 +98,19 @@ public partial class IntakeTests
         var directory = Environment.GetEnvironmentVariable("CSWEET_TEST_WAGE_PDF_DIR");
         if (!string.IsNullOrEmpty(directory))
             await File.WriteAllTextAsync(Path.Combine(directory, "synthetic-worksheet.txt"), block);
+        // Only the W-2 extraction uses live inference. The owner supplies all
+        // classifications, allocations and eligibility decisions explicitly.
+        await Enter("filing joint", "states PA CA", "state CA resident");
+        await Property("birch");
+        await Property("elm");
+        await Enter("rental birch confirm", "rental elm confirm", "k1 north primary 1065 12000 0 0 12000",
+            "k1 north primary confirm", "k1 south primary 1065 8000 0 0 8000", "k1 south primary confirm",
+            "sswages 62348.27", "family 2 0", "family earned 80000", "family confirm");
+        string packet = await Say("[personal 2026] filing packet");
+        Assert.Contains("line 9 110,348.27", packet);
+        Assert.Contains("line 19 4,400.00 USD", packet);
+        Assert.Contains("line 32 20,000.00", packet);
+        Assert.DoesNotContain("W2-2026|", await Say("1040 worksheet"));
         Assert.Single(Calls(PlatformCapabilities.LlmChatStream));
     }
 }

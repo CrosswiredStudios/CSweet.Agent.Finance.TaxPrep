@@ -4,6 +4,37 @@ namespace CSweet.Agent.Finance.TaxPrep;
 
 internal sealed partial class ReturnFile
 {
+    private bool LossReviewPending => !RecordsChecked && (Activities.Values.Any(x => x.AllowedLoss.HasValue) ||
+        Interests.Values.Any(x => x.Ordinary < 0 || x.Rental < 0 || x.Earnings < 0));
+
+    internal string FilingPacket(DateTimeOffset now)
+    {
+        var output = new StringBuilder($"# Filing review · {Label}\n");
+        output.AppendLine("Private worksheet. Do not submit it. Verify all final forms, elections and supporting statements outside chat.");
+        if (Year >= now.Year) output.AppendLine("Year in progress. Wait for the final year-end documents and current filing window.");
+        if (Business && Form == "1065")
+            output.AppendLine("Reconcile Form 1065 and each partner's K-1 first. Complete the applicable entity returns separately. Use final owner shares on personal returns.");
+        if (!Business && Year == 2026)
+        {
+            if (Family != null) output.AppendLine("Reconcile dependents and childcare, Schedule 8812, education and earned income credits. Keep identifying details offline.");
+            if (Activities.Keys.Any(Rental) || Interests.Count != 0)
+                output.AppendLine("Check [Schedule E](https://www.irs.gov/instructions/i1040se), basis, Forms 4562, 6198 and 8582 where applicable, and prior carryovers. Resolve significant services, short stays and personal use separately.");
+            if (Interests.Count != 0)
+                output.AppendLine("Match each original K-1 with its entity and recipient. Review [Schedule SE](https://www.irs.gov/pub/irs-pdf/f1040sse.pdf) separately for each spouse.");
+        }
+        foreach (var code in States.Keys.Order())
+        {
+            output.AppendLine($"- [{code} authority]({Library.Authorities[code]}) · review {Year} residency or nexus, sourcing, state differences, withholding and estimated payments separately.");
+            if (code == "CA" && Year == 2026)
+                output.AppendLine(Business && Form == "1065"
+                    ? "For a [California LLC](https://www.ftb.ca.gov/file/business/types/limited-liability-company/index.html) taxed as a partnership, check Form 568, annual tax, LLC fee and each member's Schedule K-1 (568). Confirm the entity type and current edition."
+                    : !Business ? "Check California residence, Form 540 or 540NR, Schedule CA, state K-1 differences and depreciation adjustments." : "Verify the applicable California entity forms.");
+        }
+        output.AppendLine(Draft());
+        output.AppendLine(FilingOptions(now, ""));
+        return output.ToString();
+    }
+
     // Read-only navigation. Never transmit answers, infer eligibility, or treat an
     // organizer decision as an acknowledgement from the filing authority.
     internal string FilingOptions(DateTimeOffset now, string filter)
@@ -38,6 +69,8 @@ internal sealed partial class ReturnFile
                     : "### Individual Form 1040");
                 if (Activities.Count > 0)
                     guide.AppendLine("Check support for all needed schedules, including any Schedule C or E, depreciation and loss limitations. Confirm worksheet totals with “questions”.");
+                if (Year == 2026 && (Interests.Count != 0 || Activities.Count != 0 || Family != null))
+                    guide.AppendLine("Check the [season's form and attachment limits](https://www.irs.gov/e-file-providers/free-file-fillable-forms-program-limitations-and-available-forms) for each Schedule E, SE, 8812, depreciation, basis and loss worksheet. Individual Free File does not file a partnership return.");
                 if (Year >= now.Year - 1)
                 {
                     guide.AppendLine("* [Free File Fillable Forms](https://www.irs.gov/e-file-providers/free-file-fillable-forms) offers federal self-entry without an income cap. Check that the program currently accepts this year, all schedules and attachments. File state returns separately.");
@@ -62,9 +95,12 @@ internal sealed partial class ReturnFile
                     ? "No filing marked by you. Recheck obligations and any withholding."
                     : "Check filing obligations, form support and any state-only no-fee route.";
                 guide.AppendLine($"* [{area} authority]({Library.Authorities[area]}) · {action}");
+                if (area == "CA" && !Business && Year == 2026 && (Interests.Count > 0 || Activities.Keys.Any(Rental)))
+                    guide.AppendLine("The [CalFile eligibility page](https://www.ftb.ca.gov/file/ways-to-file/online/calfile/calfile-qualifications.html) excluded Schedule E income and losses for 2025. Check the 2026 rules before choosing a state filing route.");
             }
             if (Locals.Count > 0) guide.AppendLine("Review each local obligation and acknowledgement separately.");
         }
+        if (Alias != "") guide.AppendLine($"Keep the business filing log separate using the same alias · {Alias}.");
         guide.AppendLine("Use Finance → Books & planning → Tax center to compare routes and record each response. Keep IDs, PINs, receipts and bank details outside chat. Confirm receipt with the authority before retrying a submission. Nothing has been signed, paid or filed here.");
         return guide.ToString();
     }

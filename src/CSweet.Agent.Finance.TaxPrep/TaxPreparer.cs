@@ -7,13 +7,15 @@ namespace CSweet.Agent.Finance.TaxPrep;
 public sealed partial class TaxPreparer : CSweetAgentBase
 {
     public override string AgentId => "com.csweet.finance.tax-prep";
-    public override string Version => "0.8.0";
+    public override string Version => "0.9.0";
     private const string Help = "Start with “personal 2026” or “business 2026”. Include the tax year. Use “status”, “questions”, “savings”, “draft”, “sources” or “help”. Keep SSNs, EINs, credentials, addresses and bank numbers out of chat.";
     private const string Commands = """
         Answer one question at a time or use the field names from “questions”. Repeat a field to correct it. Enter 0 only when verified.
         • “check return” checks the current case against its year-specific sources and worksheets. Use “check return PA” for one jurisdiction. Verify any official worksheet differences before relying on a draft.
         • “filing options” shows how to look for free filing for the active year and return type. “filing options PA” narrows the search. No data is sent to a filing service.
         • “1040 worksheet” prepares a local draft handoff for eligible personal 2026 W-2-only cases. Verify the originals in Finance → Tax prep.
+        • “filing packet” reviews the current case, schedules, unresolved questions and filing routes. For 2026 use “family” for dependent credits or “k1” for a partner's share. Never paste a full return.
+        • “business 2026 north” opens a separate case for one entity using an alias. “business 2026” selects the original business case. Use “cases” to list your cases.
         • “states CA NV”, “filing single”, “wages 50000”, “paid 4300”
         • “w2” explains private image review. Redact identifiers first. Follow the confirmation instructions or use “discard w2”. “review w2s” compares confirmed totals by jurisdiction. “clear w2s” removes confirmed forms, wages and paid.
         • “bank” shows personal connection settings or the company summary. “review bank” examines selected transactions. “review bank 2” opens another page.
@@ -100,7 +102,7 @@ public sealed partial class TaxPreparer : CSweetAgentBase
         var turn = received.TurnId;
         // A scoped message always addresses the requested file, even when another
         // tab changed the active case. Authorization still comes from the direct chat.
-        var scoped = Regex.Match(input, @"^\[(personal|business) (20[0-9]{2})\] (.+)$", RegexOptions.IgnoreCase);
+        var scoped = Regex.Match(input, @"^\[(personal|business) (20[0-9]{2})(?: (?<alias>[a-z][a-z-]{0,19}))?\] (.+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         if (input.StartsWith('[') && !scoped.Success) return Help;
         if (scoped.Success) input = scoped.Groups[3].Value.Trim();
         string text = input.TrimEnd('.', '!', '?').ToLowerInvariant();
@@ -110,6 +112,12 @@ public sealed partial class TaxPreparer : CSweetAgentBase
         var key = Key(owner, chat);
         var state = await c.Platform.ReadOperatingStateAsync<FileSet>(key, ct);
         var files = state?.Payload ?? new FileSet();
+        if (text == "cases")
+        {
+            bool business = files.Cases.Values.Any(f => f.Business) && (await ContactsAsync(c, ct)).ExecutiveIds.Contains(owner);
+            return string.Join("\n", files.Cases.Values.Where(f => !f.Business || business)
+                .Select(f => f.Label).Order().DefaultIfEmpty("No visible cases. " + Help));
+        }
         if (files.Processed.Contains(turn))
         {
             var pending = files.Cases.Values.SingleOrDefault(f => f.Request == turn && f.Offered == null);
@@ -123,7 +131,7 @@ public sealed partial class TaxPreparer : CSweetAgentBase
         }
         var start = Regex.Match(text, @"\b(personal|individual|business|company)\b");
         var year = Regex.Match(text, @"\b20[0-9]{2}\b");
-        bool opening = !scoped.Success && start.Success && year.Success && !Regex.IsMatch(text, @"^(fetch|refresh|latest|lookup|research|local|state|rental|trade) ");
+        bool opening = !scoped.Success && start.Success && year.Success && !Regex.IsMatch(text, @"^(fetch|refresh|latest|lookup|research|local|state|rental|trade|family|k1|partner) ");
         if (opening || scoped.Success)
         {
             if (scoped.Success && start.Success && year.Success) return Help;
@@ -133,9 +141,16 @@ public sealed partial class TaxPreparer : CSweetAgentBase
                 start.Value is "personal" or "individual" ? "personal" : "business";
             int y = int.Parse(scoped.Success ? scoped.Groups[2].Value : year.Value, CultureInfo.InvariantCulture);
             if (y > now.Year || y < 2000) return "Choose a tax year from 2000 through the current year.";
-            files.Active = $"{kind}-{y}";
+            var alias = scoped.Groups["alias"].Value.ToLowerInvariant();
+            if (opening && Regex.Match(text, @"^(?:business|company) 20[0-9]{2} (.+)$") is { Success: true } named)
+            {
+                alias = named.Groups[1].Value;
+                if (!ReturnFile.ValidAlias(alias)) return "Use one short entity alias with letters and hyphens only.";
+            }
+            if (alias != "" && (kind != "business" || !ReturnFile.ValidAlias(alias))) return Help;
+            files.Active = ReturnFile.CaseKey(kind, y, alias);
             if (!files.Cases.ContainsKey(files.Active) && files.Cases.Count >= 12) return "Close an old case with “forget this case” before starting another.";
-            files.Cases.TryAdd(files.Active, new ReturnFile { Year = y, Business = kind == "business" });
+            files.Cases.TryAdd(files.Active, new ReturnFile { Year = y, Business = kind == "business", Alias = alias });
         }
         else if (start.Success && text == start.Value)
             return Help;
@@ -145,20 +160,24 @@ public sealed partial class TaxPreparer : CSweetAgentBase
         {
             access = await ContactsAsync(c, ct);
             if (!access.ExecutiveIds.Contains(owner)) return "Business records require the current CEO in a private chat. Personal intake is available separately.";
+            if (file.Alias != "" && (text is "ask cfo" or "bank" || text.StartsWith("review bank") || text.StartsWith("review posting")))
+                return "Bank and CFO summaries cover the organization. Use “documents” and attach only a report verified for this entity.";
         }
         string result;
         if (!opening && (received.Attachments.Count > 0 || text is "w2" or "read w2" or "confirm w2" or "confirm distinct w2" or "discard w2" or "clear w2s" or "review w2s"))
         {
             var (changed, reply) = await file.WageIntake(text, received, c, ct);
             if (!changed) return reply;
+            file.InvalidateDependentReview();
             result = reply;
         }
         else if (opening) result = file.Status() + "\nUse “help” for commands. Keep identifiers and credentials offline." +
-            (file.Business ? "" : " Send “w2” for redacted image instructions or “bank” to connect personal accounts. If you rent out a property or run a sole proprietorship, start with “rental cabin” or “trade design” using an alias.") +
+            (file.Business ? " For a separate entity use “business " + file.Year + " north” with an alias." : " Send “w2” for redacted image instructions or “bank” to connect personal accounts. Use “rental cabin” or “trade design” with an alias.") +
+            (file.Year == 2026 ? file.Business ? " For member allocations use “partner”." : " Use “family” for dependents and “k1” for partnerships or S corporations." : "") +
             (file.Paused ? "" : " I will check in weekly until intake is complete. Say “pause” to stop.");
         else if (text == "use prior profile")
         {
-            string priorKey = $"{(file.Business ? "business" : "personal")}-{file.Year - 1}";
+            string priorKey = ReturnFile.CaseKey(file.Business ? "business" : "personal", file.Year - 1, file.Alias);
             if (!files.Cases.TryGetValue(priorKey, out var prior)) return "No matching prior-year case in this direct chat.";
             if (file.PriorProfile(prior) is { } warning) return warning;
             result = "Verify prior-year classification, topics and state suggestions. All amounts require fresh answers.\n" + file.Status();
@@ -189,6 +208,8 @@ public sealed partial class TaxPreparer : CSweetAgentBase
                 Guid.ParseExact(posting.Groups[1].Value, "N"), posting.Groups[2].Value.ToUpperInvariant());
         }
         else if (text == "1040 worksheet") return file.WageWorksheet();
+        else if (text == "filing packet") return file.FilingPacket(now);
+        else if (text is "family" or "k1" or "partner") return file.OrganizerHelp(text);
         else if (text == "filing options" || text.StartsWith("filing options ", StringComparison.Ordinal))
             return file.FilingOptions(now, text["filing options".Length..].Trim().ToUpperInvariant());
         else if (text == "check return" || text.StartsWith("check return ", StringComparison.Ordinal))
@@ -216,7 +237,7 @@ public sealed partial class TaxPreparer : CSweetAgentBase
                 body += "\n" + await EvidenceAsync(file, access!, self, c, ct);
                 if (text == "document")
                 {
-                    var doc = await c.Platform.Artifacts.CreateAsync(new($"Tax workpapers {file.Year}", body, "Report",
+                    var doc = await c.Platform.Artifacts.CreateAsync(new($"Tax workpapers {file.Year}{file.AliasSuffix}", body, "Report",
                         $"tax-doc:{turn:N}", OriginConversationId: chat, StewardOrganizationUserId: owner), ct);
                     // Only acknowledge after the platform accepts the artifact. Its stable key
                     // covers recovery if the process stops before our checkpoint is written.
@@ -238,6 +259,8 @@ public sealed partial class TaxPreparer : CSweetAgentBase
             var error = file.Answer(text);
             if (error != null) return error;
             result = file.Status();
+            if (text.StartsWith("family ") || text.StartsWith("k1 ") || text.StartsWith("partner "))
+                result += "\n" + file.OrganizerStatus();
         }
         file.NextContact = now.AddDays(7);
         files.Processed = files.Processed.TakeLast(63).Append(turn).ToList();
@@ -274,7 +297,7 @@ public sealed partial class TaxPreparer : CSweetAgentBase
                 if (question == null) continue;
                 await c.Platform.Communication.SendMessageAsync(chat.Id,
                     $"Tax follow-up for {f.Label}. {question} Open “{f.Label}” first if another case is active. Say “pause” to stop.",
-                    $"tax-check:{chat.Id:N}:{f.Business}:{f.Year}:{f.NextContact.UtcTicks}", ct);
+                    $"tax-check:{chat.Id:N}:{f.Business}:{f.Year}:{f.NextContact.UtcTicks}{f.AliasSuffix.Replace(' ', ':')}", ct);
                 f.NextContact = review.OccurredAt.AddDays(7);
                 changed = true;
             }

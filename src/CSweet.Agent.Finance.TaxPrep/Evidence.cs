@@ -48,7 +48,8 @@ public sealed partial class TaxPreparer
     private static async Task<string> EvidenceAsync(ReturnFile file, Contacts access, Guid self, AgentRuntimeContext c, CancellationToken ct)
     {
         var lines = new List<string> { "### Business evidence" };
-        try { lines.Add(await BankAsync(file.Year, access, self, c, ct)); }
+        if (file.Alias != "") lines.Add("Organization-wide bank totals excluded. Verify each attached report belongs to this entity.");
+        else try { lines.Add(await BankAsync(file.Year, access, self, c, ct)); }
         catch (PlatformCapabilityException) { lines.Add("Bank read unavailable. Totals withheld."); }
         foreach (var (id, revision) in file.Documents)
         {

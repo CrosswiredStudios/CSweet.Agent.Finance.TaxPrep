@@ -44,6 +44,7 @@ internal sealed partial class ReturnFile
             if (area == "US")
             {
                 output.AppendLine("Federal track · " + (Form == "1040sc" ? "Schedule C" : Form == "1120s" ? "1120-S" : Form));
+                OwnershipDraft(output);
                 if (general.Length == 0 && !States.Keys.Any(Territory))
                 {
                     if (Business) BusinessDraft(output); else PersonalDraft(output);

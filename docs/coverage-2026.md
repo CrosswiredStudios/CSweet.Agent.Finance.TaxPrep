@@ -2,6 +2,24 @@
 
 Elena supports calendar-year income tax preparation and evidence review. Start with `personal 2026` or `business 2026`, then `states NY CT` and `questions`. Each jurisdiction has its own inputs. For example, `state NY resident`, `state NY base 120000`, `state NY agi 157650` and `filing single` produce a $7,080 rate check after recapture. `state NY tax` and `state NY paid` still require the reviewed amounts.
 
+## Household and entity worksheets
+
+Use aliases of up to 20 letters and hyphens, starting with a letter. Never send names, addresses, IDs, credentials, signing data or unredacted forms. Case data stays in the preparer's existing private operating state and conversation. Organization workpapers created via `document` are separate from the private filing packet.
+
+| Example in the selected case | What to review |
+| --- | --- |
+| `[business 2026 north] entity partnership` | Confirm classification from prior returns and elections. Check state registration, income sourcing and nexus separately in each case. |
+| `guaranteed 500`, `partner east 12000 500` | Enter [Form 1065](https://www.irs.gov/pub/irs-pdf/f1065.pdf) line 10 included in expenses and each partner's reviewed box 1 and 4c totals. Use 2–32 aliases for a reconciliation. Verify the rest of Schedule K and each K-1 separately. |
+| `[personal 2026] filing joint`, `k1 north primary 1065 12000 0 500 12500` | Enter signed boxes 1 and 2, box 4c and the adjusted Schedule SE contribution from [Schedule K-1](https://www.irs.gov/pub/irs-pdf/f1065sk1.pdf) box 14 code A. For an S corporation use `1120s` and zero for both partnership-only fields. Use the same alias with `spouse` for a spouse's separate K-1 on a joint return. Up to 24 recipient entries. |
+| `k1 north primary losses 1000 0` | For negative boxes only, enter positive allowed loss magnitudes after limitations. Review other boxes and prior losses independently. Each change requires confirmation with `k1 north primary confirm`. |
+| `rental cabin costs 9=600 16=1200 17=200` | Replace the other expense subtotal with all reviewed [Schedule E](https://www.irs.gov/instructions/i1040se) lines 5–11, 13a, 13b, 15–17 and 19. Omitted lines are zero. Enter interest, repairs, depreciation and excluded capital improvements separately. |
+| `rental cabin allowed 900` | Supply a verified current-year line 22 loss magnitude for ordinary rental-only use. Verify Forms 6198 and 8582 as applicable. Reconfirm the property and use `records checked` only after reconciling all limits. Mixed use, special services and carryovers need separate computation. |
+| `sswages 54000`, `spousewages 37000` | For each person with positive self-employment income, check [Schedule SE](https://www.irs.gov/pub/irs-pdf/f1040sse.pdf) line 8d. The estimate aggregates earnings per individual before applying the cap. Manual trade income is assigned to the primary filer. |
+| `family 2 1`, `family earned 72000` | Supply reviewed [Schedule 8812](https://www.irs.gov/pub/irs-pdf/f1040s8.pdf) lines 4, 6 and 18a. Confirm SSN and other eligibility rules offline. Keep the modeled credits out of credits and paid. Assume no line 2 additions, Form 2555 or Puerto Rico exception. |
+| `family limit 7000`, `family payroll 3100 400 200` | Supply reviewed line 13 when there are other credits. For three or more qualifying children supply lines 21, 22 and 24. Use `family confirm` after eligibility and amounts are verified. Revisit after income changes. |
+
+Use `research 8812`, `research schedulee`, `research schedulese`, `research partner` and `research partnership` to cache annual forms. Schedule excerpts do not replace annual instructions. The estimates do not compute every K-1 box, QBI, depreciation, prior carryover, loss limitation, alternative minimum tax, net investment income tax, Additional Medicare Tax, earned income credit or state return. Review those separately. Do not file the packet.
+
 ## Federal checks
 
 - `w2` asks for one redacted image. Only `read w2` with an attachment requests extraction. Review [W-2 boxes](https://www.irs.gov/pub/irs-pdf/fw2.pdf) 1 and 2 before confirming. State rows 15–17 are supporting evidence. Reconcile all other boxes, state sourcing and payments separately.

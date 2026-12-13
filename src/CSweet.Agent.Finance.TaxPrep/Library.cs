@@ -75,6 +75,11 @@ internal static class Library
         ["trade"] = ("334", "business expenses"),
         ["education"] = ("970", "American opportunity"),
         ["children"] = ("501", "qualifying child"),
+        ["8812"] = ("f1040s8", "qualifying children"),
+        ["schedulee"] = ("f1040se", "rents received"),
+        ["schedulese"] = ("f1040sse", "self-employment"),
+        ["partner"] = ("f1065sk1", "guaranteed payments"),
+        ["partnership"] = ("f1065", "ordinary business income"),
         ["dependent"] = ("501", "dependent"),
         ["retirement"] = ("590a", "deduction"),
         ["health"] = ("969", "eligible individual"),
@@ -136,11 +141,18 @@ internal static class Library
         if (!file.Business && file.Year is 2025 or 2026) topics = topics.Append("tables");
         if (file.States.Keys.Any(ReturnFile.Territory)) topics = topics.Append("territories");
         topics = topics.Concat(file.Activities.Keys.Select(k => k.Split(' ')[0]));
+        if (file.Year == 2026)
+        {
+            if (file.Family != null || file.Flags.Contains("children")) topics = topics.Append("8812");
+            if (file.Activities.Keys.Any(k => k.StartsWith("rental ")) || file.Interests.Count > 0) topics = topics.Append("schedulee");
+            if (file.Form == "1065" || file.Interests.Values.Any(x => x.Form == "1065")) topics = topics.Append("partner").Append("partnership");
+            if (file.Interests.Count > 0 || file.Amounts.GetValueOrDefault("profit") > 0) topics = topics.Append("schedulese");
+        }
         foreach (var subject in topics.DistinctBy(s => Subjects[s].Number))
         {
             var number = Subjects[subject].Number;
             var id = SubjectId(file.Year, number);
-            var label = number == "f1040s1a" ? "Schedule 1-A" : "IRS Publication " + number;
+            var label = FormTitles.TryGetValue(number, out var form) ? form.Label : "IRS Publication " + number;
             if (index?.Payload.Keys.Contains(id) == true && await c.Platform.ReadOperatingStateAsync<Source>(Key(id), ct) is { } s)
                 lines.Add(Cite(id, s.Payload));
             else lines.Add($"Use “research {subject}” · {label} for {file.Year}.");
@@ -155,8 +167,18 @@ internal static class Library
         return string.Join("\n", lines);
     }
 
+    private static readonly Dictionary<string, (string Label, string Pattern)> FormTitles = new()
+    {
+        ["f1040s1a"] = ("Schedule 1-A", @"\bschedule\s+1[-‑ ]?a\b.*\badditional\s+deductions\b"),
+        ["f1040s8"] = ("Schedule 8812", @"\bschedule\s+8812\b.*qualifying children"),
+        ["f1040se"] = ("Schedule E", @"\bschedule\s+e\b.*supplemental income"),
+        ["f1040sse"] = ("Schedule SE", @"\bschedule\s+se\b.*self.employment tax"),
+        ["f1065sk1"] = ("Schedule K-1 (Form 1065)", @"\bschedule\s+k[-‑ ]?1\b.*form\s+1065\b.*share of income"),
+        ["f1065"] = ("Form 1065", @"\bform\s+1065\b.*return of partnership income")
+    };
+
     private static string SubjectId(int year, string number) =>
-        $"{year}.US." + (number == "f1040s1a" ? number : "p" + number);
+        $"{year}.US." + (FormTitles.ContainsKey(number) ? number : "p" + number);
 
     private static string Cite(string id, Source source) =>
         $"[{id}]({source.Url}) · retrieved {source.Fetched:u} · SHA-256 {source.Digest[..16]} · {(source.Partial ? "excerpt" : "text")}";
@@ -221,10 +243,9 @@ internal static class Library
             pathYear.Value != year.ToString()) return null;
         if (publication == null && Regex.Match(title, @"\b20\d{2}\b") is { Success: true } firstYear &&
             firstYear.Value != year.ToString()) return null;
-        if (publication == "f1040s1a")
+        if (publication != null && FormTitles.TryGetValue(publication, out var sheet))
         {
-            if (!Regex.IsMatch(title, @"\bschedule\s+1[-‑ ]?a\b", RegexOptions.IgnoreCase) ||
-                !Regex.IsMatch(title, @"\badditional\s+deductions\b", RegexOptions.IgnoreCase) ||
+            if (!Regex.IsMatch(Regex.Replace(title, @"\s+", " "), sheet.Pattern, RegexOptions.IgnoreCase) ||
                 Regex.Match(title, @"\b20\d{2}\b").Value != year.ToString()) return null;
         }
         else if (publication != null)
@@ -283,10 +304,10 @@ internal static class Library
 
     private static IEnumerable<string> Candidates(string area, int year, ReturnFile file, string? publication)
     {
-        if (publication == "f1040s1a")
+        if (publication != null && FormTitles.ContainsKey(publication))
         {
-            yield return $"https://www.irs.gov/pub/irs-prior/f1040s1a--{year}.pdf";
-            yield return "https://www.irs.gov/pub/irs-pdf/f1040s1a.pdf";
+            yield return $"https://www.irs.gov/pub/irs-prior/{publication}--{year}.pdf";
+            yield return $"https://www.irs.gov/pub/irs-pdf/{publication}.pdf";
             yield break;
         }
         if (publication != null)
@@ -337,7 +358,7 @@ internal static class Library
         string track = file.Business ? file.Entity + " business" : "individual";
         try
         {
-            var topic = publication == "f1040s1a" ? "IRS Schedule 1-A Additional Deductions" :
+            var topic = publication != null && FormTitles.TryGetValue(publication, out var sheet) ? "IRS " + sheet.Label :
                 publication != null ? $"IRS publication {publication}" : $"{track} income tax instructions " + (area == "US" ? file.Form : "");
             var result = await c.Platform.Research.SearchAsync(new($"site:{site} {year} {topic}", 6), ct);
             foreach (var url in result.Results.Select(x => x.Url).Where(x => Allowed(x, area) && attempted.Add(x)).Take(2))

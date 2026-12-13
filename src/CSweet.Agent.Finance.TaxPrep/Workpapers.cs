@@ -63,9 +63,14 @@ internal sealed partial class ReturnFile
             if (Amounts.TryGetValue(field.Field, out var n)) output.AppendLine($"- {field.Field} · {(field.Field is "aged" or "enhanced" or "blindcount" ? n.ToString("0") : Money(n))}");
         WageDraft(output);
         ActivityDraft(output);
+        OwnershipDraft(output);
         if (PendingW2 != null) output.AppendLine("Estimate withheld until you confirm or discard the proposed W-2.");
         else if (WageMismatch) output.AppendLine("Estimate withheld until wages and payments are reconciled.");
         else if (ActivityQuestions().Any()) output.AppendLine("Estimate withheld until all activity worksheets are complete and reviewed.");
+        else if (!Business && (FamilyQuestions().Any() || OwnershipQuestions().Any()))
+            output.AppendLine("Estimate withheld until dependent and K-1 entries have been reviewed. See open items.");
+        else if (LossReviewPending)
+            output.AppendLine("Estimate withheld. Recheck allowed losses across activities, basis, at-risk and passive limits before “records checked”.");
         else if (States.Keys.Any(Territory))
             output.AppendLine("Federal calculation withheld pending territory residence, filing destination and income sourcing review.");
         else if (Business) BusinessDraft(output); else PersonalDraft(output);
@@ -142,10 +147,23 @@ internal sealed partial class ReturnFile
             return;
         }
         decimal N(string k) => Amounts.GetValueOrDefault(k);
-        decimal earnings = N("profit") * .9235m;
         decimal cap = Year == 2025 ? 176100 : 184500;
-        decimal se = earnings < 400 ? 0 : .124m * Math.Min(earnings, Math.Max(0, cap - N("sswages"))) + .029m * earnings;
-        decimal total = N("wages") + N("interest") + N("other") + N("profit") + RentalIncome;
+        decimal Employment(decimal profit, decimal wages)
+        {
+            var earnings = profit * .9235m;
+            return earnings < 400 ? 0 : .124m * Math.Min(earnings, Math.Max(0, cap - wages)) + .029m * earnings;
+        }
+        var primary = Employment(PrimaryProfit, N("sswages"));
+        var spouse = Employment(SpouseProfit, N("spousewages"));
+        decimal se = primary + spouse;
+        decimal passThrough = Interests.Values.Sum(x => x.Net);
+        if (Interests.Count != 0 || Activities.Keys.Any(Rental))
+        {
+            output.AppendLine($"Schedule E line 26 {Money(RentalIncome)} · line 32 {Money(passThrough)} · Schedule 1 line 5 {Money(RentalIncome + passThrough)} from these activities.");
+            if (Interests.Count != 0)
+                output.AppendLine($"Schedule SE · primary {Money(primary)} · spouse {Money(spouse)}. Box 14 is used for SE only. Check Additional Medicare Tax and net investment income tax separately.");
+        }
+        decimal total = N("wages") + N("interest") + N("other") + N("profit") + RentalIncome + passThrough;
         decimal agi = total - se / 2 - N("adjustments");
         output.AppendLine($"Total income {Money(total)} · adjustments including deductible half of SE tax {Money(se / 2 + N("adjustments"))}");
         output.AppendLine($"Estimated Schedule SE {Money(se)} · adjusted gross income {Money(agi)}");
@@ -164,12 +182,22 @@ internal sealed partial class ReturnFile
                 additional = Schedule1A(output, agi);
         }
         decimal Base(decimal deduction) => Math.Max(0, agi - deduction - N("extra") - additional);
-        decimal Tax(decimal deduction) => Math.Max(0, OrdinaryTax(Base(deduction), brackets) - N("credits")) + se;
+        decimal Available(decimal deduction) => Math.Max(0, OrdinaryTax(Base(deduction), brackets) - N("credits"));
+        decimal Projected(decimal deduction)
+        {
+            var available = Available(deduction);
+            var credit = FamilyCredit(agi, available, null);
+            return available - credit.Nonrefundable + se - credit.Additional;
+        }
         decimal itemized = N("itemized");
         var best = Math.Max(standard, itemized);
-        output.AppendLine($"Standard option {Money(standard)} vs allowable itemized {Money(itemized)}. Using {(standard >= itemized ? "standard" : "itemized")} reduces modeled tax by {Money(Math.Abs(Tax(standard) - Tax(itemized)))} versus the other option. Recheck income-dependent deductions and credit limits under both scenarios.");
-        output.AppendLine($"Taxable income {Money(Base(best))} · estimated federal tax including SE {Money(Tax(best))}");
-        Settlement(output, Tax(best), N("paid"));
+        output.AppendLine($"Standard option {Money(standard)} vs allowable itemized {Money(itemized)}. Using {(standard >= itemized ? "standard" : "itemized")} reduces modeled tax by {Money(Math.Abs(Projected(standard) - Projected(itemized)))} versus the other option. Recheck income-dependent deductions and credit limits under both scenarios.");
+        var credit = FamilyCredit(agi, Available(best), output);
+        var tax = Available(best) - credit.Nonrefundable + se;
+        output.AppendLine($"Taxable income {Money(Base(best))} · estimated federal tax including SE {Money(tax)}");
+        if (Year == 2026)
+            output.AppendLine($"Form 1040 cross-check · line 9 {Money(total)} · 11b {Money(agi)} · 15 {Money(Base(best))} · 16 {Money(OrdinaryTax(Base(best), brackets))} · modeled payments including refundable credits {Money(N("paid") + credit.Additional)}.");
+        Settlement(output, tax, N("paid") + credit.Additional);
         var url = Year == 2025 ? "https://www.irs.gov/pub/irs-prior/p1040--2025.pdf" : "https://www.irs.gov/pub/irs-pdf/p1040.pdf";
         output.AppendLine($"[IRS Publication 1040 · {Year}]({url}) · tax table below 100,000 and marginal computation above. Verify the edition, credits, special taxes, AMT, additional Medicare, penalties and any missing income before relying on the result.");
     }

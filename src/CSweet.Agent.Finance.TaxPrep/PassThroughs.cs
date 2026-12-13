@@ -1,0 +1,159 @@
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace CSweet.Agent.Finance.TaxPrep;
+
+internal sealed partial class ReturnFile
+{
+    internal static bool ValidAlias(string name) => Regex.IsMatch(name, @"^[a-z][a-z-]{0,19}$");
+    private static bool Signed(string input, out decimal n)
+    {
+        bool negative = input.StartsWith('-');
+        if (!Amount(negative ? input[1..] : input, out n)) return false;
+        if (negative) n = -n;
+        return true;
+    }
+
+    public sealed record Allocation(decimal Ordinary, decimal Guaranteed);
+    public Dictionary<string, Allocation> Partners { get; set; } = [];
+    private bool TrackPartners => Year == 2026 && Business && Form == "1065" && (Alias != "" || Partners.Count > 0);
+    private decimal PartnershipResult => Amounts.GetValueOrDefault("receipts") - Amounts.GetValueOrDefault("returns") -
+        Amounts.GetValueOrDefault("cogs") + Amounts.GetValueOrDefault("other") -
+        Amounts.GetValueOrDefault("expenses") - Amounts.GetValueOrDefault("depreciation");
+
+    public sealed class Interest
+    {
+        public string Form { get; init; } = "";
+        public decimal Ordinary { get; init; }
+        public decimal Rental { get; init; }
+        public decimal Guaranteed { get; init; }
+        public decimal Earnings { get; init; }
+        public decimal? AllowedOrdinary { get; set; }
+        public decimal? AllowedRental { get; set; }
+        public bool Confirmed { get; set; }
+        internal bool NeedsLimits => Ordinary < 0 && AllowedOrdinary == null || Rental < 0 && AllowedRental == null;
+        internal decimal Net => (Ordinary < 0 ? -AllowedOrdinary.GetValueOrDefault() : Ordinary) +
+            (Rental < 0 ? -AllowedRental.GetValueOrDefault() : Rental) + Guaranteed;
+    }
+    public Dictionary<string, Interest> Interests { get; set; } = [];
+    private decimal EarningsFor(string person) => Interests.Where(x => x.Key.EndsWith(" " + person, StringComparison.Ordinal))
+        .Sum(x => x.Value.Earnings);
+    private decimal PrimaryProfit => Amounts.GetValueOrDefault("profit") + EarningsFor("primary");
+    private decimal SpouseProfit => EarningsFor("spouse");
+
+    private const string PartnerHelp = """
+        On a 2026 partnership case, enter “partner west 12000 500” for one member's reviewed K-1 box 1 and total box 4c. Repeat with a different alias for every member. Use a leading minus for a loss. Use “partner west remove” to correct the roster.
+        Enter “guaranteed AMOUNT” for partnership line 10, already included in expenses. Verify actual allocations, separately stated items, distributions and capital accounts. Never use an ownership percentage as a substitute for the partner agreement.
+        """;
+    private const string InterestHelp = """
+        On a personal 2026 case use one alias per entity and primary or spouse per recipient. Example “k1 north primary 1065 12000 0 500 12500”. After 1065 enter box 1, box 2, box 4c and the reviewed Schedule SE line 2 contribution from box 14 code A after adjustments. Use signed amounts for losses. For an S corporation use “k1 south spouse 1120s 6000 0 0 0”.
+        Review each final K-1, associated activities, basis, at-risk rules, passive limits, guaranteed payments, other boxes, QBI and state differences. Do not duplicate amounts in other income, property or trade worksheets. If other items cannot be accounted for, leave this unconfirmed. Use “k1 north primary confirm” or “k1 north primary remove”.
+        """;
+    internal string OrganizerHelp(string key) => key switch { "family" => FamilyHelp, "partner" => PartnerHelp, _ => InterestHelp };
+
+    private string? AnswerOwnership(string text)
+    {
+        var w = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        string usage = w[0] == "partner" ? PartnerHelp : InterestHelp;
+        if (Year != 2026 || w.Length < 3 || !ValidAlias(w[1])) return usage;
+        if (w[0] == "partner")
+        {
+            if (!Business || Form != "1065") return PartnerHelp;
+            if (w is [_, _, "remove"])
+            {
+                if (!Partners.Remove(w[1])) return PartnerHelp;
+            }
+            else if (w.Length == 4 && Signed(w[2], out var ordinary) && Amount(w[3], out var guaranteed) &&
+                (Partners.Count < 32 || Partners.ContainsKey(w[1])))
+                Partners[w[1]] = new(ordinary, guaranteed);
+            else return PartnerHelp;
+        }
+        else
+        {
+            if (Business || w[2] is not ("primary" or "spouse")) return InterestHelp;
+            string key = w[1] + " " + w[2];
+            var prior = Interests.GetValueOrDefault(key);
+            if (w is [_, _, _, "remove"] && prior != null) Interests.Remove(key);
+            else if (w[2] == "spouse" && Filing != "joint") return "Spouse entries require confirmed joint filing status.";
+            else if (w is [_, _, _, "confirm"] && prior != null)
+            {
+                if (prior.NeedsLimits) return "Review each allowed loss first. See “questions”.";
+                prior.Confirmed = true;
+            }
+            else if (w is [_, _, _, "losses", var first, var second] && prior != null &&
+                Amount(first, out var a) && Amount(second, out var b) &&
+                a <= Math.Max(0, -prior.Ordinary) && b <= Math.Max(0, -prior.Rental))
+            {
+                prior.AllowedOrdinary = a;
+                prior.AllowedRental = b;
+                prior.Confirmed = false;
+            }
+            else if (w.Length == 8 && w[3] is "1065" or "1120s" && Signed(w[4], out var ordinary)
+                && Signed(w[5], out var rental) && Amount(w[6], out var guaranteed) && Signed(w[7], out var se)
+                && (prior != null || Interests.Count < 24))
+            {
+                if (w[3] == "1120s" && (guaranteed != 0 || se != 0)) return "S corporation shares require zero in both partnership-only fields.";
+                if (Interests.Any(x => x.Key != key && x.Key.StartsWith(w[1] + " ") && x.Value.Form != w[3]))
+                    return "Use the same classification for both recipients of one entity.";
+                Interests[key] = new() { Form = w[3], Ordinary = ordinary, Rental = rental, Guaranteed = guaranteed, Earnings = se };
+            }
+            else return usage;
+            if (PrimaryProfit <= 0) Amounts.Remove("sswages");
+            if (SpouseProfit <= 0) Amounts.Remove("spousewages");
+            InvalidateDependentReview();
+        }
+        RecordsChecked = false;
+        return null;
+    }
+
+    private IEnumerable<(string Key, string Prompt)> OwnershipQuestions()
+    {
+        if (TrackPartners)
+        {
+            if (Partners.Count < 2) yield return ("partner", PartnerHelp);
+            if (Fields().All(x => Amounts.ContainsKey(x.Field)))
+            {
+                if (Amounts["guaranteed"] > Amounts["expenses"]) yield return ("guaranteed", "Line 10 must already be included in expenses.");
+                if (Partners.Values.Sum(x => x.Ordinary) != PartnershipResult ||
+                    Partners.Values.Sum(x => x.Guaranteed) != Amounts["guaranteed"])
+                    yield return ("partner", "K-1 totals differ from Form 1065 lines 23 or 10. Reconcile each partner before transfer.");
+            }
+        }
+        foreach (var (key, x) in Interests)
+        {
+            if (x.Rental != 0 && Activities.ContainsKey("rental " + key.Split(' ')[0]))
+                yield return ("k1 " + key, "A K-1 rental and a directly entered rental share this alias. Remove duplicate income or give a separate property its own alias.");
+            else if (key.EndsWith(" spouse") && Filing != "joint")
+                yield return ("k1 " + key, "Resolve the spouse entry after the filing status change. Review joint status or remove the entry.");
+            else if (x.NeedsLimits)
+                yield return ("k1 " + key + " losses", $"Use “k1 {key} losses BOX1 BOX2” for allowed loss magnitudes after basis, at-risk and passive limitations. Include verified zeros. Review carryovers separately.");
+            else if (!x.Confirmed)
+                yield return ("k1 " + key + " confirm", $"Check {x.Form} boxes 1 and 2, separately stated items and SE treatment. Exclude duplicates. After review use “k1 {key} confirm”.");
+        }
+    }
+
+    private void OwnershipDraft(StringBuilder output)
+    {
+        if (TrackPartners)
+        {
+            output.AppendLine("### [Form 1065](https://www.irs.gov/pub/irs-pdf/f1065.pdf) · [Schedule K-1](https://www.irs.gov/pub/irs-pdf/f1065sk1.pdf) allocation review");
+            foreach (var (alias, member) in Partners)
+                output.AppendLine($"- {alias} · box 1 {Money(member.Ordinary)} · box 4c {Money(member.Guaranteed)}");
+            if (Fields().All(x => Amounts.ContainsKey(x.Field)))
+            {
+                output.AppendLine($"Line 8 {Money(PartnershipResult + Amounts["expenses"] + Amounts["depreciation"])} · line 10 {Money(Amounts["guaranteed"])} · line 22 {Money(Amounts["expenses"] + Amounts["depreciation"])} · line 23 {Money(PartnershipResult)}.");
+                output.AppendLine(OwnershipQuestions().Any() ? "Allocation reconciliation pending." :
+                    "Boxes 1 and 4c reconcile. Check the roster, other boxes, basis, capital, liabilities, separately stated items and state schedules before issuing any K-1.");
+            }
+        }
+        if (Interests.Count == 0) return;
+        output.AppendLine("### Schedule E Part II · verify each recipient and passive or nonpassive column");
+        foreach (var (key, x) in Interests)
+        {
+            output.AppendLine($"- {key} · {x.Form} box 1 {Money(x.Ordinary)} · box 2 {Money(x.Rental)} · guaranteed {Money(x.Guaranteed)} · SE input {Money(x.Earnings)}");
+            if (x.Confirmed && !x.NeedsLimits) output.AppendLine($"  Reviewed net {Money(x.Net)} · loss excluded {Money(Math.Max(0, -x.Ordinary) - (x.AllowedOrdinary ?? 0) + Math.Max(0, -x.Rental) - (x.AllowedRental ?? 0))}.");
+            else output.AppendLine("  Pending individual K-1 review.");
+        }
+        output.AppendLine("Check all other boxes, state K-1 adjustments and qualified business income on Form 8995 or 8995-A. Keep distributions and basis separate from income.");
+    }
+}

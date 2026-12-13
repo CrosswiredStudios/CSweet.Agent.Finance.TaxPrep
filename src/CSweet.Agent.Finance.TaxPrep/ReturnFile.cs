@@ -22,7 +22,11 @@ internal sealed partial class ReturnFile
     public Guid? FromOfficer { get; set; }
     public Guid? Offered { get; set; }
     public Dictionary<Guid, Guid> Documents { get; set; } = [];
-    internal string Label => $"{(Business ? "business" : "personal")} {Year}";
+    public string Alias { get; init; } = "";
+    internal string AliasSuffix => Alias.Length == 0 ? "" : " " + Alias;
+    internal static string CaseKey(string kind, int year, string alias) =>
+        $"{kind}-{year}" + (alias.Length == 0 ? "" : "-" + alias);
+    internal string Label => $"{(Business ? "business" : "personal")} {Year}{AliasSuffix}";
     internal string Form => !Business ? "1040" : Entity switch
     {
         "sole proprietor" => "1040sc",
@@ -53,7 +57,7 @@ internal sealed partial class ReturnFile
 
     internal string? PriorProfile(ReturnFile prior)
     {
-        if (Amounts.Count > 0 || Entity != "" || Filing != "" || StatesConfirmed || Flags.Length != 0 || Activities.Count > 0 || PendingW2 != null)
+        if (Amounts.Count > 0 || Entity != "" || Filing != "" || StatesConfirmed || Flags.Length != 0 || Activities.Count > 0 || PendingW2 != null || Family != null || Interests.Count > 0)
             return "Use prior details only on a new case. Existing answers are preserved.";
         Entity = prior.Entity;
         Filing = prior.Filing;
@@ -79,6 +83,7 @@ internal sealed partial class ReturnFile
             yield return ("other", "Other ordinary business income?");
             yield return ("expenses", "Deductible operating expenses after business-use limits, excluding COGS and depreciation?");
             yield return ("depreciation", "Approved depreciation and expensing after limits?");
+            if (TrackPartners) yield return ("guaranteed", "Form 1065 line 10 guaranteed payments included in expenses? Do not subtract these twice.");
             if (Form == "1120")
             {
                 yield return ("additions", "Other taxable adjustments increasing federal income?");
@@ -90,10 +95,12 @@ internal sealed partial class ReturnFile
         {
             yield return ("wages", "Total wages from W-2 box 1?");
             yield return ("interest", "Taxable interest?");
-            yield return ("other", "Other ordinary taxable income excluding wages, interest, rental worksheets and sole proprietor earnings?");
+            yield return ("other", "Other ordinary income excluding wages, interest, rental and K-1 worksheets and sole proprietor earnings?");
             yield return ("profit", "Schedule C net profit for one proprietor? Report losses for separate review.");
-            if (Amounts.GetValueOrDefault("profit") > 0)
-                yield return ("sswages", "Proprietor's Social Security wages and tips already subject to the cap?");
+            if (PrimaryProfit > 0)
+                yield return ("sswages", "Primary filer's Schedule SE line 8d wages already subject to the cap? Assign manual trade profit to this filer only.");
+            if (SpouseProfit > 0)
+                yield return ("spousewages", "Spouse's own Schedule SE line 8d wages already subject to the cap?");
             yield return ("adjustments", "Reviewed income adjustments other than half of self-employment tax?");
             yield return ("itemized", "Allowable Schedule A total after limits?");
             yield return ("extra", Year == 2026 ? "Other verified deductions after AGI, including applicable qualified business income. Exclude amounts modeled separately for Schedule 1-A and nonitemizer charity." : "Other verified deductions after AGI, including qualified business income if applicable?");
@@ -113,8 +120,8 @@ internal sealed partial class ReturnFile
                 if (Flags.Contains("charity")) yield return ("cashgifts", "Eligible nonitemizer cash gifts to qualifying organizations? Include eligible gifts in the separate itemized total only after its own limits.");
             }
         }
-        yield return ("credits", "Verified nonrefundable credits usable this year?");
-        yield return ("paid", "Total federal withholding, estimated payments and refundable credits?");
+        yield return ("credits", "Verified usable nonrefundable credits? Exclude any credit calculated in the family worksheet.");
+        yield return ("paid", "Total federal withholding, estimated payments and refundable credits? Exclude any additional child credit calculated here.");
     }
 
     private IEnumerable<(string Key, string Prompt)> Missing()
@@ -127,6 +134,7 @@ internal sealed partial class ReturnFile
         if (Business && Entity == "") yield return ("entity", "Which federal classification applies? Use sole proprietor, partnership, S corp or C corp. Confirm the election for an LLC.");
         if (!Business && Filing == "") yield return ("filing", "Filing status? Use single, joint, separate, head of household or surviving spouse.");
         foreach (var q in ActivityQuestions()) yield return q;
+        foreach (var q in OwnershipQuestions()) yield return q;
         foreach (var q in Fields()) if (!Amounts.ContainsKey(q.Field) && !(q.Field == "profit" && HasTrade)) yield return (q.Field, q.Question);
         if (Flags.Length == 0) yield return ("review", Business ?
             "Which topics need review? Use “review vehicle office assets payroll owners” or “review none”." :
@@ -137,6 +145,7 @@ internal sealed partial class ReturnFile
             if (!Comparison.ContainsKey("miles2")) yield return ("miles2", "Documented business miles from July through December?");
             if (!Comparison.ContainsKey("actual")) yield return ("actual", "Allowable business share of actual vehicle costs for comparison?");
         }
+        foreach (var q in FamilyQuestions()) yield return q;
         foreach (var (code, s) in States)
         {
             if (s.Scope == "") yield return ("state " + code, Business ? "Enter nexus, review or exempt after checking the state filing rules." :
@@ -169,7 +178,8 @@ internal sealed partial class ReturnFile
             else if (!s.Lines.ContainsKey("paid")) yield return ("state " + code + " paid", "Total state withholding, payments and refundable credits?");
         }
         foreach (var q in MissingLocal()) yield return q;
-        if (!RecordsChecked) yield return ("records", "Have you checked the full year against supporting records, applicable local taxes and prior returns? Say “records checked” after verification.");
+        if (!RecordsChecked) yield return ("records", (LossReviewPending ? "Recheck allowed losses, passive limits and carryovers across activities. " : "") +
+            "Have you checked the full year against supporting records, applicable local taxes and prior returns? Say “records checked” after verification.");
     }
     internal string? Next()
     {
@@ -183,7 +193,9 @@ internal sealed partial class ReturnFile
 
     internal string? Answer(string text)
     {
-        if (Regex.IsMatch(text, @"^(rental|trade)( |$)")) return RecordActivity(text);
+        if (Regex.IsMatch(text, @"^(rental|trade)( |$)")) return ChangeActivity(text);
+        if (text.StartsWith("family ")) return AnswerFamily(text);
+        if (text.StartsWith("k1 ") || text.StartsWith("partner ")) return AnswerOwnership(text);
         if (text.StartsWith("local ")) return RecordLocal(text);
         if (text == "records checked") { RecordsChecked = true; return null; }
         var keys = Fields().Select(x => x.Field).Concat(["states", "filing", "entity", "review", "miles1", "miles2", "actual"])
@@ -195,7 +207,9 @@ internal sealed partial class ReturnFile
         const string invalid = "I could not record that answer. Use “questions” for the expected fields. Enter nonnegative USD totals up to 99,999,999.99 with at most two decimals. Keep losses and complex items for separate review.";
         if (field == null) return invalid;
         if (field.StartsWith("rental ") || field.StartsWith("trade "))
-            return field.EndsWith(" confirm") ? "Use the full confirmation command shown in “questions”." : RecordActivity(field + " " + value);
+            return field.EndsWith(" confirm") ? "Use the full confirmation command shown in “questions”." : ChangeActivity(field + " " + value);
+        if (field.StartsWith("family") || field.StartsWith("partner") || field.StartsWith("k1"))
+            return "Use the full worksheet command shown in “questions”.";
         if (field == "profit" && HasTrade) return "Update the trade worksheet or remove it before entering profit manually.";
         if (field.StartsWith("local ")) return RecordLocal(field + " " + value);
         if (field == "states")
@@ -242,7 +256,7 @@ internal sealed partial class ReturnFile
                 _ => ""
             };
             if (kind == "") return "Confirm the tax election. An LLC name alone does not establish its classification.";
-            if (Entity != "" && Entity != kind && (Amounts.Count > 0 || Locals.Count > 0 || States.Values.Any(x => x.Lines.Count > 0 || x.Row != null || x.TaxCode != "")))
+            if (Entity != "" && Entity != kind && (Partners.Count > 0 || Amounts.Count > 0 || Locals.Count > 0 || States.Values.Any(x => x.Lines.Count > 0 || x.Row != null || x.TaxCode != "")))
                 return "Entity change would mix tax treatments. Save your existing draft, then use “forget this case” and reopen it before changing classification.";
             Entity = kind;
         }
@@ -343,6 +357,7 @@ internal sealed partial class ReturnFile
             Amounts[field] = amount;
         }
         else return invalid;
+        if (!field.StartsWith("state ") && field != "states") InvalidateDependentReview();
         RecordsChecked = false;
         return null;
     }

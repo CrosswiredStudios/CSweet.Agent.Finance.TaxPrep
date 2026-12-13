@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace CSweet.Agent.Finance.TaxPrep;
 
@@ -10,6 +9,8 @@ internal sealed partial class ReturnFile
     internal sealed class OwnerActivity
     {
         public Dictionary<string, decimal> Lines { get; set; } = [];
+        public Dictionary<string, decimal> Costs { get; set; } = [];
+        public decimal? AllowedLoss { get; set; }
         public bool Confirmed { get; set; }
 
         internal decimal Value(string key) => Lines.GetValueOrDefault(key);
@@ -19,14 +20,16 @@ internal sealed partial class ReturnFile
             - Value("expenses") - Value("depreciation");
 
         internal bool Complete(bool rental) => Inputs(rental).All(x => Lines.ContainsKey(x.Key));
-        internal bool Eligible(bool rental) => Complete(rental) && Net(rental) is >= 0 and <= 99999999.99m &&
+        internal decimal Carry(bool rental) => Net(rental) >= 0 ? Net(rental) : -AllowedLoss.GetValueOrDefault();
+        internal bool Eligible(bool rental) => Complete(rental) && Net(rental) <= 99999999.99m &&
+            (Net(rental) >= 0 || rental && AllowedLoss >= 0 && AllowedLoss <= -Net(true)) &&
             (!rental || (Value("rented") > 0 && Value("personal") == 0));
     }
 
     public Dictionary<string, OwnerActivity> Activities { get; set; } = [];
     private static bool Rental(string key) => key.StartsWith("rental ");
     private bool HasTrade => Activities.Keys.Any(k => !Rental(k));
-    private decimal RentalIncome => Activities.Where(p => Rental(p.Key)).Sum(p => p.Value.Net(true));
+    private decimal RentalIncome => Activities.Where(p => Rental(p.Key)).Sum(p => p.Value.Carry(true));
 
     private static IEnumerable<(string Key, string Prompt)> Inputs(bool rental)
     {
@@ -59,7 +62,7 @@ internal sealed partial class ReturnFile
         var check = rental ?
             "Confirm ordinary Schedule E treatment, no substantial tenant services, your ownership share, and exclusion from other income." :
             "Confirm one proprietor and no other trades. This replaces the manual profit amount. Exclude these receipts from other income.";
-        return $"{key} net {Money(sheet.Net(rental))}. {check} Send “{key} confirm” after review.";
+        return $"{key} reviewed carry {Money(sheet.Carry(rental))}. {check} Send “{key} confirm” after review.";
     }
 
     private IEnumerable<(string Key, string Prompt)> ActivityQuestions()
@@ -69,9 +72,19 @@ internal sealed partial class ReturnFile
             bool rental = Rental(key);
             foreach (var field in Inputs(rental))
                 if (!sheet.Lines.ContainsKey(field.Key)) yield return ($"{key} {field.Key}", field.Prompt);
-            if (sheet.Complete(rental) && (!sheet.Confirmed || !sheet.Eligible(rental)))
+            if (rental && Year == 2026 && sheet.Complete(true) && sheet.Net(true) < 0 &&
+                sheet.Value("personal") == 0 && sheet.Value("rented") > 0 && sheet.AllowedLoss == null)
+                yield return (key + " allowed", $"Use “{key} allowed AMOUNT” for the reviewed Schedule E line 22 loss magnitude after at-risk and passive limits. Do not include prior-year losses.");
+            else if (sheet.Complete(rental) && (!sheet.Confirmed || !sheet.Eligible(rental)))
                 yield return (key + " confirm", Review(key, sheet));
         }
+    }
+
+    private string? ChangeActivity(string text)
+    {
+        var error = RecordActivity(text);
+        if (error == null) InvalidateDependentReview();
+        return error;
     }
 
     private string? RecordActivity(string text)
@@ -79,7 +92,7 @@ internal sealed partial class ReturnFile
         if (Business) return "Use a personal case for individual rental and proprietor worksheets.";
         var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         const string usage = "Use a short alias without identifying information, such as “rental cabin” or “trade design”. Enter one line at a time or use the alias followed by “remove” to delete the worksheet.";
-        if (words.Length is < 2 or > 4 || !Regex.IsMatch(words[1], "^[a-z][a-z-]{0,19}$")) return usage;
+        if (words.Length < 2 || !ValidAlias(words[1])) return usage;
         string key = words[0] + " " + words[1];
         bool rental = Rental(key);
         bool exists = Activities.TryGetValue(key, out var sheet);
@@ -101,6 +114,31 @@ internal sealed partial class ReturnFile
             if (!rental) Amounts["profit"] = sheet.Net(false);
             sheet.Confirmed = true;
         }
+        else if (Year == 2026 && rental && words is [_, _, "allowed", var loss])
+        {
+            if (!sheet.Complete(true) || sheet.Value("personal") != 0 || sheet.Value("rented") == 0 ||
+                sheet.Net(true) >= 0 || !Amount(loss, out var allowed) || allowed > -sheet.Net(true))
+                return "Enter an allowed loss from zero through the current property loss after completing a rental-only worksheet. Mixed use and carryovers need separate review.";
+            sheet.AllowedLoss = allowed;
+            sheet.Confirmed = false;
+        }
+        else if (Year == 2026 && rental && words is [_, _, "costs", ..])
+        {
+            const string help = "Replace other expenses with reviewed Schedule E lines, e.g. “rental cabin costs 9=600 16=1200 17=200”. Use lines 5–11, 13a, 13b, 15–17 and 19 once each. Omitted lines are zero. Keep 12, 14 and 18 separate.";
+            if (words.Length < 4) return help;
+            Dictionary<string, decimal> costs = [];
+            foreach (string pair in words.Skip(3))
+            {
+                if (pair.Split('=') is not [var line, var dollars] ||
+                    line is not ("5" or "6" or "7" or "8" or "9" or "10" or "11" or "13a" or "13b" or "15" or "16" or "17" or "19")
+                    || !Amount(dollars, out var expense) || !costs.TryAdd(line, expense)) return help;
+            }
+            if (costs.Values.Sum() > 99999999.99m) return help;
+            sheet.Costs = costs;
+            sheet.Lines["expenses"] = costs.Values.Sum();
+            sheet.Confirmed = false;
+            sheet.AllowedLoss = null;
+        }
         else if (words is [_, _, var field, var value])
         {
             if (!Inputs(rental).Any(x => x.Key == field) || !Amount(value, out var n)) return usage;
@@ -111,6 +149,8 @@ internal sealed partial class ReturnFile
                     return "Use whole, non-overlapping days within the tax year.";
             }
             if (!rental && sheet.Confirmed) Amounts.Remove("profit");
+            if (field == "expenses") sheet.Costs.Clear();
+            sheet.AllowedLoss = null;
             sheet.Confirmed = false;
             sheet.Lines[field] = n;
         }
@@ -126,6 +166,19 @@ internal sealed partial class ReturnFile
         {
             bool rental = Rental(key);
             output.AppendLine($"### {(rental ? "Schedule E" : "Schedule C")} · {key}");
+            if (rental && Year == 2026)
+            {
+                foreach (var (line, value) in sheet.Costs)
+                    output.AppendLine($"- Schedule E line {line} · {Money(value)} (included in expenses)");
+                if (sheet.Complete(true))
+                {
+                    output.AppendLine($"Line 3 {Money(sheet.Value("rent"))} · line 20 {Money(sheet.Value("rent") - sheet.Net(true))} · line 21 {Money(sheet.Net(true))}.");
+                    if (sheet.AllowedLoss is decimal allowed)
+                        output.AppendLine($"Reviewed line 22 loss {Money(allowed)} · excluded {Money(-sheet.Net(true) - allowed)}. Track any carryover separately.");
+                    if (sheet.Costs.Count == 0 && sheet.Value("expenses") > 0)
+                        output.AppendLine("Split combined expenses into Schedule E lines before filing. Use “" + key + " costs” for instructions.");
+                }
+            }
             foreach (var (field, n) in sheet.Lines)
                 output.AppendLine($"- {field} · {(field is "rented" or "personal" ? $"{n:0} days" : Money(n))}");
             if (rental)
@@ -135,7 +188,7 @@ internal sealed partial class ReturnFile
             if (!sheet.Complete(rental)) output.AppendLine("Incomplete worksheet. See open items.");
             else if (!sheet.Confirmed || !sheet.Eligible(rental))
                 output.AppendLine($"Provisional net {Money(sheet.Net(rental))}. " + Review(key, sheet));
-            else output.AppendLine($"Reviewed net {Money(sheet.Net(rental))} included once in the ordinary income calculation when available.");
+            else output.AppendLine($"Reviewed net {Money(sheet.Carry(rental))} included once in the ordinary income calculation when available.");
         }
     }
 }

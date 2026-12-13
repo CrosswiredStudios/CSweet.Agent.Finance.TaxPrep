@@ -2,6 +2,15 @@
 
 Elena prepares US calendar-year income tax workpapers for human review. She keeps individual and business interviews separate, requests missing information and checks financial evidence. She does not file, sign, pay, amend, provide an audit opinion or guarantee a refund.
 
+## Prepare multiple 2026 returns
+
+Use **Finance → Tax prep** with the private preparer. Select the year and scope, then review each message before sending it. Use `cases` for the cases visible to you, `questions` for missing inputs, `check return` for current evidence and `filing packet` for a downloadable planning record. The original `business 2026` case remains independent of named cases. Each named case uses the same organization and access controls. Keep legal entities that require separate permissions in separate organizations.
+
+1. Open `business 2026 north` with a nonidentifying alias. Confirm the actual federal election, for example `entity partnership`. Enter the jurisdictions and reconcile the entity's books. For a second entity use `business 2026 south`. Use only verified entity reports. Organization-wide bank and CFO summaries are excluded from named cases.
+2. For partnerships, use `partner` to review allocations against Form 1065 lines 10 and 23. Enter each member separately. Include line 10 in the operating expense total once. Verify basis, ownership changes, special allocations, balance sheet, other schedules and applicable state returns independently. Each partnership needs its own filing review.
+3. In `personal 2026`, set the actual filing status and jurisdictions. Use `k1` to review one final K-1 per entity and recipient. Never copy the partnership's total profit into the owner's return. Use `rental cabin` and a different alias for each directly held property. Use `family` for dependent credit rules and counts. Exclude all amounts modeled by these worksheets from overlapping fields.
+4. Review the [2026 guide](docs/coverage-2026.md), remaining questions, source years and any corrections before relying on a calculation. The editable wage-only PDF is unavailable for cases with dependent credits or K-1s. Downloaded packets are unencrypted snapshots. Use official forms and a filing channel that supports the year and all required attachments. The filing log only records outcomes reported by the owner.
+
 ## Prepare a 2026 federal wage review PDF
 
 In a private personal 2026 interview, confirm each redacted W-2, the jurisdiction list, filing status, other federal fields and review topics. Then ask for `1040 worksheet`. Copy only the block starting with `W2-2026` into **Finance → Personal → Tax prep → 2026 wage draft**. It contains the filing status, a count and the amounts in boxes 1 and 2 from each confirmed W-2. Keep the clipboard private. Review against each original and request a new block after edits. The chat retains the response. Users can also enter the two boxes directly on their own device.
@@ -79,7 +88,7 @@ The owner has one encrypted snapshot per organization. Live refresh is manual wi
 
 In a personal case, use an alias such as `rental cabin` or `trade design`. Complete `questions` with named amounts such as `rental cabin rent 24000` or `trade design receipts 21000`. Use `research rental` or `research trade` to look for the year's official guidance. Use `draft` to inspect the reconciliation and `rental cabin confirm` or `trade design confirm` after review. Changes require confirmation again. The same alias followed by `remove` deletes the worksheet. Removing a trade also clears profit and Social Security wage inputs.
 
-Up to eight ordinary rental properties and one sole proprietor are supported. Supply your share of reviewed amounts. Improvements are tracked separately. Mixed use, losses and nonstandard treatment need separate review. Exclude amounts already covered by these worksheets from `other`. Confirming the trade replaces `profit`. Enter the proprietor's `sswages` for the self-employment calculation. Company and pass-through workpapers stay in the business case.
+Up to eight ordinary rental properties and one sole proprietor are supported. Supply your share of reviewed amounts. Improvements are tracked separately. Mixed use, losses and nonstandard treatment need separate review. Exclude these amounts from `other`. Confirming the trade replaces `profit`. Enter the primary filer's `sswages` for the self-employment calculation. Company workpapers stay in the business case. Transfer reviewed owner shares separately.
 
 ## Try a business case with the CFO
 

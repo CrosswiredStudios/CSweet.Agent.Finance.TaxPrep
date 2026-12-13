@@ -163,6 +163,13 @@ public partial class IntakeTests
         Assert.Contains("2026.CA.", await Say("fetch CA"));
         Assert.Contains("Publication excerpt", await Say("lookup CA taxable"));
         Assert.Contains("Publication excerpt", await Say("research schedule1a"));
+        foreach (var (topic, form) in new[] { ("8812", "f1040s8"), ("schedulee", "f1040se"), ("schedulese", "f1040sse"),
+                                            ("partner", "f1065sk1"), ("partnership", "f1065") })
+        {
+            string reply = await Say($"research {topic}");
+            Assert.True(reply.Contains($"2026.US.{form}") && reply.Contains("Publication excerpt"), $"{topic}: {reply}");
+            Assert.Contains($"2026.US.{form}", await Say("years"));
+        }
         Assert.Contains("Publication excerpt", await Say("research tables"));
         Assert.Contains("2026.US.f1040s1a", await Say("years"));
         Assert.Contains("2026.US.p1040", await Say("years"));

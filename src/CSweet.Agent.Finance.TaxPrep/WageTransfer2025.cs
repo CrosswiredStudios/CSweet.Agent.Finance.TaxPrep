@@ -36,8 +36,10 @@ internal sealed partial class ReturnFile
         if (Business)
         {
             output.AppendLine($"Check Form 1065, California Form 568 and both sets of K-1s for {Partners.Count} members. Keep each member’s copies separate. Never distribute the whole ZIP.");
+            WriteLlcPaymentReview(output);
+            output.AppendLine("Review California Form 568 questions I through KK privately. For Form 1065 question 33, verify the authorized decision. Use Schedule B-2 only for an eligible, timely election and notify each partner within 30 days of electing out. Keep names and tax IDs out of chat.");
             if (ReviewingBooks)
-                output.AppendLine("Review Form 1065 Schedule B offline against the closing books. Verify timely K-1 filing and delivery, every disclosure and the authorized audit decision. Keep representative details out of chat. An election out needs separate Schedule B-2 review.");
+                output.AppendLine("Review Form 1065 Schedule B offline against the closing books. Verify timely K-1 filing and delivery, every disclosure and the authorized audit decision. Keep representative details out of chat.");
             if (Partners.Values.Any(x => x.Statement != null))
                 output.AppendLine("Print Statement A separately for every member and the partnership summary. Verify each signed amount before individual limitations.");
             if (new[] { "11", "13", "14" }.Any(k => DeductionLines.GetValueOrDefault(k) != 0))

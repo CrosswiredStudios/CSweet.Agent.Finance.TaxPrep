@@ -56,6 +56,7 @@ internal sealed partial class ReturnFile
             DeductionLines.Values.Sum() != Amounts["expenses"] || DeductionLines.Values.Any(n => n != Dollars(n)) ||
             Line21 != 0 || DeductionLines.GetValueOrDefault("20") != 0)
             return "Check member allocations and “deductions”. Transfer covers positive net receipts, whole-dollar ordinary income or loss allocated in the same direction to each member, and itemized federal operating lines without inventory, depreciation, guaranteed payments or additional statements.";
+        if (ca.Payments568 is { } payments && !payments.Matches(ca.Lines["paid"])) return LlcPaymentsHelp;
         if (ca.Lines["revenue"] != Amounts["receipts"] - Amounts["returns"] || ca.Lines["paid"] != Dollars(ca.Lines["paid"]))
             return "California Schedule IW must reconcile with wholly California net receipts. Verify payments separately.";
         return MemberEarningsIssue() ?? StatementIssue() ?? BooksTransferIssue() ?? TermsTransferIssue();

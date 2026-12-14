@@ -129,6 +129,8 @@ internal sealed partial class ReturnFile
             prompt += $" Check the proposed earned income of {Money(ReviewedEarnedIncome(Income("wages")))} from wages and adjusted box 14 code A earnings less the Schedule SE deduction.";
         if (WholeMemberTax && key == "qbi")
             prompt += $" Verify the section 199A statement for each activity and account for the deductible half of self-employment tax ({Money(FederalIncome(null).Half)}) where attributable.";
+        if (Year == 2025 && Business && Form == "1065" && key == "state CA paid" && States["CA"].Activity == "llc")
+            prompt += " " + LlcPaymentsHelp;
         if (Year == 2025 && !Business && key == "state CA paid" && States["CA"].Scope == "resident" &&
             ConfirmedW2.Count > 0 && !prompt.Contains(CaliforniaPaymentHelp))
             prompt += " " + CaliforniaPaymentHelp;

@@ -44,6 +44,7 @@ internal sealed partial class ReturnFile
         public string TaxCode { get; set; } = "";
         public Dictionary<string, decimal> Lines { get; set; } = [];
         public RateRow? Row { get; set; }
+        public LlcPayments? Payments568 { get; set; }
         public CaliforniaPayments? Payments540 { get; set; }
         public bool WageReviewPending { get; set; }
         public bool WageLiabilityPending { get; set; }
@@ -224,6 +225,7 @@ internal sealed partial class ReturnFile
         if (text.StartsWith("qbi ")) return AnswerQbi(text);
         if (text.StartsWith("medicare ") || text.StartsWith("niit ")) return AnswerSurtax(text);
         if (text.StartsWith("resident ") || text.StartsWith("llctax ")) return AnswerStateCalculation(text);
+        if (text == "state ca llcpayments" || text.StartsWith("state ca llcpayments ")) return RecordLlcPayments(text);
         if (text == "state ca payments" || text.StartsWith("state ca payments ")) return RecordCaliforniaPayments(text);
         if (text.StartsWith("payments ") || text.StartsWith("deductions ")) return AnswerDetail(text);
         if (Regex.IsMatch(text, @"^(rental|trade)( |$)")) return ChangeActivity(text);
@@ -340,8 +342,9 @@ internal sealed partial class ReturnFile
             {
                 if (value is not ("review" or "exempt") && (Business ? value != "nexus" : value is not ("resident" or "part-year" or "nonresident"))) return invalid;
                 if (state.Scope != value) state.Row = null;
-                if (value != state.Scope && state.Payments540 != null)
+                if (value != state.Scope && (state.Payments540 != null || state.Payments568 != null))
                 {
+                    state.Payments568 = null;
                     state.Payments540 = null;
                     state.Lines.Remove("paid");
                 }
@@ -371,6 +374,11 @@ internal sealed partial class ReturnFile
                 })) return invalid;
                 if (parts[1] == "ca" && state.Activity != value)
                 {
+                    if (state.Payments568 != null)
+                    {
+                        state.Payments568 = null;
+                        state.Lines.Remove("paid");
+                    }
                     state.Lines.Remove("revenue");
                     state.CaliforniaReviewPending = state.Lines.ContainsKey("tax");
                 }
@@ -407,6 +415,7 @@ internal sealed partial class ReturnFile
                 if (parts[2] == "tax") state.WageLiabilityPending = state.CaliforniaReviewPending = false;
                 if (parts[2] == "paid")
                 {
+                    state.Payments568 = null;
                     state.Payments540 = null;
                     state.WageReviewPending = false;
                     state.WageDifferenceChecked = verified;

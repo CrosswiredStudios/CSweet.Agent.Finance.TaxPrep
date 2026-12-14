@@ -1,6 +1,6 @@
 # Preparing a 2025 review packet
 
-Use TaxPrep 0.25.0 with a Finance client that supports the 2025 edition. The agent includes the reviewed tables and rules. Finance includes PDF templates. Neither needs a folder of public PDFs at runtime. A configured vision provider is required to read a photo. You can also enter amounts manually.
+Use TaxPrep 0.26.0 with a Finance client that supports the 2025 edition. The agent includes the reviewed tables and rules. Finance includes PDF templates. Neither needs a folder of public PDFs at runtime. A configured vision provider is required to read a photo. You can also enter amounts manually.
 
 ## Pick up a guided case
 
@@ -19,7 +19,7 @@ Enter the total images to verify (`jobs 1`, up to 16, or zero for manual totals 
 
 ## Original forms for a limited California wage case
 
-TaxPrep 0.25.0 checks the current case again when generating `form drafts`. The companion option needs 1–16 confirmed 2025 W-2s with matching federal and California wages and a California row per job. It supports single or joint adult full-year residents using the standard deductions with $40,000–$99,999 in rounded total wages. These are product limits. Enter the reviewed `payments` breakdown and use `resident CA standard COUNT` only if its conditions apply. Confirm EIC separately when prompted. The kit supports up to two qualifying children with the same verified federal and California counts. Check every assumption, including residency and health coverage. Keep the full interview and separate schedules for additional income, other states, retirement or disability exceptions, penalties, credits, elections or other complex situations. Review any rounding difference that changes a tax table interval.
+TaxPrep 0.26.0 checks the current case again when generating `form drafts`. The companion option needs 1–16 confirmed 2025 W-2s with matching federal and California wages and a California row per job. It supports single or joint adult full-year residents using the standard deductions with $40,000–$99,999 in rounded total wages. These are product limits. Enter the reviewed `payments` breakdown and use `resident CA standard COUNT` only if its conditions apply. Confirm EIC separately when prompted. The kit supports up to two qualifying children with the same verified federal and California counts. Check every assumption, including residency and health coverage. Keep the full interview and separate schedules for additional income, other states, retirement or disability exceptions, penalties, credits, elections or other complex situations. Review any rounding difference that changes a tax table interval.
 
 In Finance, choose **Download official forms kit (.zip)** on the newest reply, extract the private archive, and open **Start.html** offline. Use the unmodified [Form 1040](https://www.irs.gov/pub/irs-prior/f1040--2025.pdf) and [Form 540](https://www.ftb.ca.gov/forms/2025/2025-540.pdf). The kit includes [Schedule 8812](https://www.irs.gov/pub/irs-prior/f1040s8--2025.pdf) and [Schedule EIC](https://www.irs.gov/pub/irs-prior/f1040sei--2025.pdf) when indicated.
 
@@ -137,11 +137,19 @@ Use a separate business interview for each 2025 partnership. The official transf
 
 For each partnership, review Form 1065 Schedule B questions 16a and 16b in its own offline guide. Review rental payments separately on the personal return. Keep the information return records for each payer separate.
 
+### California LLC payments and disclosures
+
+In the 2025 partnership interview, use `state CA llcpayments 500 100 50 400` to enter this LLC’s Form 3522 annual tax payments, Form 3536 estimated fee, Form 3537 extension payment and prior overpayment applied to 2025. Use whole dollars and zero where absent. Check the amounts actually credited by the FTB. This replaces the total, reopens the records check and leaves other businesses and the personal return alone. Using `state CA paid` with a total instead clears the split. Use that shortcut only if everything belongs on line 8.
+
+In this example, [Form 568](https://www.ftb.ca.gov/forms/2025/2025-568.pdf) shows $650 on line 8, $400 on line 10 and $1,050 on line 12. Against $800 of liability and no other items, $250 remains. In the offline guide, entering and confirming $100 on line 18 leaves $150 to refund on line 19. Leave line 18 blank to request the full refund. Verify line 21 for a balance due. Handle elective tax, withholding, use tax, penalties, interest and other payments separately. Never enter a member’s personal payment here.
+
+With reconciled cash books, choose **Review here** for **Form 568 · Questions I–KK**. Compare the actual answers with sides 1–3 and the [FTB instructions](https://www.ftb.ca.gov/forms/2025/2025-568-booklet.html). This covers ongoing calendar-year LLCs with unchanged individual resident members. Check cash distributions, prior audits, any prior activity outside California, one DBA and the last unclaimed property report where applicable. Enter private names only in the offline guide. Complete related-party, ownership change, additional schedule and other unsupported situations separately.
+
 ### Federal Schedule B for a cash business
 
-In the matching offline kit for a verified cash balance sheet, select **Review here** under **Form 1065 · Schedule B**. Read pages 2–4 of [Form 1065](https://www.irs.gov/pub/irs-prior/f1065--2025.pdf) and the [2025 instructions](https://www.irs.gov/pub/irs-prior/i1065--2025.pdf). Review the original ownership and 1099 responses separately. Question 4 uses gross receipts, closing assets, the confirmed absence of other receipts and Schedule M-3, and the actual timeliness of filing and delivering K-1s.
+With verified cash books, select **Review here** under **Form 1065 · Schedule B**. Read pages 2–4 of [Form 1065](https://www.irs.gov/pub/irs-prior/f1065--2025.pdf) and the [2025 instructions](https://www.irs.gov/pub/irs-prior/i1065--2025.pdf). Review the ownership and 1099 responses separately. Question 4 uses gross receipts, closing assets, the confirmed absence of other receipts and Schedule M-3, and the actual timeliness of filing and delivering K-1s.
 
-This path covers domestic LLCs without additional disclosures, where the partnership has decided against electing out and has authorized an individual representative with a California street address. Confirm US presence and authority privately. To add the representative to Form 1065, include identity in step 3 or complete the designation directly on page 4. Verify every response and all six pages. Any election out requires separate eligibility, timing and [Schedule B-2](https://www.irs.gov/pub/irs-pdf/f1065sb2.pdf) review. Leave the remaining entries for manual completion if your facts differ. Check California questions separately.
+Make the question 33 decision for each partnership. To designate an authorized individual representative with a California street address, verify US presence and enter private details in step 3 or on page 4. If electing out, verify [eligibility and timely filing](https://www.irs.gov/businesses/partnerships/elect-out-of-the-centralized-partnership-audit-regime), authorization and [notice to every partner within 30 days](https://www.govinfo.gov/content/pkg/CFR-2025-title26-vol20/pdf/CFR-2025-title26-vol20-sec301-6221b-1.pdf). A late original return cannot use this election. Check [Schedule B-2](https://www.irs.gov/pub/irs-pdf/f1065sb2.pdf) against all K-1s. The guide covers 2–32 eligible individual partners only. Partner 16 starts Part IV. Redacted copies omit identities. Verify names and IDs privately. Never combine the election with the representative designation. The guide does not file elections or deliver notices.
 
 ## Rental reporting in the 2025 guide
 

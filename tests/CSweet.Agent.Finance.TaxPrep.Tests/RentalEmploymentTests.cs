@@ -110,7 +110,25 @@ public partial class IntakeTests
                 Assert.Contains("cash distributions 6,000.00", entity);
                 Assert.Contains("Review Form 1065 Schedule B offline", entity);
                 Assert.Contains("Keep representative details out of chat", entity);
-                Assert.Contains("separate Schedule B-2 review", entity);
+                Assert.Contains("notify each partner within 30 days", entity);
+                Assert.Contains("Form 568 questions I through KK", entity);
+                await Enter("state CA llcpayments 500 100 50 400");
+                Assert.DoesNotContain("CA-LLC/1", await Say("official forms"));
+                await Enter("records checked");
+                var paid = await Say("official forms");
+                Assert.Contains("|ftb=500:100:50:400", paid);
+                Assert.Contains("prior credit line 10 400.00 USD", paid);
+                Assert.Contains("line 17 overpayment of 250.00 USD", paid);
+                await TransferDraft("election-official25", paid);
+                foreach (string amounts in new[] { "1 2 3", "500 100.50 50 400", "0 0 -1 1", "99999999 0 1 0" })
+                {
+                    Assert.Contains("llcpayments ANNUAL", await Say("state CA llcpayments " + amounts));
+                    Assert.Equal(paid, await Say("official forms"));
+                }
+                await Enter("state CA llcpayments 200 0 0 0", "records checked");
+                Assert.Contains("Form 568 balance of 600.00 USD", await Say("official forms"));
+                await Enter("state CA paid 800", "records checked");
+                Assert.Equal(entity, await Say("official forms"));
                 await TransferDraft("books-official25", entity);
             }
             string header = entity.Split('\n').Single(x => x.StartsWith("CA-LLC/1"));

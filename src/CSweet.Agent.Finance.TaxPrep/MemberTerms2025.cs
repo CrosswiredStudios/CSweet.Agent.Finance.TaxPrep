@@ -142,6 +142,8 @@ internal sealed partial class ReturnFile
             output.Append("|qbi=").Append(string.Join(',', members.Select(p =>
                 FormattableString.Invariant($"{p.Value.Ordinary:0}:{p.Value.Statement!.Wages:0}:{p.Value.Statement.Ubia:0}"))));
         WriteBookRows(output, members);
+        if (States["CA"].Payments568 is { } p)
+            output.Append(FormattableString.Invariant($"|ftb={p.Annual:0}:{p.Fee:0}:{p.Extension:0}:{p.Credit:0}"));
         output.AppendLine();
     }
 }

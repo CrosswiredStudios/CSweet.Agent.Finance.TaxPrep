@@ -25,6 +25,57 @@ public partial class IntakeTests
     [Trait("Inference", "Live")]
     public Task Live2025WageImageToFederalAndCaliforniaForms() => RunWagePhoto(2025);
 
+    public sealed class WindowsOcrFactAttribute : FactAttribute
+    {
+        public WindowsOcrFactAttribute()
+        {
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CSWEET_TAX_FIXTURE_OCR")))
+                Skip = "Use the annual verification script with -WindowsOcr for the synthetic fixture.";
+        }
+    }
+
+    [WindowsOcrFact]
+    [Trait("Inference", "WindowsOCR")]
+    public async Task WindowsOcrSyntheticPhotoToCaliforniaKit()
+    {
+        using var scan = JsonDocument.Parse(await File.ReadAllBytesAsync(Environment.GetEnvironmentVariable("CSWEET_TAX_FIXTURE_OCR")!));
+        var bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "synthetic-wages-2025.png"));
+        string digest = Convert.ToHexString(SHA256.HashData(bytes));
+        Assert.Equal(digest, scan.RootElement.GetProperty("digest").GetString());
+        var id = Guid.NewGuid();
+        var image = new CommunicationAttachment(Guid.NewGuid(), id, "test.png", "image/png", bytes.Length, digest);
+        platform.RegisterCapability<JsonElement, object>(PlatformCapabilities.LlmChatStream, (request, ct) =>
+        {
+            var media = Assert.Single(request.GetProperty("messages").EnumerateArray()
+                .SelectMany(m => m.GetProperty("contents").EnumerateArray()),
+                item => item.GetProperty("kind").GetString() == "media_reference");
+            Assert.Equal(image.Id, media.GetProperty("attachmentId").GetGuid());
+            Assert.Equal(id, media.GetProperty("messageId").GetGuid());
+            return Task.FromResult<object>(new { text = scan.RootElement.GetProperty("proposal").GetRawText() });
+        });
+        await ConfirmImageToKit(id, image, "ocr-family25");
+    }
+
+    private async Task ConfirmImageToKit(Guid id, CommunicationAttachment image, string sample)
+    {
+        await Enter("personal 2025", "filing joint");
+        string answer = await Say("[personal 2025] read w2", Guid.NewGuid(), [image], messageId: id);
+        Assert.Contains("box 1 60,000.00", answer);
+        Assert.Contains("box 2 6,000.00", answer);
+        Assert.Contains("CA · box 16 60,000.00", answer);
+        Assert.Contains("box 17 1,800.00", answer);
+        Assert.Empty(Case("personal-2025").GetProperty("amounts").EnumerateObject());
+        await Enter("confirm w2", "states CA", "state CA resident", "interest 0", "other 0", "profit 0",
+            "adjustments 0", "itemized 0", "extra 0", "credits 0", "payments 6000 0 0 0", "review none",
+            "family 2 0", "family earned 60000", "family confirm", "eic eligible 2", "resident CA standard 2",
+            "state CA paid 1800", "records checked");
+        var result = await Say("form drafts");
+        Assert.Contains("33=8382 34=8382", result);
+        Assert.Contains("CA resident california STATE", result);
+        await TransferDraft(sample, result);
+        Assert.Contains("CA-W2/1 2 ", result);
+    }
+
     private async Task RunWagePhoto(int year)
     {
         var url = new Uri(Environment.GetEnvironmentVariable("CSWEET_TAX_VISION_URL")!);
@@ -80,21 +131,7 @@ public partial class IntakeTests
         });
         if (year == 2025)
         {
-            await Enter("personal 2025", "filing joint");
-            string answer = await Say("[personal 2025] read w2", Guid.NewGuid(), [image], messageId: id);
-            Assert.Contains("box 1 60,000.00", answer);
-            Assert.Contains("box 2 6,000.00", answer);
-            Assert.Contains("CA · box 16 60,000.00", answer);
-            Assert.Contains("box 17 1,800.00", answer);
-            Assert.Empty(Case("personal-2025").GetProperty("amounts").EnumerateObject());
-            await Enter("confirm w2", "states CA", "state CA resident", "interest 0", "other 0", "profit 0",
-                "adjustments 0", "itemized 0", "extra 0", "credits 0", "payments 6000 0 0 0", "review none",
-                "family 2 0", "family earned 60000", "family confirm", "eic eligible 2", "resident CA standard 2",
-                "state CA paid 1800", "records checked");
-            var result = await Say("form drafts");
-            Assert.Contains("33=8382 34=8382", result);
-            Assert.Contains("CA resident california STATE", result);
-            await TransferDraft("live-family25", result);
+            await ConfirmImageToKit(id, image, "live-family25");
             return;
         }
         await Enter("personal 2026");

@@ -41,7 +41,7 @@ internal sealed partial class ReturnFile
 
     // FTB 540 line 31. Use the published fixed amount and round the excess
     // percentage to cents before rounding the final sum to dollars.
-    internal static decimal CaliforniaTax(string filing, decimal taxable, int year = 2026)
+    internal static decimal CaliforniaTax(string filing, decimal taxable, int year)
     {
         decimal amount = Dollars(taxable);
         int column = filing switch
@@ -214,7 +214,7 @@ internal sealed partial class ReturnFile
             var rows = ConfirmedW2.SelectMany(w => w.Boxes.States).Where(row => row.Code == "CA").ToArray();
             if (rows.Length > 0 && rows.All(row => row.Wages.HasValue))
                 values.Add(("wages", Dollars(rows.Sum(row => row.Wages!.Value))));
-            if (rows.Length > 0 && rows.All(row => row.Withheld.HasValue) && Dollars(rows.Sum(row => row.Withheld!.Value)) <= paid)
+            if (rows.Length > 0 && rows.All(row => row.Withheld.HasValue) && Dollars(rows.Sum(row => row.Withheld!.Value)) <= Dollars(paid))
                 values.Add(("withheld", Dollars(rows.Sum(row => row.Withheld!.Value))));
             if (sheet.Calculation!.StandardDependents is int n)
             {
@@ -239,7 +239,7 @@ internal sealed partial class ReturnFile
         text.AppendLine($"Resident reconciliation · {c.Status}. Federal AGI {Money(c.StartingAmount)} less {Money(c.Subtractions)} plus {Money(c.Additions)} gives state AGI {Money(c.StartingAmount - c.Subtractions + c.Additions)}.");
         text.AppendLine($"Deduction {Money(c.Deduction)} · taxable {Money(s.Lines["base"])} · credits {Money(c.Credits)} · other tax {Money(c.OtherTax)}.");
         if (code == "CA")
-            text.AppendLine($"Form 540 · line 19 {Money(s.Lines["base"])} · line 31 {Money(CaliforniaTax(c.Status, s.Lines["base"]))} · behavioral health tax {Money(BehavioralTax(s.Lines["base"]))}. Verify Schedule CA, standard or itemized deduction, exemption phaseout, coverage and other taxes.");
+            text.AppendLine($"Form 540 · line 19 {Money(s.Lines["base"])} · line 31 {Money(CaliforniaTax(c.Status, s.Lines["base"], Year))} · behavioral health tax {Money(BehavioralTax(s.Lines["base"]))}. Verify Schedule CA, standard or itemized deduction, exemption phaseout, coverage and other taxes.");
         else if (RateCheck(code, s)?.Modeled is decimal modeled)
             text.AppendLine($"Provisional comparison {Money(modeled)}. Confirm the starting basis, state rules and enter the reviewed liability.");
     }

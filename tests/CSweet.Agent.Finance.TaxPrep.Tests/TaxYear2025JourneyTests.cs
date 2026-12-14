@@ -76,6 +76,35 @@ public partial class IntakeTests
         Assert.Contains("credits=781", await Say("form drafts"));
     }
 
+    [Fact]
+    public async Task Photo2025SingleTwoEmployersReconcilesCentsAndBalancesDue()
+    {
+        await Enter("personal 2025", "filing single");
+        foreach (var (digest, wages) in new[] { ('A', 41000.36m), ('B', 34000.36m) })
+        {
+            Vision(JsonSerializer.Serialize(new
+            {
+                form = "W-2", taxYear = 2025, wages, withheld = 500.29m,
+                states = new[] { new { code = "CA", wages, withheld = 150.25m } }, unclear = false
+            }));
+            var id = Guid.NewGuid();
+            Assert.Contains("Proposal only", await Say("read w2", id, [Image(id, digest)]));
+            Assert.DoesNotContain("CA-W2/1", await Say("form drafts"));
+            await Say("confirm w2");
+        }
+        await Enter("states CA", "state CA resident", "interest 0", "other 0", "profit 0", "adjustments 0",
+            "itemized 0", "extra 0", "credits 0", "payments 1000.58 0 0 0", "review none",
+            "resident CA standard 0", "state CA paid 300.50", "records checked");
+        string draft = await Say("form drafts");
+        Assert.Contains("CA-W2/1 0 41000.36,500.29,41000.36,150.25 34000.36,500.29,34000.36,150.25", draft);
+        Assert.Contains("status=1 1a=75000.72", draft);
+        Assert.Contains("wages=75001 withheld=301", draft);
+        Assert.Contains(" 37=", draft);
+        await TransferDraft("single25", draft);
+        await Enter("clear w2s", "records checked");
+        Assert.DoesNotContain("CA-W2/1", await Say("form drafts"));
+    }
+
     private async Task Photo2025(int wages, int withheld)
     {
         await Enter("personal 2025", "filing joint");
@@ -113,6 +142,9 @@ public partial class IntakeTests
         Assert.Contains("deduction=11412 basis=48588", forms);
         Assert.Contains("credits=1256", forms);
         Assert.Contains("wages=60000 withheld=1800", forms);
+        Assert.Contains("CA-W2/1 2 60000.00,6000.00,60000.00,1800.00", forms);
+        Assert.Contains("line 31 750.00", forms);
+        Assert.DoesNotContain("line 31 743.00", forms);
         await TransferDraft("family25", forms);
         Assert.Equal(forms, await Say("form drafts"));
         await Enter("interest 500");
@@ -163,6 +195,8 @@ public partial class IntakeTests
         Assert.Contains("19=4400", result);
         Assert.Contains("basis=156588", result);
         Assert.DoesNotContain("CSWEET-2026", result);
+        Assert.DoesNotContain("CA-W2/1 ", result);
+        Assert.Contains("Reconcile each activity", result);
         await TransferDraft("household25", result);
         await Enter("rental loft repairs 1500");
         Assert.DoesNotContain("CSWEET-2025", await Say("form drafts"));
@@ -180,6 +214,9 @@ public partial class IntakeTests
         Assert.Contains("33=6000 34=3054", result);
         Assert.DoesNotContain("8812 ", result);
         Assert.Equal(result, await Say("1040 worksheet"));
+        Assert.Contains("CA-W2/1 0 60000.00,6000.00,60000.00,1800.00", result);
         await TransferDraft("wages25", result);
+        await Enter("payments 6000 0 0 100", "records checked");
+        Assert.DoesNotContain("CA-W2/1 ", await Say("form drafts"));
     }
 }

@@ -49,6 +49,7 @@ internal sealed partial class ReturnFile
             PersonalDraft(draft, forms);
             if (forms.Lines.Length == 0) return draft.ToString();
         }
+        if (Year == 2025 && !Business) WriteOfficialTransfer(forms.Notes);
         var output = new StringBuilder($"# {Year} form drafts · {Label}\n");
         output.AppendLine("Incomplete review copy only. Do not file, sign or issue. This snapshot stays in chat. Regenerate after edits.")
             .AppendLine("Check the current instructions, missing lines, attachments, names, identifiers and elections offline. Blank fields are unresolved or outside this calculation.")

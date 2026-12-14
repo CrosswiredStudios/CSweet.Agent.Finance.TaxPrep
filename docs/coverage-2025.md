@@ -1,6 +1,6 @@
 # Preparing a 2025 review packet
 
-Use TaxPrep 0.13.0 with a Finance client that supports the 2025 edition. The agent includes the reviewed tables and rules. Finance includes PDF templates. Neither needs a folder of public PDFs at runtime. A configured vision provider is required to read a photo. You can also enter amounts manually.
+Use TaxPrep 0.14.0 with a Finance client that supports the 2025 edition. The agent includes the reviewed tables and rules. Finance includes PDF templates. Neither needs a folder of public PDFs at runtime. A configured vision provider is required to read a photo. You can also enter amounts manually.
 
 ## Start with a W-2
 
@@ -10,6 +10,18 @@ Use TaxPrep 0.13.0 with a Finance client that supports the 2025 edition. The age
 4. For two qualifying children and no other dependents, examples are `family 2 0`, `family earned 60000` and `family confirm`. Substitute actual verified counts and eligible income. For a qualifying wage-only case separately verify earned income credit eligibility and use e.g. `eic eligible 2` or `eic none` if ineligible. Family counts do not establish EIC eligibility. Review Schedule EIC and other required attachments independently.
 5. Ask `resident` before using `resident CA standard 2`. This example assumes two verified California dependent exemptions, full-year residency and coverage, a standard deduction, no state adjustments or other credits, and no additional charges. Otherwise use `resident CA SUBTRACTIONS ADDITIONS DEDUCTION CREDITS ADDITIONAL` with reviewed amounts. Supply California payments with `state CA paid AMOUNT`. Resolve state-specific adjustments, coverage, credits and refundability separately.
 6. Reconcile the records, then use `records checked` and `form drafts`. Download the draft ZIP in Finance for the same case and year. Check the packet notes, every amount, omitted lines and additional schedules. Repeat after any change. ZIPs are private, unencrypted snapshots.
+
+## Original forms for a limited California wage case
+
+TaxPrep 0.14.0 checks the current case again when generating `form drafts`. The companion option needs 1–20 confirmed 2025 W-2s with matching federal and California wages and a California row per job. It supports single or joint adult full-year residents using the standard deductions with $40,000–$99,999 in rounded total wages. These are product limits. Enter the reviewed `payments` breakdown and use `resident CA standard COUNT` only if its conditions apply. Confirm EIC separately when prompted. The kit supports up to two qualifying children with the same verified federal and California counts. Check every assumption, including residency and health coverage. Keep the full interview and separate schedules for additional income, other states, retirement or disability exceptions, penalties, credits, elections or other complex situations. Review any rounding difference that changes a tax table interval.
+
+In Finance, choose **Download official forms kit (.zip)** on the newest reply, extract the private archive, and open **Start.html** offline. Use the unmodified [Form 1040](https://www.irs.gov/pub/irs-prior/f1040--2025.pdf) and [Form 540](https://www.ftb.ca.gov/forms/2025/2025-540.pdf). The kit includes [Schedule 8812](https://www.irs.gov/pub/irs-prior/f1040s8--2025.pdf) and [Schedule EIC](https://www.irs.gov/pub/irs-prior/f1040sei--2025.pdf) when indicated.
+
+1. Check each job and confirm the filing assumptions. If any answer differs, stop and review the case. The default leaves personal details for entry directly on the forms. The optional identity step runs in the extracted page. Keep the page and any downloaded XFDF files private. They are unencrypted. Clearing the page does not delete files.
+2. Copy entries to the agency PDFs or use a compatible PDF editor to import the matching XFDF. Some readers do not support import or display only some fields. Reopen saved copies and compare every field and checkbox to the guide.
+3. Complete remaining personal information, dependent declarations, IP PINs, payment or refund instructions and required elections on the original forms. Check instructions for schedules, attachments, dates and signatures. Never submit the archive, guide, XFDF or watermarked drafts. The software does not verify signatures or submit the return.
+
+If you received an earlier 2025 estimate, regenerate the reply to correct the California line 31 description. The prior summary could quote the 2026 amount even when the 2025 calculation and exported amounts were correct.
 
 ## Rentals and separate businesses
 

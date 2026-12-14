@@ -100,7 +100,7 @@ public partial class IntakeTests
     [InlineData("joint", 1100000, 100034)]
     public async Task CaliforniaTableAndRateScheduleBoundaries(string status, int income, int regular)
     {
-        Assert.Equal(regular, ReturnFile.CaliforniaTax(status, income));
+        Assert.Equal(regular, ReturnFile.CaliforniaTax(status, income, 2026));
         if (status == "separate") return;
         await OwnerCase();
         await Enter("filing " + status, "wages " + income, "states CA", "state CA resident",

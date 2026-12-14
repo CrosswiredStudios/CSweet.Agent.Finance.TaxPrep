@@ -17,10 +17,10 @@ internal sealed partial class ReturnFile
             return "Review the active-participation worksheet using “passive”. Separately reviewed losses require separate preparation.";
         foreach (var (key, a) in Activities)
         {
-            if (!a.Confirmed || !a.Eligible(true) || !CheckBuilding(a) || a.Value("improvements") != 0 ||
+            if (!a.Confirmed || !a.Eligible(true) || !CheckBuilding(a) || UnallocatedImprovements(a) ||
                 a.Costs.Values.Sum() != a.Value("expenses") || a.Costs.GetValueOrDefault("19") != 0 ||
                 a.Lines.Values.Concat(a.Costs.Values).Any(n => n != Dollars(n)))
-                return $"Review {key}. Use “{key} costs” to itemize other expenses. This transfer requires whole-dollar entries, verified service dates, no personal use, improvements or line 19 statements.";
+                return $"Review {key}. Use “{key} costs” to itemize other expenses. This transfer requires whole-dollar entries, verified service dates, separate structural bases for improvements, no personal use or line 19 statements.";
         }
         foreach (var (key, k) in Interests)
         {
@@ -55,7 +55,7 @@ internal sealed partial class ReturnFile
             return "Check member allocations and “deductions”. Transfer covers positive whole-dollar operating income, ordinary allocations, and itemized federal operating lines without inventory, depreciation, guaranteed payments or additional statements.";
         if (ca.Lines["revenue"] != Amounts["receipts"] - Amounts["returns"] || ca.Lines["paid"] != Dollars(ca.Lines["paid"]))
             return "California Schedule IW must reconcile with wholly California net receipts. Verify payments separately.";
-        return MemberEarningsIssue() ?? TermsTransferIssue();
+        return MemberEarningsIssue() ?? StatementIssue() ?? TermsTransferIssue();
     }
 
     private void WriteActivityOrder(StringBuilder output)
@@ -66,8 +66,12 @@ internal sealed partial class ReturnFile
             foreach (var row in plan.Rentals)
                 output.AppendLine($"{row.Key} · allowed {Money(row.Allowed)} · suspended {Money(row.Loss - row.Allowed)}");
         }
-        foreach (var (key, a) in Activities.Where(p => CurrentBuilding(p.Value)).OrderBy(p => p.Key, StringComparer.Ordinal))
-            output.AppendLine($"Form 4562 · {key} · placed in service {a.ServiceMonth:00}/{Year} · basis {Money(a.BuildingBasis!.Value)} · line 19i {Money(a.Value("depreciation"))}.");
+        foreach (var (key, a) in Activities.Where(p => Needs4562(p.Value)).OrderBy(p => p.Key, StringComparer.Ordinal))
+        {
+            output.AppendLine($"Form 4562 · {key} · building {a.ServiceMonth:00}/{a.ServiceYear} · basis {Money(a.BuildingBasis!.Value)} · line 22 {Money(a.Value("depreciation"))}.");
+            foreach (var asset in a.Additions)
+                output.AppendLine($"Line 19i · structural improvement {asset.Month:00}/{Year} · basis {Money(asset.Basis)} · depreciation {Money(ResidentialExpense(asset.Basis, Year, asset.Month))}.");
+        }
         if (WholeMemberTax)
             output.AppendLine("Verify each filer’s Schedule SE line 8a, box 14 code A amount, deductible half and adjustments to qualified business income. No optional methods or additional payroll taxes.");
         var properties = Activities.Keys.Order(StringComparer.Ordinal).Select(k => k.Split(' ')[1]);

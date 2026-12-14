@@ -14,6 +14,7 @@ internal sealed partial class ReturnFile
         public decimal? BuildingBasis { get; set; }
         public int ServiceYear { get; set; }
         public int ServiceMonth { get; set; }
+        public Addition[] Additions { get; set; } = [];
         public bool Confirmed { get; set; }
 
         internal decimal Value(string key) => Lines.GetValueOrDefault(key);
@@ -86,10 +87,10 @@ internal sealed partial class ReturnFile
                 if (!sheet.Lines.ContainsKey(field.Key)) yield return ($"{key} {field.Key}", field.Prompt);
             if (Year == 2025 && rental && sheet.Complete(true) && !CheckBuilding(sheet))
             {
-                if (sheet.ServiceMonth is >= 1 and <= 12 && sheet.Value("rented") > AvailableRentalDays(sheet.ServiceMonth))
+                if (CurrentBuilding(sheet) && sheet.ServiceMonth is >= 1 and <= 12 && sheet.Value("rented") > AvailableRentalDays(sheet.ServiceMonth))
                     yield return (key + " rented", $"Check the service date for {key}. At most {AvailableRentalDays(sheet.ServiceMonth)} days were available from the start of that month. Correct the date or the fair rental days.");
                 else
-                    yield return (key + " depreciation", $"Recheck the service month and whole-dollar basis for {key}. Recalculate the building before confirmation.");
+                    yield return (key + " depreciation", $"Recheck the service month and whole-dollar basis for {key}. The separate 2025 structural bases must total the improvement line. Recalculate the building or enter reviewed depreciation manually.");
                 continue;
             }
             if (rental && HasReturnEdition && sheet.Complete(true) && sheet.Net(true) < 0 &&
@@ -138,18 +139,7 @@ internal sealed partial class ReturnFile
         }
         else if (rental && HasReturnEdition && words.Length >= 3 && words[2] == "building")
         {
-            const string help = "Use “rental cabin building BASIS YEAR MONTH” only for a single 100% rental residential building under 27.5-year GDS held through year-end. Exclude land, personal use, improvements, conversions, dispositions, changes of basis and prior corrections. Enter reviewed total depreciation manually otherwise.";
-            if (words is not [_, _, _, var raw, var y, var m] || !Amount(raw, out var basis) || basis == 0 ||
-                !int.TryParse(y, out int start) || !int.TryParse(m, out int month) || month is < 1 or > 12 ||
-                start < 1987 || start > Year || sheet.Value("personal") != 0) return help;
-            if (Year == 2025 && start == Year && Dollars(basis) != basis)
-                return "Use a reviewed whole-dollar building basis for Form 4562.";
-            int elapsed = (Year - start) * 12 - month;
-            if (elapsed >= Edition.ResidentialMonths - 12) return "Review the final recovery year and accumulated depreciation before entering the amount.";
-            sheet.BuildingBasis = basis;
-            sheet.ServiceMonth = month;
-            sheet.ServiceYear = start;
-            sheet.Lines["depreciation"] = ResidentialExpense(basis, start, month);
+            if (RecordBuilding(sheet, words) is { } error) return error;
             sheet.Confirmed = false;
             sheet.AllowedLoss = null;
         }
@@ -190,15 +180,11 @@ internal sealed partial class ReturnFile
             }
             if (!rental && sheet.Confirmed) Amounts.Remove("profit");
             if (field == "expenses") sheet.Costs.Clear();
-            if (field == "depreciation")
+            if (field == "depreciation" || field == "improvements" && n != sheet.Value(field) &&
+                Year == 2025 && sheet.BuildingBasis != null ||
+                field == "personal" && n > 0 && sheet.BuildingBasis != null)
             {
-                sheet.BuildingBasis = null;
-                sheet.ServiceYear = sheet.ServiceMonth = 0;
-            }
-            if (sheet.BuildingBasis != null && field == "personal" && n > 0)
-            {
-                sheet.BuildingBasis = null;
-                sheet.Lines.Remove("depreciation");
+                ClearBuilding(sheet);
             }
             sheet.AllowedLoss = null;
             sheet.Confirmed = false;
@@ -220,6 +206,8 @@ internal sealed partial class ReturnFile
             {
                 if (sheet.BuildingBasis is decimal basis)
                     output.AppendLine($"Building basis {Money(basis)} · placed in service {sheet.ServiceYear}-{sheet.ServiceMonth:00} · 27.5-year GDS mid-month, straight line. Verify prior depreciation and Form 4562.");
+                foreach (var asset in sheet.Additions)
+                    output.AppendLine($"Structural improvement · {asset.Month:00}/{Year} · separate basis {Money(asset.Basis)} · depreciation {Money(ResidentialExpense(asset.Basis, Year, asset.Month))} included once in line 18.");
                 foreach (var (line, value) in sheet.Costs)
                     output.AppendLine($"- Schedule E line {line} · {Money(value)} (included in expenses)");
                 if (sheet.Complete(true))

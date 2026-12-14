@@ -103,6 +103,8 @@ internal sealed partial class ReturnFile
         {
             if (partner.Services is decimal services)
                 output.AppendLine($"- {alias} · 4a services {Money(services)} · 4b capital {Money(partner.Guaranteed - services)}");
+            if (Year == 2025 && partner.Statement is { } statement)
+                output.AppendLine($"- {alias} · K-1 box 20 Z* STMT · Statement A ordinary income {Money(partner.Ordinary)} before partner adjustments · W-2 wages {Money(statement.Wages)} · UBIA {Money(statement.Ubia)}.");
             if (partner.SelfEmployment is { } employment)
                 output.AppendLine($"- {alias} · K-1 box 14 · code A {Money(employment.Net)} · code C {Money(employment.Gross)}. Compare with the partnership SE worksheet.");
             if (partner.Terms is { } terms)

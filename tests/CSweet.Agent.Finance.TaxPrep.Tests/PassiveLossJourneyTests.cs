@@ -52,6 +52,21 @@ public partial class IntakeTests
         Assert.DoesNotContain("CA-E/1", await Say("official forms"));
     }
 
+    [Fact]
+    public async Task StructuralAssetEditsReopenPassiveReviewEvenAtIdenticalRoundedLoss()
+    {
+        await LossCase(120000, 1, 0);
+        await Enter("rental birch improvements 12000",
+            "rental birch building 110000 2022 2 addition 6000 4 addition 6000 8");
+        var command = Regex.Match(await Say("passive"), @"passive confirm [0-9a-f]{12}").Value;
+        Assert.NotEmpty(command);
+        await Enter(command, "rental birch confirm", "rental birch building 110000 2022 2 addition 6000 5 addition 6000 7");
+        Assert.Contains("Review the current amounts", await Say(command));
+        Assert.DoesNotContain(command, await Say("passive"));
+        await Enter("rental birch depreciation 4236");
+        Assert.DoesNotContain("passive confirm", await Say("passive"));
+    }
+
     [Theory]
     [InlineData(100000, "25,000.00", "7,000.00")]
     [InlineData(120000, "15,000.00", "17,000.00")]

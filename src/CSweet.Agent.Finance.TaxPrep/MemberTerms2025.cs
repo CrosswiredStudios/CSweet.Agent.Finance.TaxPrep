@@ -98,6 +98,36 @@ internal sealed partial class ReturnFile
         return null;
     }
 
+    public sealed record Section199A(decimal Wages, decimal Ubia);
+
+    private const string StatementHelp = "Use “partner alpha statement ordinary WAGES UBIA” only for a single domestic qualified business with all box 1 income eligible before partner adjustments. Enter each member’s verified whole-dollar share of section 199A W-2 wages and unadjusted basis immediately after acquisition of qualified property, including explicit zeros. Exclude SSTBs, PTPs, aggregation, lower tiers, REIT dividends and other items. Use “partner alpha statement clear” to remove.";
+
+    private string? SetStatement(string[] words)
+    {
+        if (Year != 2025 || !Partners.TryGetValue(words[1], out var member)) return StatementHelp;
+        Section199A? next = null;
+        if (words is not [_, _, _, "clear"])
+        {
+            if (words is not [_, _, _, "ordinary", var w, var u] ||
+                member.Ordinary <= 0 || member.Ordinary != Dollars(member.Ordinary) || member.Guaranteed != 0 ||
+                !Amount(w, out var wages) || !Amount(u, out var ubia) || wages != Dollars(wages) || ubia != Dollars(ubia))
+                return StatementHelp;
+            next = new(wages, ubia);
+        }
+        Partners[words[1]] = member with { Statement = next };
+        RecordsChecked = false;
+        return null;
+    }
+
+    private string? StatementIssue()
+    {
+        if (Year != 2025 || !Partners.Values.Any(p => p.Statement != null)) return null;
+        foreach (var (alias, p) in Partners.OrderBy(p => p.Key, StringComparer.Ordinal))
+            if (p.Statement == null || p.Guaranteed != 0 || p.Ordinary <= 0 || p.Ordinary != Dollars(p.Ordinary))
+                return $"Review Statement A for {alias}. " + StatementHelp;
+        return null;
+    }
+
     private void WriteRoster(StringBuilder output)
     {
         var members = Partners.OrderBy(p => p.Key, StringComparer.Ordinal).ToArray();
@@ -107,6 +137,9 @@ internal sealed partial class ReturnFile
         if (members.All(p => p.Value.SelfEmployment != null))
             output.Append("|se=").Append(string.Join(',', members.Select(p =>
                 FormattableString.Invariant($"{p.Value.SelfEmployment!.Net:0}:{p.Value.SelfEmployment.Gross:0}"))));
+        if (members.All(p => p.Value.Statement != null))
+            output.Append("|qbi=").Append(string.Join(',', members.Select(p =>
+                FormattableString.Invariant($"{p.Value.Ordinary:0}:{p.Value.Statement!.Wages:0}:{p.Value.Statement.Ubia:0}"))));
         output.AppendLine();
     }
 }

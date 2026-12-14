@@ -18,14 +18,74 @@ internal sealed partial class ReturnFile
     private int AvailableRentalDays(int month) =>
         (new DateTime(Year + 1, 1, 1) - new DateTime(Year, month, 1)).Days;
 
+    internal sealed record Addition(decimal Basis, int Month);
+
+    private static void ClearBuilding(OwnerActivity sheet)
+    {
+        sheet.BuildingBasis = null;
+        sheet.ServiceYear = sheet.ServiceMonth = 0;
+        sheet.Additions = [];
+        sheet.Lines.Remove("depreciation");
+    }
+
+    private string? RecordBuilding(OwnerActivity sheet, string[] words)
+    {
+        const string help = "Use “rental cabin building BASIS YEAR MONTH” only for a 100% residential rental building under 27.5-year GDS held through year-end. Exclude land, personal use, conversions, dispositions, basis changes and prior corrections. Otherwise enter reviewed depreciation manually.";
+        if (words.Length < 6 || !Amount(words[3], out var basis) || basis <= 0 ||
+            !int.TryParse(words[4], out int start) || !int.TryParse(words[5], out int month) || month is < 1 or > 12 ||
+            start < 1987 || start > Year || sheet.Value("personal") != 0) return help;
+        if ((Year - start) * 12 - month >= Edition.ResidentialMonths - 12)
+            return "Review the final recovery year and accumulated depreciation before entering the amount.";
+        if (Year == 2025 && (start == Year || words.Length > 6) && Dollars(basis) != basis)
+            return "Use a reviewed whole-dollar building basis for Form 4562.";
+
+        const string separate = "Use one “addition BASIS MONTH” per separately placed 2025 structural improvement after the building details. Match the recorded improvements total with whole dollars. Only 27.5-year GDS, held through year-end, up to two new assets including the building. Exclude equipment, furnishings and land. Otherwise enter reviewed depreciation manually.";
+        var additions = new List<Addition>();
+        for (int i = 6; i < words.Length; i += 3)
+        {
+            if (Year != 2025 || i + 2 >= words.Length || words[i] != "addition" ||
+                additions.Count >= (start == Year ? 1 : 2) ||
+                !Amount(words[i + 1], out var cost) || cost <= 0 || cost != Dollars(cost) ||
+                !int.TryParse(words[i + 2], out int placed) || placed is < 1 or > 12 ||
+                start == Year && placed < month) return separate;
+            additions.Add(new(cost, placed));
+        }
+        if (Year == 2025 && additions.Sum(x => x.Basis) != sheet.Value("improvements")) return separate;
+        sheet.BuildingBasis = basis;
+        sheet.ServiceYear = start;
+        sheet.ServiceMonth = month;
+        sheet.Additions = additions.ToArray();
+        sheet.Lines["depreciation"] = TotalDepreciation(sheet);
+        return null;
+    }
+
+    private decimal TotalDepreciation(OwnerActivity a)
+    {
+        decimal building = ResidentialExpense(a.BuildingBasis!.Value, a.ServiceYear, a.ServiceMonth);
+        if (a.Additions.Length == 0) return building;
+        // For a prior-year building round the exact full-year amount once on line 17.
+        if (!CurrentBuilding(a)) building = Dollars(a.BuildingBasis.Value * 12 / Edition.ResidentialMonths);
+        return building + a.Additions.Sum(x => ResidentialExpense(x.Basis, Year, x.Month));
+    }
+
+    private bool Needs4562(OwnerActivity a) => CurrentBuilding(a) || a.Additions.Length > 0;
+
     private bool CheckBuilding(OwnerActivity a)
     {
-        if (!CurrentBuilding(a)) return true;
-        decimal basis = a.BuildingBasis!.Value;
-        return a.ServiceMonth is >= 1 and <= 12 && basis == Dollars(basis) && basis > 0 &&
-            a.Value("rented") <= AvailableRentalDays(a.ServiceMonth) &&
-            a.Value("depreciation") == ResidentialExpense(basis, Year, a.ServiceMonth);
+        if (a.BuildingBasis is not decimal basis) return a.Additions.Length == 0;
+        return basis > 0 && a.ServiceMonth is >= 1 and <= 12 && a.ServiceYear >= 1987 && a.ServiceYear <= Year &&
+            (Year - a.ServiceYear) * 12 - a.ServiceMonth < Edition.ResidentialMonths - 12 &&
+            (!Needs4562(a) || basis == Dollars(basis)) &&
+            (!CurrentBuilding(a) || a.Value("rented") <= AvailableRentalDays(a.ServiceMonth)) &&
+            a.Additions.Length <= (CurrentBuilding(a) ? 1 : 2) &&
+            a.Additions.All(x => x.Month is >= 1 and <= 12 && (!CurrentBuilding(a) || x.Month >= a.ServiceMonth) &&
+                x.Basis > 0 && x.Basis == Dollars(x.Basis)) &&
+            a.Additions.Sum(x => x.Basis) == a.Value("improvements") &&
+            a.Value("depreciation") == TotalDepreciation(a);
     }
+
+    private static bool UnallocatedImprovements(OwnerActivity a) =>
+        a.Value("improvements") != a.Additions.Sum(x => x.Basis);
 
     private bool WholeMemberTax => Year == 2025 && Interests.Values.Any(k => k.Earnings > 0) &&
         !HasTrade && Income("profit") == 0;
@@ -53,10 +113,15 @@ internal sealed partial class ReturnFile
 
     private void WriteScheduleInputs(StringBuilder output)
     {
-        if (Activities.Values.Any(CurrentBuilding))
+        if (Activities.Values.Any(Needs4562))
         {
-            string Building(OwnerActivity a) => CurrentBuilding(a)
-                ? FormattableString.Invariant($"{a.ServiceMonth}:{a.BuildingBasis:0}") : "0";
+            string Building(OwnerActivity a)
+            {
+                if (!Needs4562(a)) return "0";
+                string prefix = CurrentBuilding(a) ? "" : a.ServiceYear.ToString(CultureInfo.InvariantCulture) + ":";
+                return prefix + FormattableString.Invariant($"{a.ServiceMonth}:{a.BuildingBasis:0}") +
+                    string.Concat(a.Additions.Select(x => FormattableString.Invariant($":{x.Month}:{x.Basis:0}")));
+            }
             output.Append("|build=").Append(string.Join(',', Activities.OrderBy(p => p.Key, StringComparer.Ordinal)
                 .Select(p => Building(p.Value))));
         }

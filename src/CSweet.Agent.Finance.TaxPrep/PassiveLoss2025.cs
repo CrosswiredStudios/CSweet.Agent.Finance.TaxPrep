@@ -12,7 +12,7 @@ internal sealed partial class ReturnFile
     private sealed record LossPlan(string Stamp, decimal ModifiedIncome, decimal PassiveGains,
         decimal Special, RentalLoss[] Rentals);
 
-    private const string SeparateLossReview = "Check the 2025 Form 8582 calculation separately. This worksheet needs a single or joint guided return with confirmed W-2s, completed direct residential rentals and final ordinary partnership income only. Use whole dollars, classify each K-1 and exclude personal use, additional assets, improvements and carryovers. Use “passive manual” to clear a previous calculation, then enter reviewed losses by property.";
+    private const string SeparateLossReview = "Check the 2025 Form 8582 calculation separately. This worksheet needs a single or joint guided return with confirmed W-2s, completed direct residential rentals and final ordinary partnership income only. Use whole dollars, classify each K-1 and exclude personal use, unsupported assets, unallocated improvements and carryovers. Use “passive manual” to clear a previous calculation, then enter reviewed losses by property.";
 
     // Largest remainders preserve each whole-dollar total without depending on insertion order.
     private static decimal[] Allocate(decimal total, decimal[] weights)
@@ -37,7 +37,7 @@ internal sealed partial class ReturnFile
         var rentals = Activities.OrderBy(p => p.Key, StringComparer.Ordinal).ToArray();
         var shares = Interests.OrderBy(p => p.Key, StringComparer.Ordinal).ToArray();
         if (rentals.Any(p => !p.Value.Complete(true) || p.Value.Value("personal") != 0 ||
-                p.Value.Value("rented") <= 0 || p.Value.Value("improvements") != 0 ||
+                p.Value.Value("rented") <= 0 || UnallocatedImprovements(p.Value) ||
                 !CheckBuilding(p.Value) ||
                 p.Value.Lines.Values.Concat(p.Value.Costs.Values).Any(x => x != Dollars(x))) ||
             shares.Any(p => !OrdinaryShare(p.Value))) return null;
@@ -57,7 +57,7 @@ internal sealed partial class ReturnFile
         {
             Edition.Fingerprint, Filing, wages,
             properties = rentals.Select(p => new { p.Key, lines = p.Value.Lines.OrderBy(x => x.Key, StringComparer.Ordinal),
-                costs = p.Value.Costs.OrderBy(x => x.Key, StringComparer.Ordinal), p.Value.BuildingBasis, p.Value.ServiceYear, p.Value.ServiceMonth }),
+                costs = p.Value.Costs.OrderBy(x => x.Key, StringComparer.Ordinal), p.Value.BuildingBasis, p.Value.ServiceYear, p.Value.ServiceMonth, p.Value.Additions }),
             shares = shares.Select(p => new { p.Key, p.Value.Ordinary, p.Value.Earnings, p.Value.OrdinaryTreatment })
         });
         return new(Convert.ToHexString(SHA256.HashData(stamp)), modified, gains, special,

@@ -65,8 +65,25 @@ public partial class IntakeTests
             var entity = await Say("official forms");
             Assert.Contains("CA-LLC/1 alpha,beta|se=", entity);
             if (alias == "north" && wages == 120000) await TransferDraft("se-north-official25", entity);
+            Assert.Contains("single domestic", await Say("partner alpha statement ordinary 0.01 0"));
+            await Enter("partner alpha statement ordinary 0 9000");
+            var missing = await Say("interview");
+            Assert.EndsWith("Next field · partner statement", missing);
+            Assert.DoesNotContain("CA-LLC/1", await Say("official forms"));
+            if (alias == "north" && wages == 120000) await TransferDraft("statement-question25", missing);
+            await Enter("partner beta statement ordinary 0 6000", "records checked");
+            entity = await Say("official forms");
+            Assert.Contains($"|qbi={share}:0:9000,{20000-share}:0:6000", entity);
+            if (alias == "north" && wages == 120000) await TransferDraft("statement-official25", entity);
+            string header = entity.Split('\n').Single(x => x.StartsWith("CA-LLC/1"));
+            string firstShare = header.Split("|qbi=")[1].Split(':')[0];
             var amount = entity.Split('\n').First(x => x.StartsWith("K1 1=")).Split(' ')[1].Split('=')[1];
-            var net = entity.Split('\n').Single(x => x.StartsWith("CA-LLC/1")).Split("|se=")[1].Split(':')[0];
+            Assert.Equal(amount, firstShare);
+            var net = header.Split("|se=")[1].Split(':')[0];
+            await Enter("partner alpha statement clear");
+            Assert.DoesNotContain("CA-LLC/1", await Say("official forms"));
+            await Enter("partner alpha statement ordinary 0 9000", "records checked");
+            Assert.Equal(entity, await Say("official forms"));
             await Enter($"[personal 2025] k1 {alias} {person} 1065 {amount} 0 0 {net}",
                 $"k1 {alias} {person} treatment nonpassive passive", $"k1 {alias} {person} confirm");
         }
@@ -82,7 +99,25 @@ public partial class IntakeTests
         Assert.Contains("12=1130 13=565", forms);
         Assert.Contains("15=1413 26=1413", forms);
         Assert.Contains($"9={wages+49500} 10=1413 11a={wages+48087} 11b={wages+48087}", forms);
-        await Enter("rental birch building 330000 2025 8");
+        await Enter("rental birch improvements 66000");
+        foreach (var invalid in new[] { "", " addition 66000 6", " addition 66000 13", " addition 66001 12",
+            " addition 33000 8 addition 33000 9", " addition 65999.99 10", " addition 66000" })
+            Assert.Contains("structural improvement", await Say("rental birch building 330000 2025 7" + invalid));
+        Assert.DoesNotContain("CA-ROWS/1", await Say("official forms"));
+        await Enter("rental birch building 330000 2025 7 addition 66000 12", "rental birch confirm",
+            "rental loft improvements 46200", "rental loft building 132000 2021 10 addition 33000 7 addition 13200 10",
+            "rental loft confirm", "qbi simplified 0 11152 7435", "qbi confirm", $"family earned {wages+18587}",
+            "family confirm", "resident CA standard 2", "state CA paid 1800", "records checked");
+        string additions = await Say("official forms");
+        Assert.Contains("|build=7:330000:12:66000,2021:10:132000:7:33000:10:13200|earn=12000,8000", additions);
+        Assert.Contains("A18=5600", additions);
+        Assert.Contains("B18=5450", additions);
+        Assert.Contains($"9={wages+44950} 10=1413 11a={wages+43537}", additions);
+        await TransferDraft(wages == 120000 ? "improvements25" : "ocr-improvements25", additions);
+        await Enter("rental loft improvements 0");
+        Assert.Contains("rental loft depreciation", await Say("questions"));
+        Assert.DoesNotContain("CA-ROWS/1", await Say("official forms"));
+        await Enter("rental birch improvements 0", "rental birch building 330000 2025 8");
         Assert.DoesNotContain("CA-ROWS/1", await Say("official forms"));
     }
 }

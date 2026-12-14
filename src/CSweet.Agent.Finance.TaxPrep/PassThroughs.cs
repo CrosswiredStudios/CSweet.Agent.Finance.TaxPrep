@@ -19,6 +19,7 @@ internal sealed partial class ReturnFile
         public decimal? Services { get; init; }
         public MemberCapital? Capital { get; init; }
         public MemberTerms? Terms { get; init; }
+        public Section199A? Statement { get; init; }
         public MemberEarnings? SelfEmployment { get; init; }
     }
     public Dictionary<string, Allocation> Partners { get; set; } = [];
@@ -73,6 +74,7 @@ internal sealed partial class ReturnFile
         if (w[0] == "partner")
         {
             if (!Business || Form != "1065") return PartnerHelp;
+            if (w[2] == "statement") return SetStatement(w);
             if (w[2] == "se") return SetMemberEarnings(w);
             if (w[2] == "terms") return SetTerms(w);
             if (w is [_, _, "remove"])
@@ -90,11 +92,11 @@ internal sealed partial class ReturnFile
                 decimal capital = 0;
                 if (w.Length == 5 && !PartnershipAmount(w[4], out capital)) return PartnerHelp;
                 var next = new Allocation(ordinary, guaranteed + capital) { Services = w.Length == 5 ? guaranteed : null };
-                if (Partners.TryGetValue(w[1], out var old) && (old.Capital != null || old.Terms != null || old.SelfEmployment != null))
+                if (Partners.TryGetValue(w[1], out var old) && (old.Capital != null || old.Terms != null || old.SelfEmployment != null || old.Statement != null))
                 {
                     if (old.Ordinary != next.Ordinary || old.Guaranteed != next.Guaranteed)
-                        return "Remove this member first to clear item L and member terms, then enter the revised allocation and recheck capital and any box 14 amounts.";
-                    next = next with { Capital = old.Capital, Terms = old.Terms, SelfEmployment = old.SelfEmployment };
+                        return "Remove this member first to clear item L and member terms, then enter the revised allocation and recheck capital and any box 14 and 20 amounts.";
+                    next = next with { Capital = old.Capital, Terms = old.Terms, SelfEmployment = old.SelfEmployment, Statement = old.Statement };
                 }
                 Partners[w[1]] = next;
             }
@@ -154,6 +156,8 @@ internal sealed partial class ReturnFile
         {
             if (MemberEarningsIssue() is { } issue)
                 yield return ("partner se", issue);
+            if (StatementIssue() is { } missing)
+                yield return ("partner statement", missing);
             if (TermsIssue() is { } terms)
             {
                 bool needsCapital = Partners.OrderBy(p => p.Key, StringComparer.Ordinal)

@@ -21,10 +21,31 @@ internal sealed partial class ReturnFile
             var b = w.Boxes;
             return FormattableString.Invariant($"{b.Wages:0.00},{b.Withheld:0.00},{b.States[0].Wages:0.00},{b.States[0].Withheld:0.00}");
         }
-        output.AppendLine("Open the 2025 official forms kit in Finance to review elections, personal details and required attachments offline. Never send names, tax IDs or bank numbers here.");
+        WriteOfflineSteps(output);
         if (activities) WriteActivityOrder(output);
         output.Append(activities ? "CA-E/1 " : "CA-W2/1 ").Append((Family?.Children ?? 0).ToString(CultureInfo.InvariantCulture))
             .Append(' ').AppendLine(string.Join(' ', ConfirmedW2.Select(Line)));
+    }
+
+    // Only offer downloads after all case and transfer checks have passed.
+    private void WriteOfflineSteps(StringBuilder output)
+    {
+        output.AppendLine("Extract the official forms kit from Finance. Open Start.html offline, verify the assumptions and save editable review PDFs in the updated guide. Enter identity details only on your private device. Never send names, tax IDs or bank numbers here.");
+        if (Business)
+        {
+            output.AppendLine($"Check Form 1065, California Form 568 and both sets of K-1s for {Partners.Count} members. Keep each member’s copies separate. Never distribute the whole ZIP.");
+            if (Partners.Values.Any(x => x.Statement != null))
+                output.AppendLine("Print Statement A separately for every member and the partnership summary. Verify each signed amount before individual limitations.");
+            if (new[] { "11", "13", "14" }.Any(k => DeductionLines.GetValueOrDefault(k) != 0))
+                output.AppendLine("Prepare the separate California Form 568 Schedule B line 21 attachment in the guide.");
+        }
+        else
+        {
+            output.AppendLine($"Check Form 1040 and California Form 540 against the original W-2 records ({ConfirmedW2.Count} expected). Review the attachment instructions and compare every printed checkbox and repeated field.");
+            if (PropertyCount + Interests.Count > 0)
+                output.AppendLine($"Reconcile Schedule E. Direct rentals {PropertyCount} · recipient K-1s {Interests.Count}. Keep each partnership return separate.");
+        }
+        output.AppendLine("Finish any missing fields and attachments, review signatures and check the required filing channel. This download does not file a return.");
     }
 
     private string? TransferIssue(bool activities)

@@ -17,6 +17,10 @@ public partial class IntakeTests
         await Enter("partner beta statement ordinary 0 0", "records checked");
         var company = await Say("official forms");
         Assert.Contains("CA-LLC/1 alpha,beta", company);
+        Assert.Contains("save editable review PDFs", company);
+        Assert.Contains("both sets of K-1s for 2 members", company);
+        Assert.Contains("Print Statement A separately", company);
+        Assert.Contains("Schedule B line 21 attachment", company);
         Assert.Contains("23=-20000", company);
         Assert.Contains("|qbi=-12000:0:0,-8000:0:0", company);
         if (alias == "south") await TransferDraft("negative-llc25", company);
@@ -57,6 +61,8 @@ public partial class IntakeTests
             "resident CA standard 0", "state CA paid 1800", "records checked");
         var reply = await Say("official forms");
         Assert.Contains("basis suspended 5,000.00", reply);
+        Assert.Contains("Reconcile Schedule E. Direct rentals 2 · recipient K-1s 2", reply);
+        Assert.DoesNotContain("Print Statement A separately", reply);
         Assert.Contains("|basis=0,south:spouse:12000:7000:7000:0:0", reply);
         Assert.Contains("PBg=4800 PBh=0", reply);
         Assert.Contains("26=-13200 32=-1800 41=-15000", reply);
@@ -64,6 +70,7 @@ public partial class IntakeTests
         await TransferDraft("basis25", reply);
         await Enter("k1 south spouse basis 7000 6000 0 0 passive");
         Assert.Contains("basis differ", await Say("questions"));
+        Assert.DoesNotContain("save editable review PDFs", await Say("official forms"));
         Assert.DoesNotContain("CA-E/1", await Say("official forms"));
         Assert.Contains("basis differ", await Say("k1 south spouse confirm"));
     }

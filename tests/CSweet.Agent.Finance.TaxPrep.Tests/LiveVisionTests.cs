@@ -118,6 +118,8 @@ public partial class IntakeTests
         Assert.Contains("26=22000 32=10000 41=32000", limited);
         Assert.Contains("9=92000", limited);
         Assert.Contains("13a=2000", limited);
+        Assert.Contains("Reconcile Schedule E. Direct rentals 2 · recipient K-1s 3", limited);
+        Assert.Contains("This download does not file a return", limited);
         await TransferDraft("ocr-basis25", limited);
         await Enter("k1 west primary remove", "k1s 2");
         await Enter("passive prior rental birch 0 0", "passive prior k1 south spouse 0 0");

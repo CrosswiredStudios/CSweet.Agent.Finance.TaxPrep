@@ -57,6 +57,7 @@ internal sealed partial class ReturnFile
             else
             {
                 forms.Notes.AppendLine("California generally requires software-prepared LLC returns to be e-filed. Check the mandate and any applicable waiver before choosing a filing channel. Complete Schedule B, owner statements and all remaining entries separately.");
+                WriteOfflineSteps(forms.Notes);
                 WriteRoster(forms.Notes);
             }
         }

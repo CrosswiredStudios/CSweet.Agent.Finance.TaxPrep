@@ -17,7 +17,7 @@ internal sealed partial class ReturnFile
     private sealed record LossPlan(string Stamp, decimal ModifiedIncome, decimal PassiveGains,
         decimal Special, PassiveRow[] Rows);
 
-    private const string SeparateLossReview = "Check the 2025 Form 8582 calculation separately. This worksheet needs a single or joint guided return with confirmed W-2s, completed direct residential rentals and final ordinary partnership income only. Use whole dollars, classify each K-1 and exclude personal use, unsupported assets and unallocated improvements. Only matching continuing Schedule E carryovers qualify. Use “passive manual” to clear a previous calculation, then enter reviewed losses by property.";
+    private const string SeparateLossReview = "Check the 2025 Form 8582 calculation separately. This worksheet needs a single or joint guided return with confirmed W-2s, completed direct residential rentals and final ordinary partnership income or reviewed passive box 1 losses. Use whole dollars, classify each K-1 and exclude personal use, unsupported assets and unallocated improvements. Only matching continuing Schedule E carryovers qualify. Use “passive manual” to clear a previous calculation, then enter reviewed losses by property.";
 
     // Largest remainders preserve each whole-dollar total without depending on insertion order.
     private static decimal[] Allocate(decimal total, decimal[] weights)
@@ -49,7 +49,7 @@ internal sealed partial class ReturnFile
         if (PriorIssue() != null) return null;
         var rows = rentals.Select(p => new PassiveRow(p.Key, p.Value.Net(true), p.Value.Prior?.Federal ?? 0))
             .Concat(shares.Where(p => p.Value.OrdinaryTreatment == "passive")
-                .Select(p => new PassiveRow("k1 " + p.Key, p.Value.Ordinary, p.Value.Prior?.Federal ?? 0)))
+                .Select(p => new PassiveRow("k1 " + p.Key, p.Value.PassiveCurrent, p.Value.Prior?.Federal ?? 0)))
             .ToArray();
         var losses = rows.Where(row => row.Loss > 0).ToArray();
         if (losses.Length == 0 || losses.Any(r => r.Loss > 99999999) ||
@@ -73,15 +73,15 @@ internal sealed partial class ReturnFile
             prior = rows.Select(r => new { r.Key, r.Prior }),
             properties = rentals.Select(p => new { p.Key, lines = p.Value.Lines.OrderBy(x => x.Key, StringComparer.Ordinal),
                 costs = p.Value.Costs.OrderBy(x => x.Key, StringComparer.Ordinal), p.Value.BuildingBasis, p.Value.ServiceYear, p.Value.ServiceMonth, p.Value.Additions }),
-            shares = shares.Select(p => new { p.Key, p.Value.Ordinary, p.Value.Earnings, p.Value.OrdinaryTreatment })
+            shares = shares.Select(p => new { p.Key, p.Value.Ordinary, p.Value.Earnings, p.Value.OrdinaryTreatment, p.Value.Basis })
         });
         return new(Convert.ToHexString(SHA256.HashData(stamp)), modified, gains, special,
             losses.Select((p, i) => p with { Allowed = p.Loss - suspended[i] }).ToArray());
     }
 
-    private static bool OrdinaryShare(Interest k) => k.Form == "1065" && k.Confirmed && k.Ordinary > 0 &&
+    private static bool OrdinaryShare(Interest k) => k.Confirmed && (BasisReviewed(k) || k.Form == "1065" && k.Ordinary > 0 &&
         k.Ordinary == Dollars(k.Ordinary) && k.Rental == 0 && (k.Earnings == 0 || k.Earnings == k.Ordinary && k.OrdinaryTreatment == "nonpassive") && k.Guaranteed == 0 &&
-        k.OrdinaryTreatment is "passive" or "nonpassive";
+        k.OrdinaryTreatment is "passive" or "nonpassive");
 
     private bool Applied(LossPlan plan) => PassiveReview == plan.Stamp &&
         plan.Rows.All(x => (x.IsRental ? Activities[x.Key].AllowedLoss : Interests[x.Key[3..]].Released) == x.Allowed);
@@ -109,7 +109,7 @@ internal sealed partial class ReturnFile
         }
         if (command == "passive manual")
         {
-            if (HasPriorPassive) return "Review prior balances before leaving the calculation. " + PriorHelp;
+            if (HasPriorPassive || HasPartnerLoss) return "Review prior balances or clear K-1 basis worksheets before leaving the calculation. " + PriorHelp;
             if (PassiveReview == null) return "No computed losses to clear. Review allowed amounts separately.";
             ClearComputedLosses();
         }

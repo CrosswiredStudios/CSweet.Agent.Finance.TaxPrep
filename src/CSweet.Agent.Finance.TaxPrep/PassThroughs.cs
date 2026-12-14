@@ -40,6 +40,8 @@ internal sealed partial class ReturnFile
         public decimal Earnings { get; init; }
         public PriorPassive? Prior { get; set; }
         public decimal? Released { get; set; }
+        public CashBasis? Basis { get; set; }
+        internal decimal PassiveCurrent => Basis is { Issue: null } b ? -b.Admitted(-Ordinary) : Ordinary;
         public decimal? AllowedOrdinary { get; set; }
         public decimal? AllowedRental { get; set; }
         public string OrdinaryTreatment { get; set; } = "";
@@ -113,6 +115,12 @@ internal sealed partial class ReturnFile
             var prior = Interests.GetValueOrDefault(key);
             if (w is [_, _, _, "remove"] && prior != null) Interests.Remove(key);
             else if (w[2] == "spouse" && Filing != "joint") return "Spouse entries require confirmed joint filing status.";
+            else if (w.Length > 3 && w[3] == "basis" && prior != null)
+            {
+                if (SetBasis(w, prior) is { } error) return error;
+            }
+            else if (prior?.Basis != null && w.Length > 3 && w[3] is "losses" or "treatment")
+                return $"Use “k1 {key} basis clear” before switching to a manual loss review.";
             else if (w is [_, _, _, "treatment", "passive" or "nonpassive", "passive" or "nonpassive"] && prior != null)
             {
                 if (prior.NeedsLimits) return "Review each allowed loss first. See “questions”.";
@@ -123,6 +131,7 @@ internal sealed partial class ReturnFile
             else if (w is [_, _, _, "confirm"] && prior != null)
             {
                 if (prior.NeedsLimits) return "Review each allowed loss first. See “questions”.";
+                if (prior.Basis?.Issue is { } issue) return issue;
                 prior.Confirmed = true;
             }
             else if (w is [_, _, _, "losses", var first, var second] && prior != null &&
@@ -184,12 +193,15 @@ internal sealed partial class ReturnFile
                 yield return ("k1 " + key, "A K-1 rental and a directly entered rental share this alias. Remove duplicate income or give a separate property its own alias.");
             else if (key.EndsWith(" spouse") && Filing != "joint")
                 yield return ("k1 " + key, "Resolve the spouse entry after the filing status change. Review joint status or remove the entry.");
+            else if (x.Basis?.Issue is { } problem)
+                yield return ("k1 " + key + " losses", problem + " " + BasisHelp);
             else if (x.NeedsLimits)
-                yield return ("k1 " + key + " losses", $"Use “k1 {key} losses BOX1 BOX2” for allowed loss magnitudes after basis, at-risk and passive limitations. Include verified zeros. Review carryovers separately.");
+                yield return ("k1 " + key + " losses", $"Use “k1 {key} losses BOX1 BOX2” for allowed loss magnitudes after basis, at-risk and passive limitations. Include verified zeros. Review carryovers separately." +
+                    (Year == 2025 && Interview != null && BasisCandidate(x) ? " " + BasisHelp : ""));
             else if (Interview != null && (x.OrdinaryTreatment == "" || x.RentalTreatment == ""))
                 yield return ("k1 " + key + " treatment", $"Review Schedule E Part II for {key}. Use “k1 {key} treatment nonpassive passive” only if those treatments apply to boxes 1 and 2 and all guaranteed payments belong in column k. Empty boxes have no effect.");
             else if (!x.Confirmed)
-                yield return ("k1 " + key + " confirm", $"Check {x.Form} boxes 1 and 2, separately stated items and SE treatment. Exclude duplicates. After review use “k1 {key} confirm”.");
+                yield return ("k1 " + key + " confirm", (x.Basis == null ? "" : DescribeBasis(x) + " ") + $"Check {x.Form} boxes 1 and 2, separately stated items and SE treatment. Exclude duplicates. After review use “k1 {key} confirm”.");
         }
     }
 
@@ -212,8 +224,9 @@ internal sealed partial class ReturnFile
         foreach (var (key, x) in Interests)
         {
             output.AppendLine($"- {key} · {x.Form} box 1 {Money(x.Ordinary)} · box 2 {Money(x.Rental)} · guaranteed {Money(x.Guaranteed)} · SE input {Money(x.Earnings)}");
+            if (x.Basis != null) output.AppendLine("  " + DescribeBasis(x));
             if (x.Prior is { } prior)
-                output.AppendLine($"  Prior passive loss · federal {Money(prior.Federal)} · California {Money(prior.California)} · released {Money(x.Released ?? 0)}.");
+                output.AppendLine($"  Prior passive loss · federal {Money(prior.Federal)} · California {Money(prior.California)} · total passive loss allowed {Money(x.Released ?? 0)}.");
             if (x.Confirmed && !x.NeedsLimits) output.AppendLine($"  Reviewed net {Money(x.Net)} · loss excluded {Money(Math.Max(0, -x.Ordinary) - (x.AllowedOrdinary ?? 0) + Math.Max(0, -x.Rental) - (x.AllowedRental ?? 0) + (x.Prior?.Federal ?? 0) - (x.Released ?? 0))}.");
             else output.AppendLine("  Pending individual K-1 review.");
         }

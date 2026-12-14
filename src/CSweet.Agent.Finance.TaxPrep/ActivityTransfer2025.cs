@@ -13,7 +13,7 @@ internal sealed partial class ReturnFile
             return "Complete the guided interview, including expected document counts and the section 199A decision. External deductions need separate forms.";
         if (HasTrade || PropertyCount > 3 || Interests.Count > 4)
             return "The current transfer supports one Schedule E with up to three direct rentals and four ordinary partnership interests. Check trades, carryovers and losses separately.";
-        if ((HasPriorPassive || Activities.Values.Any(a => a.Net(true) < 0)) && (PlanLosses() is not { } plan || !Applied(plan)))
+        if ((HasPriorPassive || HasPartnerLoss || Activities.Values.Any(a => a.Net(true) < 0)) && (PlanLosses() is not { } plan || !Applied(plan)))
             return "Review the active-participation worksheet using “passive”. Separately reviewed losses require separate preparation.";
         foreach (var (key, a) in Activities)
         {
@@ -25,7 +25,7 @@ internal sealed partial class ReturnFile
         foreach (var (key, k) in Interests)
         {
             if (!OrdinaryShare(k))
-                return $"Review K-1 {key}. Transfer requires verified positive whole-dollar box 1 income, no rental share or guaranteed payments. Nonzero box 14 code A must match a nonpassive ordinary share. Keep other situations in separate review.";
+                return $"Review K-1 {key}. Transfer requires verified positive whole-dollar box 1 income or a reviewed passive box 1 loss using the outside basis worksheet, no rental share or guaranteed payments. Nonzero box 14 code A must match a nonpassive ordinary share. Keep other situations in separate review.";
         }
         if (EmploymentTransferIssue() is { } problem) return problem;
         var agi = FederalIncome(null).AGI;
@@ -49,10 +49,11 @@ internal sealed partial class ReturnFile
             ca is not { Scope: "nexus", Activity: "llc", Calculation.Status: "llc" } || Locals.Count != 0)
             return "Complete the member interview and checked California LLC calculation for this entity. The transfer covers a single California partnership LLC.";
         if (Amounts.Any(p => p.Value != Dollars(p.Value) || p.Key is not ("receipts" or "returns" or "expenses") && p.Value != 0) ||
-            PartnershipResult <= 0 || Partners.Values.Any(p => p.Ordinary <= 0 || p.Ordinary != Dollars(p.Ordinary) || p.Guaranteed != 0) ||
+            Amounts["receipts"] <= Amounts["returns"] || PartnershipResult == 0 ||
+            Partners.Values.Any(p => Math.Sign(p.Ordinary) != Math.Sign(PartnershipResult) || p.Ordinary != Dollars(p.Ordinary) || p.Guaranteed != 0) ||
             DeductionLines.Values.Sum() != Amounts["expenses"] || DeductionLines.Values.Any(n => n != Dollars(n)) ||
             Line21 != 0 || DeductionLines.GetValueOrDefault("20") != 0)
-            return "Check member allocations and “deductions”. Transfer covers positive whole-dollar operating income, ordinary allocations, and itemized federal operating lines without inventory, depreciation, guaranteed payments or additional statements.";
+            return "Check member allocations and “deductions”. Transfer covers positive net receipts, whole-dollar ordinary income or loss allocated in the same direction to each member, and itemized federal operating lines without inventory, depreciation, guaranteed payments or additional statements.";
         if (ca.Lines["revenue"] != Amounts["receipts"] - Amounts["returns"] || ca.Lines["paid"] != Dollars(ca.Lines["paid"]))
             return "California Schedule IW must reconcile with wholly California net receipts. Verify payments separately.";
         return MemberEarningsIssue() ?? StatementIssue() ?? BooksTransferIssue() ?? TermsTransferIssue();
@@ -66,6 +67,8 @@ internal sealed partial class ReturnFile
             foreach (var row in plan.Rows)
                 output.AppendLine($"{row.Key} · prior {Money(row.Prior)} · allowed {Money(row.Allowed)} · suspended {Money(row.Loss - row.Allowed)}");
         }
+        foreach (var (key, k) in Interests.Where(x => x.Value.Basis != null).OrderBy(x => x.Key, StringComparer.Ordinal))
+            output.AppendLine($"K-1 {key} · {DescribeBasis(k)} Keep basis and passive suspensions separate for next year.");
         foreach (var (key, a) in Activities.Where(p => Needs4562(p.Value)).OrderBy(p => p.Key, StringComparer.Ordinal))
         {
             output.AppendLine($"Form 4562 · {key} · building {a.ServiceMonth:00}/{a.ServiceYear} · basis {Money(a.BuildingBasis!.Value)} · line 22 {Money(a.Value("depreciation"))}.");

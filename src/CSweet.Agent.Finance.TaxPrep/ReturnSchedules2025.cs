@@ -129,6 +129,7 @@ internal sealed partial class ReturnFile
             output.Append("|earn=").Append(string.Join(',', Interests.OrderBy(p => p.Key, StringComparer.Ordinal)
                 .Select(p => p.Value.Earnings.ToString("0", CultureInfo.InvariantCulture))));
         WritePriorRows(output);
+        WriteBasisRows(output);
         output.AppendLine();
     }
 }

@@ -103,6 +103,23 @@ public partial class IntakeTests
         Assert.Contains("9=99000", prior);
         Assert.Contains("13a=3400", prior);
         await TransferDraft("ocr-prior-official25", prior);
+
+        // Add a signed Statement A from a third LLC. Of its $12,000 loss,
+        // only $7,000 survives basis and the passive income covers it all.
+        var loss = await LossCompany("west");
+        await Enter("[personal 2025] k1s 3", $"k1 west primary 1065 {loss} 0 0 0",
+            "k1 west primary basis 7000 7000 0 0 passive", "k1 west primary confirm");
+        await Enter(ConfirmPlan(await Say("passive")), "rental birch confirm",
+            "qbi simplified 0 12000 5000 -7000", "qbi confirm", "family earned 60000", "family confirm",
+            "resident CA standard 2", "state CA paid 1800", "records checked");
+        var limited = await Say("official forms");
+        Assert.Contains("basis suspended 5,000.00", limited);
+        Assert.Contains("PCg=7000 PCh=0", limited);
+        Assert.Contains("26=22000 32=10000 41=32000", limited);
+        Assert.Contains("9=92000", limited);
+        Assert.Contains("13a=2000", limited);
+        await TransferDraft("ocr-basis25", limited);
+        await Enter("k1 west primary remove", "k1s 2");
         await Enter("passive prior rental birch 0 0", "passive prior k1 south spouse 0 0");
         await CheckMemberSchedules("ocr-earnings25", 60000);
         Assert.Single(Calls(PlatformCapabilities.LlmChatStream));

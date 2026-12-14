@@ -12,7 +12,7 @@ internal sealed partial class ReturnFile
     public sealed record MemberClosing(string Code, decimal Cash, decimal Deemed, string Classification);
     public CashBooks? Books { get; set; }
 
-    private const string BooksHelp = "Use “balance cash OPEN END NET SHORT_OPEN SHORT_END LONG_OPEN LONG_END” from the books, or “balance clear”. Enter whole dollars for cash, book income and third-party recourse notes due in less than one year and in one year or more. Cash must be the only asset. Use only matching book, federal and California amounts with cash contributions. Check Schedule M-3, prior closing balances and filing exceptions separately.";
+    private const string BooksHelp = "Use “balance cash OPEN END NET SHORT_OPEN SHORT_END LONG_OPEN LONG_END” from the books, or “balance clear”. Enter whole dollars for cash, signed book income or loss and third-party recourse notes due in less than one year and in one year or more. Cash must be the only asset. Use only matching book, federal and California amounts with cash contributions. Check Schedule M-3, prior closing balances and filing exceptions separately.";
     private const string ClosingHelp = "Use “partner alpha closing CODE DEEMED CLASS” after capital and terms. For box 19 cash withdrawals use A for no services or F for qualifying partner services. Use none for no cash. Verify the separate section 752(b) code D amount from transactions, including zero. For the individual net income analysis enter active or passive after reviewing the LLC rules. Exclude property, securities, service fees, multiple debt shifts and partner-level basis exceptions. Use “partner alpha closing clear” to remove the review.";
 
     private bool ReviewingBooks => Year == 2025 && (Books != null || Partners.Values.Any(x => x.Closing != null));
@@ -27,7 +27,7 @@ internal sealed partial class ReturnFile
             if (w.Length != 9 || w[1] != "cash") return BooksHelp;
             var v = new decimal[7];
             for (int i = 0; i < v.Length; i++)
-                if (!Amount(w[i + 2], out v[i]) || v[i] != Dollars(v[i])) return BooksHelp;
+                if (!(i == 2 ? Signed(w[i + 2], out v[i]) : Amount(w[i + 2], out v[i])) || v[i] != Dollars(v[i])) return BooksHelp;
             Books = new(v[0], v[1], v[2], v[3], v[4], v[5], v[6]);
         }
         RecordsChecked = false;
@@ -66,8 +66,8 @@ internal sealed partial class ReturnFile
             if (member.Terms is not { } terms) return ("partner terms", $"Review terms for {alias}. " + TermsHelp);
             if (c.Start < 0 || c.End < 0 || c.Start != Dollars(c.Start) || c.Income != member.Ordinary ||
                 c.Income != Dollars(c.Income) || c.Contributions != Dollars(c.Contributions) || c.Other != 0 ||
-                member.Ordinary <= 0 || member.Guaranteed != 0 || c.Withdrawals != Dollars(c.Withdrawals))
-                return ("partner capital", $"Recheck {alias}. Use whole-dollar positive ordinary allocations, nonnegative capital, cash movements only and no other changes or guaranteed payments.");
+                member.Ordinary == 0 || Math.Sign(member.Ordinary) != Math.Sign(PartnershipResult) || member.Guaranteed != 0 || c.Withdrawals != Dollars(c.Withdrawals))
+                return ("partner capital", $"Recheck {alias}. Use whole-dollar ordinary allocations matching the sign of the result, nonnegative capital, cash movements only and no other changes or guaranteed payments.");
             if (terms.NonrecourseStart + terms.NonrecourseEnd + terms.QualifiedStart + terms.QualifiedEnd != 0)
                 return ("partner terms", "The cash balance worksheet covers only third-party recourse notes. Review other debt separately.");
             if (member.Closing is not { } row || row.Cash != c.Withdrawals ||

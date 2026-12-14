@@ -78,10 +78,10 @@ internal sealed partial class ReturnFile
         if (PriorIssue() is { } issue) yield return ("prior review", issue + " " + PriorHelp);
         var plan = PlanLosses();
         bool propose = plan != null && !Applied(plan) &&
-            (HasPriorPassive || PassiveReview != null || plan.Rows.Any(r => Activities[r.Key].AllowedLoss == null));
+            (HasPriorPassive || HasPartnerLoss || PassiveReview != null || plan.Rows.Any(r => r.IsRental && Activities[r.Key].AllowedLoss == null));
         if (propose)
             yield return ("passive confirm " + plan!.Stamp[..12].ToLowerInvariant(), LossSummary(plan));
-        else if (HasPriorPassive && plan == null && PriorIssue() == null)
+        else if ((HasPriorPassive || HasPartnerLoss) && plan == null && PriorIssue() == null)
             yield return ("prior review", "Finish the W-2, rental and K-1 reviews for the 2025 calculation. Check up to three overall loss activities. " + PriorHelp);
         else if (PassiveReview != null && plan == null)
             yield return ("passive manual", "The earlier loss calculation no longer applies. Correct the inputs or clear it with “passive manual” and review each property again.");
@@ -152,7 +152,7 @@ internal sealed partial class ReturnFile
         }
         else if (HasReturnEdition && rental && words is [_, _, "allowed", var loss])
         {
-            if (HasPriorPassive) return "Use the combined passive calculation for prior losses. " + PriorHelp;
+            if (HasPriorPassive || HasPartnerLoss) return "Use the combined passive calculation for prior losses or reviewed partnership losses. " + PriorHelp;
             if (!sheet.Complete(true) || sheet.Value("personal") != 0 || sheet.Value("rented") == 0 ||
                 sheet.Net(true) >= 0 || !Amount(loss, out var allowed) || allowed > -sheet.Net(true))
                 return "Enter an allowed loss from zero through the current property loss after completing a rental-only worksheet. Mixed use and carryovers need separate review.";

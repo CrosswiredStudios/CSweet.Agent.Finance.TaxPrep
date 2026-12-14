@@ -55,7 +55,7 @@ internal sealed partial class ReturnFile
         {
             if (member.Terms is not { } t) continue;
             var c = member.Capital!;
-            if (Math.Abs(PartnershipResult * t.Profit / 100 - member.Ordinary) > 0.5m ||
+            if (Math.Abs(PartnershipResult * (PartnershipResult < 0 ? t.Loss : t.Profit) / 100 - member.Ordinary) > 0.5m ||
                 (c.Start <= 0 || c.End <= 0) && t.Capital != 0 || c.Income != member.Ordinary ||
                 c.Other != 0 || c.Withdrawals != 0 && member.Closing == null || c.Start != Dollars(c.Start) || c.Contributions != Dollars(c.Contributions))
                 return $"Review the agreement, tax capital and ordinary share for {alias}. Separate preparation is needed for unreviewed distributions, other changes, additional income items or special allocations.";
@@ -100,7 +100,7 @@ internal sealed partial class ReturnFile
 
     public sealed record Section199A(decimal Wages, decimal Ubia);
 
-    private const string StatementHelp = "Use “partner alpha statement ordinary WAGES UBIA” only for a single domestic qualified business with all box 1 income eligible before partner adjustments. Enter each member’s verified whole-dollar share of section 199A W-2 wages and unadjusted basis immediately after acquisition of qualified property, including explicit zeros. Exclude SSTBs, PTPs, aggregation, lower tiers, REIT dividends and other items. Use “partner alpha statement clear” to remove.";
+    private const string StatementHelp = "Use “partner alpha statement ordinary WAGES UBIA” only for a single domestic qualified business with all box 1 income or loss eligible before partner adjustments. Enter each member’s verified whole-dollar share of section 199A W-2 wages and unadjusted basis immediately after acquisition of qualified property, including explicit zeros. Exclude SSTBs, PTPs, aggregation, lower tiers, REIT dividends and other items. Use “partner alpha statement clear” to remove.";
 
     private string? SetStatement(string[] words)
     {
@@ -109,7 +109,7 @@ internal sealed partial class ReturnFile
         if (words is not [_, _, _, "clear"])
         {
             if (words is not [_, _, _, "ordinary", var w, var u] ||
-                member.Ordinary <= 0 || member.Ordinary != Dollars(member.Ordinary) || member.Guaranteed != 0 ||
+                member.Ordinary == 0 || member.Ordinary != Dollars(member.Ordinary) || member.Guaranteed != 0 ||
                 !Amount(w, out var wages) || !Amount(u, out var ubia) || wages != Dollars(wages) || ubia != Dollars(ubia))
                 return StatementHelp;
             next = new(wages, ubia);
@@ -123,7 +123,7 @@ internal sealed partial class ReturnFile
     {
         if (Year != 2025 || !Partners.Values.Any(p => p.Statement != null)) return null;
         foreach (var (alias, p) in Partners.OrderBy(p => p.Key, StringComparer.Ordinal))
-            if (p.Statement == null || p.Guaranteed != 0 || p.Ordinary <= 0 || p.Ordinary != Dollars(p.Ordinary))
+            if (p.Statement == null || p.Guaranteed != 0 || p.Ordinary == 0 || p.Ordinary != Dollars(p.Ordinary))
                 return $"Review Statement A for {alias}. " + StatementHelp;
         return null;
     }

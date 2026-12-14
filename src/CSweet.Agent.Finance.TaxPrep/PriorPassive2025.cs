@@ -50,9 +50,9 @@ internal sealed partial class ReturnFile
             if (share.Prior is { } p)
             {
                 if (p.Federal != p.California) return DifferentBalances("k1 " + key, p);
-                if (share.Form != "1065" || share.Ordinary <= 0 || share.Rental != 0 ||
-                    share.Guaranteed != 0 || share.Earnings != 0 || share.OrdinaryTreatment == "nonpassive")
-                    return $"Check k1 {key}. Only continuing passive partnerships with positive box 1 income and no other items can use this worksheet.";
+                if (!BasisReviewed(share) && (share.Form != "1065" || share.Ordinary <= 0 || share.Rental != 0 ||
+                    share.Guaranteed != 0 || share.Earnings != 0 || share.OrdinaryTreatment == "nonpassive"))
+                    return $"Check k1 {key}. Only continuing passive partnerships with positive box 1 income or a reviewed cash-basis loss and no other items can use this worksheet.";
             }
         return null;
         static string DifferentBalances(string key, PriorPassive p) =>

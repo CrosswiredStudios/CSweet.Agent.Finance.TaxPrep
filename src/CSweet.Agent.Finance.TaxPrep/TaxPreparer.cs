@@ -7,7 +7,7 @@ namespace CSweet.Agent.Finance.TaxPrep;
 public sealed partial class TaxPreparer : CSweetAgentBase
 {
     public override string AgentId => "com.csweet.finance.tax-prep";
-    public override string Version => "0.15.0";
+    public override string Version => "0.16.0";
     private const string Help = "For a prior return start with “personal 2025” or “business 2025”. Start with “personal 2026” or “business 2026”. Include the tax year. Use “status”, “questions”, “savings”, “draft”, “sources” or “help”. Keep SSNs, EINs, credentials, addresses and bank numbers out of chat.";
     private const string Commands = """
         Answer one question at a time or use the field names from “questions”. Repeat a field to correct it. Enter 0 only when verified.
@@ -16,6 +16,7 @@ public sealed partial class TaxPreparer : CSweetAgentBase
         • For 2025 or 2026 send “interview” for one question at a time. Use “questions” for the checklist. “leave interview” keeps all answers and outstanding items.
         • “1040 worksheet” prepares a local draft handoff for eligible personal 2026 W-2-only cases. Verify the originals in Finance → Tax prep.
         • “filing packet” reviews schedules, open items and filing routes. Use “form drafts” for 2025 or 2026 individual or partnership review PDFs in Finance after checking records. Never paste a full return.
+        • After “records checked” request “official forms” for supported 2025 California returns. Complete remaining entries and check filing mandates. No transmission or payment.
         • For a full-year 2025 California resident ask for “resident” before choosing the standard calculation. For a residential rental use “rental cabin building” to check eligibility for the depreciation calculation.
         • For 2025 or 2026 use “family” for dependent credits or “k1” for a partner's share.
         • Use “payments” for withholding and estimates or “deductions” for itemized partnership expenses.
@@ -224,6 +225,7 @@ public sealed partial class TaxPreparer : CSweetAgentBase
         }
         else if (text == "1040 worksheet") return file.Year == 2025 && !file.Business ? file.FormDrafts() : file.WageWorksheet();
         else if (text == "filing packet") return file.FilingPacket(now);
+        else if (text == "official forms" && file.Year == 2025) return file.FormDrafts(originals: true);
         else if (text == "form drafts") return file.FormDrafts();
         else if (text == "qbi") return ReturnFile.QbiHelp;
         else if (text is "deductions" or "payments") return ReturnFile.DetailHelp(text);

@@ -1,0 +1,66 @@
+using System.Globalization;
+using System.Text;
+
+namespace CSweet.Agent.Finance.TaxPrep;
+
+internal sealed partial class ReturnFile
+{
+    // Only emit machine-readable activity rows for a freshly reconciled case.
+    // Never put names, addresses, EINs or a raw reply into the transfer.
+    private string? ScheduleTransferIssue()
+    {
+        if (Business || Year != 2025 || Interview == null || Qbi is not { Confirmed: true, Mode: "simplified" or "none" })
+            return "Complete the guided interview, including expected document counts and the section 199A decision. External deductions need separate forms.";
+        if (HasTrade || PropertyCount > 3 || Interests.Count > 4)
+            return "The current transfer supports one Schedule E with up to three direct rentals and four ordinary partnership interests. Check trades, carryovers and losses separately.";
+        foreach (var (key, a) in Activities)
+        {
+            if (!a.Confirmed || !a.Eligible(true) || a.Net(true) < 0 || a.Value("improvements") != 0 ||
+                a.Costs.Values.Sum() != a.Value("expenses") || a.Costs.GetValueOrDefault("19") != 0 ||
+                a.Lines.Values.Concat(a.Costs.Values).Any(n => n != Dollars(n)))
+                return $"Review {key}. Use “{key} costs” to itemize other expenses. This transfer requires whole-dollar entries, no personal use, improvements, line 19 statements or losses.";
+        }
+        foreach (var (key, k) in Interests)
+        {
+            if (k.Form != "1065" || !k.Confirmed || k.Ordinary <= 0 || k.Ordinary != Dollars(k.Ordinary) ||
+                k.Rental != 0 || k.Earnings != 0 || k.Guaranteed != 0 || k.OrdinaryTreatment is not ("passive" or "nonpassive"))
+                return $"Review K-1 {key}. Transfer requires verified positive whole-dollar box 1 income only, no SE earnings, rental share or guaranteed payments. Keep other situations in separate review.";
+        }
+        var agi = FederalIncome(null).AGI;
+        var ceiling = Filing == "joint" ? Edition.Payroll.JointThreshold : Edition.Payroll.Threshold;
+        if (agi < Edition.EarnedCredit.Joint.Max() || agi >= ceiling || Amounts["wages"] != Dollars(Amounts["wages"]) ||
+            Qbi.Businesses.Any(n => n != Dollars(n)) || Qbi.PriorLoss != Dollars(Qbi.PriorLoss))
+            return "Check whole-dollar wages, QBI, earned income credit and additional taxes. Income outside this transfer range needs separate preparation.";
+        if (Qbi.Mode == "simplified" && BeforeQbi() is decimal before)
+        {
+            var deduction = QbiDeduction(Qbi, before);
+            if (deduction != Dollars(deduction))
+                return "Check Form 8995 separately. This transfer requires a whole-dollar deduction. Keep the original statement amounts.";
+        }
+        return null;
+    }
+
+    private string? PartnershipTransferIssue()
+    {
+        if (Year != 2025 || !Business || Form != "1065" || Interview?.Members != Partners.Count ||
+            States.Count != 1 || !States.TryGetValue("CA", out var ca) ||
+            ca is not { Scope: "nexus", Activity: "llc", Calculation.Status: "llc" } || Locals.Count != 0)
+            return "Complete the member interview and checked California LLC calculation for this entity. The transfer covers a single California partnership LLC.";
+        if (Amounts.Any(p => p.Value != Dollars(p.Value) || p.Key is not ("receipts" or "returns" or "expenses") && p.Value != 0) ||
+            PartnershipResult <= 0 || Partners.Values.Any(p => p.Ordinary <= 0 || p.Ordinary != Dollars(p.Ordinary) || p.Guaranteed != 0) ||
+            DeductionLines.Values.Sum() != Amounts["expenses"] || DeductionLines.Values.Any(n => n != Dollars(n)) ||
+            Line21 != 0 || DeductionLines.GetValueOrDefault("20") != 0)
+            return "Check member allocations and “deductions”. Transfer covers positive whole-dollar operating income, ordinary allocations, and itemized federal operating lines without inventory, depreciation, guaranteed payments or additional statements.";
+        if (ca.Lines["revenue"] != Amounts["receipts"] - Amounts["returns"] || ca.Lines["paid"] != Dollars(ca.Lines["paid"]))
+            return "California Schedule IW must reconcile with wholly California net receipts. Verify payments separately.";
+        return null;
+    }
+
+    private void WriteActivityOrder(StringBuilder output)
+    {
+        var properties = Activities.Keys.Order(StringComparer.Ordinal).Select(k => k.Split(' ')[1]);
+        var owners = Interests.Keys.Order(StringComparer.Ordinal).Select(k => k.Replace(' ', ':'));
+        output.Append("CA-ROWS/1 ").Append(string.Join(',', properties)).Append('|').Append(string.Join(',', owners))
+            .Append('|').AppendLine(Qbi!.Businesses.Length.ToString(CultureInfo.InvariantCulture));
+    }
+}

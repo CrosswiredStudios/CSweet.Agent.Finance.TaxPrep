@@ -169,6 +169,12 @@ public partial class IntakeTests
             Assert.Contains("23=20000 K1=20000", business);
             Assert.Contains("CA nexus llc STATE revenue=30000 annual=800 fee=0 tax=800 paid=800", business);
             await TransferDraft(alias+"25", business);
+            var originals = await Say("official forms");
+            Assert.Contains("CA-LLC/1 alpha,beta", originals);
+            await TransferDraft(alias + "-official25", originals);
+            await Enter("members 3");
+            Assert.DoesNotContain("CA-LLC/1", await Say("official forms"));
+            await Enter("members 2", "records checked");
         }
         await Photo2025(120000, 16500);
         await Enter("interview", "jobs 1", "properties 2", "k1s 2");
@@ -205,6 +211,10 @@ public partial class IntakeTests
         Assert.DoesNotContain("CA-W2/1 ", result);
         Assert.Contains("Reconcile each activity", result);
         await TransferDraft("household25", result);
+        var household = await Say("official forms");
+        Assert.Contains("CA-ROWS/1 birch,loft|north:primary,south:spouse|0", household);
+        Assert.Contains("CA-E/1 2 120000.00,16500.00,120000.00,1800.00", household);
+        await TransferDraft("household-official25", household);
         // Only the two pass-through statements have verified eligible income in this scenario.
         var proposal = await Say("qbi simplified 0 12000 8000");
         Assert.Contains("Proposed deduction 4,000.00 USD", proposal);
@@ -217,8 +227,13 @@ public partial class IntakeTests
         Assert.Contains("basis=156588", revised);
         Assert.DoesNotContain("CA-W2/1", revised);
         await TransferDraft("qbi25", revised);
+        string transfer = await Say("[personal 2025] official forms");
+        Assert.Contains("CA-ROWS/1 birch,loft|north:primary,south:spouse|2", transfer);
+        Assert.Equal(transfer, await Say("official forms"));
+        await TransferDraft("qbi-official25", transfer);
         await Enter("rental loft repairs 1500");
         Assert.DoesNotContain("CSWEET-2025", await Say("form drafts"));
+        Assert.DoesNotContain("CA-E/1", await Say("official forms"));
         Assert.Contains("rental loft confirm", await Say("questions"));
         Assert.Contains("qbi simplified", await Say("questions"));
     }

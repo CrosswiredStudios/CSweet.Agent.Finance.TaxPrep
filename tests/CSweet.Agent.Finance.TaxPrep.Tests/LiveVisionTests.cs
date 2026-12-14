@@ -54,6 +54,41 @@ public partial class IntakeTests
             return Task.FromResult<object>(new { text = scan.RootElement.GetProperty("proposal").GetRawText() });
         });
         await ConfirmImageToKit(id, image, "ocr-family25");
+
+        // Reopen the retained case with the same confirmed image. No new OCR or
+        // duplicate W-2 may be necessary when the owner adds two more properties.
+        await Enter("properties 2", "k1s 2");
+        Assert.DoesNotContain("CA-W2/1", await Say("official forms"));
+        foreach (var name in new[] { "birch", "loft" })
+        {
+            await Property(name);
+            await Enter($"rental {name} improvements 0", $"rental {name} costs 9=600 16=1200 17=200",
+                $"rental {name} confirm");
+        }
+        foreach (var (alias, person, share) in new[] { ("north","primary",12000), ("south","spouse",8000) })
+        {
+            await Enter($"[business 2025 {alias}] interview", "entity partnership", "members 2", "states CA",
+                "state CA nexus", "state CA activity llc", "state CA revenue 30000", "llctax calculate",
+                "state CA paid 800", "receipts 30000", "returns 0", "cogs 0", "expenses 10000", "other 0",
+                "depreciation 0", "guaranteed 0", "deductions 13=10000", "review owners",
+                $"partner alpha {share} 0 0", $"partner beta {20000-share} 0 0", "records checked");
+            var entity = await Say("official forms");
+            Assert.Contains("CA-LLC/1 alpha,beta", entity);
+            var amount = entity.Split('\n').First(x => x.StartsWith("K1 1=")).Split(' ')[1].Split('=')[1];
+            await Enter($"[personal 2025] k1 {alias} {person} 1065 {amount} 0 0 0",
+                $"k1 {alias} {person} treatment passive passive", $"k1 {alias} {person} confirm");
+        }
+        await Enter("qbi simplified 0 12000 8000", "qbi confirm", "family earned 60000", "family confirm",
+            "resident CA standard 2", "state CA paid 1800", "records checked");
+        string activity = await Say("official forms");
+        Assert.Contains("CA-E/1 2 60000.00,6000.00,60000.00,1800.00", activity);
+        Assert.Contains("9=108000", activity);
+        Assert.Contains("14=35500 15=72500", activity);
+        Assert.Contains("27a=0", activity);
+        Assert.Contains("basis=96588", activity);
+        Assert.Single(Case("personal-2025").GetProperty("confirmedW2").EnumerateArray());
+        Assert.Single(Calls(PlatformCapabilities.LlmChatStream));
+        await TransferDraft("ocr-activity25", activity);
     }
 
     private async Task ConfirmImageToKit(Guid id, CommunicationAttachment image, string sample)

@@ -25,7 +25,7 @@ internal sealed partial class ReturnFile
         }
     }
 
-    internal string FormDrafts()
+    internal string FormDrafts(bool originals = false)
     {
         if (!HasReturnEdition || Form is not ("1040" or "1065"))
             return "Form drafts cover 2025 or 2026 personal and partnership cases. Use “filing packet” for the current case.";
@@ -49,7 +49,17 @@ internal sealed partial class ReturnFile
             PersonalDraft(draft, forms);
             if (forms.Lines.Length == 0) return draft.ToString();
         }
-        if (Year == 2025 && !Business) WriteOfficialTransfer(forms.Notes);
+        if (Year == 2025 && !Business) WriteOfficialTransfer(forms.Notes, originals);
+        if (Year == 2025 && Business && originals)
+        {
+            if (PartnershipTransferIssue() is { } issue)
+                forms.Notes.AppendLine("Official form transfer unavailable. " + issue);
+            else
+            {
+                forms.Notes.AppendLine("California generally requires software-prepared LLC returns to be e-filed. Check the mandate and any applicable waiver before choosing a filing channel. Complete Schedule B, owner statements and all remaining entries separately.");
+                forms.Notes.Append("CA-LLC/1 ").AppendLine(string.Join(',', Partners.Keys.Order(StringComparer.Ordinal)));
+            }
+        }
         var output = new StringBuilder($"# {Year} form drafts · {Label}\n");
         output.AppendLine("Incomplete review copy only. Do not file, sign or issue. This snapshot stays in chat. Regenerate after edits.")
             .AppendLine("Check the current instructions, missing lines, attachments, names, identifiers and elections offline. Blank fields are unresolved or outside this calculation.")

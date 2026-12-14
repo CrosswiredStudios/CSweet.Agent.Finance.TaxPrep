@@ -108,6 +108,10 @@ internal sealed partial class ReturnFile
         if (key == "state CA tax" && Business && Form == "1065" && States["CA"].Activity == "llc")
             prompt += " Review “llctax” before using the regular LLC calculation.";
         if (key != null && key.EndsWith(" confirm") && prompt == Hold) key = "activity review";
+        if (Year == 2025 && key != null && key.StartsWith("rental ") && key.EndsWith(" expenses"))
+            prompt += " For original forms, itemize the other costs by Schedule E line. Use zero only if none apply.";
+        if (Year == 2025 && Business && Form == "1065" && key == "expenses")
+            prompt += " For original forms, also itemize operating costs with the deductions worksheet.";
         if (key == "payments" && ConfirmedW2.Count > 0)
             prompt += $" Confirmed W-2 withholding totals {Money(ConfirmedW2.Sum(x => x.Boxes.Withheld!.Value))}.";
         var lead = string.IsNullOrEmpty(note) ? "" : note + "\n\n";

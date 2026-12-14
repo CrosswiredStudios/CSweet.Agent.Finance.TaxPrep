@@ -75,6 +75,9 @@ internal sealed partial class ReturnFile
                 costs = p.Value.Costs.OrderBy(x => x.Key, StringComparer.Ordinal), p.Value.BuildingBasis, p.Value.ServiceYear, p.Value.ServiceMonth, p.Value.Additions }),
             shares = shares.Select(p => new { p.Key, p.Value.Ordinary, p.Value.Earnings, p.Value.OrdinaryTreatment, p.Value.Basis })
         });
+        // Preserve earlier stamps for cases without a prior asset register.
+        if (rentals.Any(p => p.Value.History.Length > 0))
+            stamp = JsonSerializer.SerializeToUtf8Bytes(new { stamp, history = rentals.Select(p => p.Value.History) });
         return new(Convert.ToHexString(SHA256.HashData(stamp)), modified, gains, special,
             losses.Select((p, i) => p with { Allowed = p.Loss - suspended[i] }).ToArray());
     }

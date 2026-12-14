@@ -63,6 +63,12 @@ public partial class IntakeTests
         await Enter(command, "rental birch confirm", "rental birch building 110000 2022 2 addition 6000 5 addition 6000 7");
         Assert.Contains("Review the current amounts", await Say(command));
         Assert.DoesNotContain(command, await Say("passive"));
+        await Enter("rental birch building 110000 2022 2 prior sl 11500 addition 6000 5 addition 6000 7");
+        command = Regex.Match(await Say("passive"), @"passive confirm [0-9a-f]{12}").Value;
+        Assert.NotEmpty(command);
+        await Enter(command, "rental birch confirm",
+            "rental birch building 110000 2022 5 prior sl 10500 addition 6000 5 addition 6000 7");
+        Assert.DoesNotContain(command, await Say("passive"));
         await Enter("rental birch depreciation 4236");
         Assert.DoesNotContain("passive confirm", await Say("passive"));
     }

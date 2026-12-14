@@ -108,6 +108,9 @@ public partial class IntakeTests
                 Assert.Contains("Schedule B questions 16a and 16b", entity);
                 Assert.Contains("|qbi=12000:0:0,8000:0:0|close=", entity);
                 Assert.Contains("cash distributions 6,000.00", entity);
+                Assert.Contains("Review Form 1065 Schedule B offline", entity);
+                Assert.Contains("Keep representative details out of chat", entity);
+                Assert.Contains("separate Schedule B-2 review", entity);
                 await TransferDraft("books-official25", entity);
             }
             string header = entity.Split('\n').Single(x => x.StartsWith("CA-LLC/1"));
@@ -144,8 +147,16 @@ public partial class IntakeTests
             "rental loft improvements 46200", "rental loft building 132000 2021 10 addition 33000 7 addition 13200 10",
             "rental loft confirm", "qbi simplified 0 11152 7435", "qbi confirm", $"family earned {wages+18587}",
             "family confirm", "resident CA standard 2", "state CA paid 1800", "records checked");
+        Assert.Contains("prior sl AMOUNT", await Say("official forms"));
+        await Enter("rental loft building 99000 2021 10 prior sl 11550 asset 33000 2022 7 table 2950 addition 33000 7 addition 13200 10",
+            "rental loft confirm", "qbi simplified 0 11152 7435", "qbi confirm", $"family earned {wages+18587}",
+            "family confirm", "resident CA standard 2", "state CA paid 1800", "records checked");
         string additions = await Say("official forms");
-        Assert.Contains("|build=7:330000:12:66000,2021:10:132000:7:33000:10:13200|earn=12000,8000", additions);
+        Assert.Contains("through 2024 11,550.00 USD · 2025 3,600.00 USD · remaining 83,850.00 USD", additions);
+        Assert.Contains("through 2024 2,950.00 USD · 2025 1,200.00 USD · remaining 28,850.00 USD", additions);
+        Assert.Contains("does not reconcile", await Say("rental loft building 99000 2021 10 prior sl 11549 asset 33000 2022 7 table 2950 addition 33000 7 addition 13200 10"));
+        Assert.Equal(additions, await Say("official forms"));
+        Assert.Contains("|build=7:330000:12:66000,h2021:10:99000:sl:11550~2022:7:33000:table:2950+7:33000+10:13200|earn=12000,8000", additions);
         Assert.Contains("A18=5600", additions);
         Assert.Contains("A19=200", additions);
         Assert.Contains("Describe Schedule E line 19 offline", additions);

@@ -17,6 +17,8 @@ internal sealed partial class ReturnFile
             return "Review the active-participation worksheet using “passive”. Separately reviewed losses require separate preparation.";
         foreach (var (key, a) in Activities)
         {
+            if (a.BuildingBasis != null && a.ServiceYear < Year && a.History.Length == 0)
+                return $"Review {key}. " + HistoryHelp;
             if (!a.Confirmed || !a.Eligible(true) || !CheckBuilding(a) || UnallocatedImprovements(a) ||
                 a.Costs.Values.Sum() != a.Value("expenses") ||
                 a.Lines.Values.Concat(a.Costs.Values).Any(n => n != Dollars(n)))
@@ -69,6 +71,8 @@ internal sealed partial class ReturnFile
         }
         foreach (var (key, k) in Interests.Where(x => x.Value.Basis != null).OrderBy(x => x.Key, StringComparer.Ordinal))
             output.AppendLine($"K-1 {key} · {DescribeBasis(k)} Keep basis and passive suspensions separate for next year.");
+        foreach (var (key, a) in Activities.OrderBy(p => p.Key, StringComparer.Ordinal))
+            ShowHistory(output, key, a);
         foreach (var (key, a) in Activities.Where(p => Needs4562(p.Value)).OrderBy(p => p.Key, StringComparer.Ordinal))
         {
             output.AppendLine($"Form 4562 · {key} · building {a.ServiceMonth:00}/{a.ServiceYear} · basis {Money(a.BuildingBasis!.Value)} · line 22 {Money(a.Value("depreciation"))}.");

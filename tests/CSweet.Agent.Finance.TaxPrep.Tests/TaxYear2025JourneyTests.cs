@@ -202,7 +202,7 @@ public partial class IntakeTests
         {
             Assert.EndsWith("Next field · add rental", await Say("[personal 2025] interview"));
             await Property(name);
-            await Enter($"rental {name} improvements 0", $"rental {name} building 110000 2024 5",
+            await Enter($"rental {name} improvements 0", $"rental {name} building 110000 2024 5 prior sl 2500",
                 $"rental {name} costs 9=600 16=1200 17=200", $"rental {name} confirm");
         }
         foreach (var (alias,person) in new[] { ("north","primary"), ("south","spouse") })
@@ -234,6 +234,8 @@ public partial class IntakeTests
         var household = await Say("official forms");
         Assert.Contains("CA-ROWS/1 birch,loft|north:primary,south:spouse|0", household);
         Assert.Contains("CA-E/1 2 120000.00,16500.00,120000.00,1800.00", household);
+        Assert.Contains("|build=h2024:5:110000:sl:2500,h2024:5:110000:sl:2500", household);
+        Assert.DoesNotContain("Form 4562 · rental", household);
         await TransferDraft("household-official25", household);
         // Only the two pass-through statements have verified eligible income in this scenario.
         var proposal = await Say("qbi simplified 0 12000 8000");

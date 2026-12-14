@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <Version>0.24.0</Version>
+    <Version>0.25.0</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup>
@@ -10,6 +10,7 @@
     <EmbeddedResource Include="Sources2026.json" />
     <EmbeddedResource Include="CaliforniaTable*.csv" />
     <EmbeddedResource Include="FederalTable2025.csv" />
+    <EmbeddedResource Include="ResidentialTable2025.csv" />
     <EmbeddedResource Include="EarnedCredit2025.csv" />
     <EmbeddedResource Include="Rules/*.json" LogicalName="TaxEdition.%(Filename).json" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />

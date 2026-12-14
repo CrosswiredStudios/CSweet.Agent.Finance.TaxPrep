@@ -16,6 +16,7 @@ internal sealed partial class ReturnFile
         public int ServiceYear { get; set; }
         public int ServiceMonth { get; set; }
         public Addition[] Additions { get; set; } = [];
+        public PriorAsset[] History { get; set; } = [];
         public bool Confirmed { get; set; }
 
         internal decimal Value(string key) => Lines.GetValueOrDefault(key);
@@ -214,6 +215,7 @@ internal sealed partial class ReturnFile
             {
                 if (sheet.BuildingBasis is decimal basis)
                     output.AppendLine($"Building basis {Money(basis)} · placed in service {sheet.ServiceYear}-{sheet.ServiceMonth:00} · 27.5-year GDS mid-month, straight line. Verify prior depreciation and Form 4562.");
+                ShowHistory(output, key, sheet);
                 foreach (var asset in sheet.Additions)
                     output.AppendLine($"Structural improvement · {asset.Month:00}/{Year} · separate basis {Money(asset.Basis)} · depreciation {Money(ResidentialExpense(asset.Basis, Year, asset.Month))} included once in line 18.");
                 foreach (var (line, value) in sheet.Costs)

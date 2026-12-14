@@ -89,6 +89,23 @@ public partial class IntakeTests
         Assert.Single(Case("personal-2025").GetProperty("confirmedW2").EnumerateArray());
         Assert.Single(Calls(PlatformCapabilities.LlmChatStream));
         await TransferDraft("ocr-activity25", activity);
+        await Enter("schedulea 9000 12000 13500 200 15000 500", "schedulea confirm",
+            "qbi simplified 0 12000 8000", "qbi confirm", "family earned 60000", "family confirm",
+            "resident CA compare 2", "records checked");
+        var personal = await Say("official forms");
+        Assert.Contains("CA-A/1 9000,12000,13500,200,15000,500", personal);
+        Assert.Contains("12e=43900", personal);
+        Assert.Contains("14=47900 15=60100", personal);
+        Assert.Contains("deduction=30100", personal);
+        await TransferDraft("ocr-itemized25", personal);
+        await Enter("schedulea clear", "itemized 0", "qbi simplified 0 12000 8000", "qbi confirm",
+            "family earned 60000", "family confirm", "resident CA standard 2", "records checked");
+        var restored = await Say("official forms");
+        Assert.DoesNotContain("CA-A/1", restored);
+        static string[] ReturnLines(string packet) => packet.Split('\n').Where(line =>
+            line.StartsWith("1040 ") || line.StartsWith("CSWEET-STATE/1 ") || line.StartsWith("8995 ") ||
+            line.StartsWith("CA-E/") || line.StartsWith("8812 ") || line.StartsWith("E ")).ToArray();
+        Assert.Equal(ReturnLines(activity), ReturnLines(restored));
 
         // One W-2, two children, two rentals and two actual K-1 transfers.
         // Assume the released spouse loss reduces reviewed QBI by $3,000.

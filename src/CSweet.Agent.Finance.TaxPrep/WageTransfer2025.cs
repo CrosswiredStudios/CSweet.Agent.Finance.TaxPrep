@@ -22,6 +22,11 @@ internal sealed partial class ReturnFile
             return FormattableString.Invariant($"{b.Wages:0.00},{b.Withheld:0.00},{b.States[0].Wages:0.00},{b.States[0].Withheld:0.00}");
         }
         WriteOfflineSteps(output);
+        if (ItemizationReview is { } review)
+        {
+            output.AppendLine(DeductionComparison());
+            output.AppendLine("CA-A/1 " + string.Join(',', review.Expenses.ToAmounts().Select(n => n.ToString("0", CultureInfo.InvariantCulture))));
+        }
         if (activities) WriteActivityOrder(output);
         var payments = PaymentEvidence(output);
         output.Append(activities ? "CA-E/" : "CA-W2/").Append(payments.Length == 0 ? "1 " : "2 ")
@@ -61,7 +66,7 @@ internal sealed partial class ReturnFile
             return "Reconcile each activity and K-1, including basis, passive losses, qualified business income and state adjustments. Complete the required schedules separately.";
         if (Filing is not ("joint" or "single") || States.Count != 1 || !States.TryGetValue("CA", out var state) ||
             state.Scope != "resident" || Locals.Count != 0 || state.Calculation?.StandardDependents is not int count)
-            return "This kit covers single and joint full-year California residents with the reviewed standard calculation only.";
+            return "This kit covers single and joint full-year California residents with the reviewed automatic deduction calculation only.";
         if (ConfirmedW2.Count is < 1 or > MaxWageStatements || PendingW2 != null || WageMismatch ||
             ConfirmedW2.Any(x => x.Boxes is not { TaxYear: 2025, Unclear: false, Wages: > 0, Withheld: >= 0,
                 States: [{Code: "CA", Wages: > 0, Withheld: >= 0}] } || x.Boxes.Wages != x.Boxes.States[0].Wages ||
@@ -69,16 +74,16 @@ internal sealed partial class ReturnFile
             return "Confirm each original W-2 and reconcile California wages and withholding. Different state wages require additional review.";
         decimal wage = Amounts["wages"];
         if ((!activities && Dollars(wage) is < 40000 or >= 100000) || Flags.Any(x => x is not ("none" or "children")) ||
-            Medicare != null || Investment != null || Amounts.Any(p => p.Value != 0 && !(activities ? HasOwnerPay(p.Key) : p.Key is "wages" or "paid")) ||
+            Medicare != null || Investment != null || Amounts.Any(p => p.Value != 0 && !HasOwnerPay(p.Key)) ||
             !PaymentsReconcile(state))
-            return "Check wages, standard deductions and payments. Use “payments W2 0 0 ESTIMATED EXTENSION” for verified federal totals and “state CA payments ESTIMATES APPLIED EXTENSION” for California amounts beyond box 17. Other withholding, adjustments or credits need separate review.";
+            return "Check wages, verified deductions and payments. Use “payments W2 0 0 ESTIMATED EXTENSION” for verified federal totals and “state CA payments ESTIMATES APPLIED EXTENSION” for California amounts beyond box 17. Other withholding, adjustments or credits need separate review.";
         if (count != (Family?.Children ?? 0) || count > 2 ||
             Family != null && (Family is not { Confirmed: true, Others: 0, Limit: null } || Family.Earned != ReviewedEarnedIncome(wage)) ||
             (activities ? EarnedAmount != 0 : WageCredit2025(Dollars(wage), Filing == "joint", count) != EarnedAmount) ||
             EarnedAmount != 0 && EarnedCreditChildren != count)
             return "Check Schedule 8812 and EIC eligibility independently. Only matching qualifying child and California exemption counts from zero to two are supported.";
         if (activities) return null;
-        decimal taxable = Math.Max(0, wage - Edition.Ordinary(Filing).Standard);
+        decimal taxable = Math.Max(0, wage - Math.Max(Edition.Ordinary(Filing).Standard, Income("itemized")));
         if (TableTax2025(taxable, Filing) != TableTax2025(Dollars(taxable), Filing))
             return "Rounding wages changes the tax table interval. Review the exact amounts separately.";
         return null;

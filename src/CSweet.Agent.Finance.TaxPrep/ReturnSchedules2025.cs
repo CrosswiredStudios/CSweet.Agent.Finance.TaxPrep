@@ -98,7 +98,7 @@ internal sealed partial class ReturnFile
     private bool WholeMemberTax => Year == 2025 && Interests.Values.Any(k => k.Earnings > 0) &&
         !HasTrade && Income("profit") == 0;
     private decimal EmploymentAmount(decimal amount) => WholeMemberTax ? Dollars(amount) : Cents(amount);
-    private bool HasOwnerPay(string key) => key is "wages" or "paid" ||
+    private bool HasOwnerPay(string key) => key is "wages" or "paid" || key == "itemized" && ItemizationReview != null ||
         key == "sswages" && PrimaryProfit > 0 || key == "spousewages" && SpouseProfit > 0;
 
     private decimal ReviewedEarnedIncome(decimal wages) =>

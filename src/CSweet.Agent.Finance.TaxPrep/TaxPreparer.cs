@@ -7,7 +7,7 @@ namespace CSweet.Agent.Finance.TaxPrep;
 public sealed partial class TaxPreparer : CSweetAgentBase
 {
     public override string AgentId => "com.csweet.finance.tax-prep";
-    public override string Version => "0.26.0";
+    public override string Version => "0.27.0";
     private const string Help = "For a prior return start with “personal 2025” or “business 2025”. Start with “personal 2026” or “business 2026”. Include the tax year. Use “status”, “questions”, “savings”, “draft”, “sources” or “help”. Keep SSNs, EINs, credentials, addresses and bank numbers out of chat.";
     private const string Commands = """
         Answer one question at a time or use the field names from “questions”. Repeat a field to correct it. Enter 0 only when verified.
@@ -20,6 +20,7 @@ public sealed partial class TaxPreparer : CSweetAgentBase
         • For a full-year 2025 California resident ask for “resident” before choosing the standard calculation. For a residential rental use “rental cabin building” to check eligibility for the depreciation calculation.
         • For 2025 or 2026 use “family” for dependent credits or “k1” for a partner's share.
         • Use “payments” for withholding and estimates or “deductions” for itemized partnership expenses.
+        • Use “schedulea” to compare 2025 federal and California personal deductions after reviewing W-2s and income.
         • For 2025 or 2026 use “surtaxes” for Medicare and investment income, “resident” for state reconciliation and “llctax” for a regular California LLC.
         • “business 2026 north” opens a separate case for one entity using an alias. “business 2026” selects the original business case. Use “cases” to list your cases.
         • “states CA NV”, “filing single”, “wages 50000”, “paid 4300”
@@ -228,6 +229,7 @@ public sealed partial class TaxPreparer : CSweetAgentBase
         else if (text == "official forms" && file.Year == 2025) return file.FormDrafts(originals: true);
         else if (text == "form drafts") return file.FormDrafts();
         else if (text == "passive") return file.PassivePreview();
+        else if (text == "schedulea") return ReturnFile.ScheduleAHelp;
         else if (text == "qbi") return ReturnFile.QbiHelp;
         else if (text is "deductions" or "payments") return ReturnFile.DetailHelp(text);
         else if (text is "medicare" or "niit" or "surtaxes") return ReturnFile.SurtaxHelp;
@@ -283,6 +285,7 @@ public sealed partial class TaxPreparer : CSweetAgentBase
             var error = file.Answer(text);
             if (error != null) return file.Guided ? file.InterviewStep(error == ReturnFile.QbiHelp ? null : error) : error;
             result = file.Guided ? "" : file.Status();
+            if (text.StartsWith("schedulea ") && (file.ItemizationReview?.Confirmed != false || !file.Guided)) result += "\n" + file.DeductionComparison();
             if (text.StartsWith("resident ") || text.StartsWith("llctax "))
                 result += "\n" + file.CalculationSummary(text.StartsWith("llctax ") ? "CA" : text.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1].ToUpperInvariant());
             if (text.StartsWith("family ") || text.StartsWith("k1 ") || text.StartsWith("partner "))

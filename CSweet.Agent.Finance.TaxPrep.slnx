@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="src/CSweet.TaxEngine.Calculations/CSweet.TaxEngine.Calculations.csproj" />
   <Project Path="src/CSweet.Agent.Finance.TaxPrep/CSweet.Agent.Finance.TaxPrep.csproj" />
   <Project Path="tests/CSweet.Agent.Finance.TaxPrep.Tests/CSweet.Agent.Finance.TaxPrep.Tests.csproj" />
 </Solution>

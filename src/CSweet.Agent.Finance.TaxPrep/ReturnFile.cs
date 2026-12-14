@@ -160,6 +160,7 @@ internal sealed partial class ReturnFile
             if (!Comparison.ContainsKey("miles2")) yield return ("miles2", "Documented business miles from July through December?");
             if (!Comparison.ContainsKey("actual")) yield return ("actual", "Allowable business share of actual vehicle costs for comparison?");
         }
+        if (DeductionIssue() is { } deductionIssue) yield return ("schedulea", deductionIssue);
         foreach (var q in QbiQuestions()) yield return q;
         foreach (var q in FamilyQuestions()) yield return q;
         if (AskEarned && EarnedCreditChildren == null) yield return ("eic", EarnedHelp);
@@ -221,6 +222,7 @@ internal sealed partial class ReturnFile
     {
         var countParts = text.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
         if (countParts.Length == 2 && CountKey(countParts[0])) return RecordCount(countParts[0], countParts[1]);
+        if (text == "schedulea" || text.StartsWith("schedulea ")) return AnswerScheduleA(text);
         if (text.StartsWith("passive ")) return AnswerPassive(text);
         if (text.StartsWith("qbi ")) return AnswerQbi(text);
         if (text.StartsWith("medicare ") || text.StartsWith("niit ")) return AnswerSurtax(text);
@@ -441,6 +443,7 @@ internal sealed partial class ReturnFile
             }
             if (field == "wages" && Payments != null && Amounts.GetValueOrDefault("wages") != amount)
                 PaymentReviewPending = true;
+            if (field == "itemized") DropDeductionReview();
             Amounts[field] = amount;
         }
         else return invalid;

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <Version>0.26.0</Version>
+    <Version>0.27.0</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup>
@@ -17,6 +17,7 @@
     <None Include="../../docs/coverage-2025.md" Link="docs/coverage-2025.md" CopyToPublishDirectory="PreserveNewest" Pack="true" PackagePath="docs/" />
     <None Include="../../docs/coverage-2026.md" Link="docs/coverage-2026.md" CopyToPublishDirectory="PreserveNewest" Pack="true" PackagePath="docs/" />
     <None Include="../../assets/branding/portrait-v1.png" Link="assets/branding/portrait-v1.png" CopyToPublishDirectory="PreserveNewest" Pack="true" PackagePath="assets/branding/" />
+    <ProjectReference Include="../CSweet.TaxEngine.Calculations/CSweet.TaxEngine.Calculations.csproj" />
     <PackageReference Include="CSweet.Agent.SDK" Version="5.56.0" />
     <PackageReference Include="PdfPig" Version="0.1.14" />
     <PackageReference Include="HtmlAgilityPack" Version="1.12.4" />

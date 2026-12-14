@@ -5,7 +5,7 @@ namespace CSweet.Agent.Finance.TaxPrep;
 internal sealed partial class ReturnFile
 {
     internal const string SurtaxHelp = """
-        For 2026 personal cases use “medicare BOX5 BOX6 RRTA RRTAWITHHELD” for joint totals from all W-2s. Last two amounts are railroad compensation and its additional Medicare withholding. Use zeros if none. Forms 4137 and 8919 require separate review. Include the computed additional withholding exactly once in the OTHER amount of “payments”.
+        For 2025 or 2026 personal cases use “medicare BOX5 BOX6 RRTA RRTAWITHHELD” for joint totals from all W-2s. Last two amounts are railroad compensation and its additional Medicare withholding. Use zeros if none. Forms 4137 and 8919 require separate review. Include the computed additional withholding exactly once in the OTHER amount of “payments”.
         For domestic ordinary income use “niit ADJUSTMENT INTEREST TAX EXPENSES MODIFICATIONS” for reviewed Form 8960 lines 4b, 9a, 9b, 9c and 10. Use signed 4b and 10. Review passive treatment, non-investment activities and permitted expenses. Assumes no gains, foreign exclusions, dividends, annuities or other adjustments. Review other situations separately.
         Use “medicare clear” or “niit clear” to withdraw that worksheet. Review taxes, credits and payments again.
         """;
@@ -31,7 +31,7 @@ internal sealed partial class ReturnFile
     private string? AnswerSurtax(string text)
     {
         var w = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (Year != 2026 || Business) return SurtaxHelp;
+        if (!HasReturnEdition || Business) return SurtaxHelp;
         if (w is ["medicare", "clear"]) Medicare = null;
         else if (w is ["niit", "clear"]) Investment = null;
         else if (Filing is "" or "separate" || PendingW2 != null || WageMismatch || Income("other") != 0 ||
@@ -95,7 +95,7 @@ internal sealed partial class ReturnFile
                 ("11", railroadTax), ("12", employment), ("13", earnings), ("14", threshold), ("15", m.Wages),
                 ("16", available), ("17", taxable), ("18", self), ("19", m.Withheld), ("20", m.Wages),
                 ("21", Cents(m.Wages * Edition.Payroll.RegularWithholding)), ("22", withheld - m.RailroadWithheld), ("23", m.RailroadWithheld), ("24", withheld));
-            Explain($"[Form 8959](https://www.irs.gov/pub/irs-pdf/f8959.pdf) · employment {Money(employment)} · self-employment {Money(self)} · withholding included in payments {Money(withheld)}. Verify all W-2s and RRTA separately.");
+            Explain($"[Form 8959]({IrsForm("f8959")}) · employment {Money(employment)} · self-employment {Money(self)} · withholding included in payments {Money(withheld)}. Verify all W-2s and RRTA separately.");
         }
         else if (Income("wages") + earnings > MedicareThreshold)
             Explain("Review Form 8959 using “medicare”. Additional Medicare tax is excluded until box 5 and 6 totals are supplied.");
@@ -114,7 +114,7 @@ internal sealed partial class ReturnFile
                 ("4c", adjusted), ("5d", 0), ("6", 0), ("7", 0), ("8", gross), ("9a", n.Interest), ("9b", n.Taxes),
                 ("9c", n.Expenses), ("9d", costs), ("10", n.Modifications), ("11", deductions), ("12", net),
                 ("13", agi), ("14", InvestmentThreshold), ("15", over), ("16", taxable), ("17", niit));
-            Explain($"[Form 8960](https://www.irs.gov/pub/irs-pdf/f8960.pdf) · net investment income {Money(net)} · tax {Money(niit)}. Check line 4b, allowed expenses and the assumption that MAGI equals AGI.");
+            Explain($"[Form 8960]({IrsForm("f8960")}) · net investment income {Money(net)} · tax {Money(niit)}. Check line 4b, allowed expenses and the assumption that MAGI equals AGI.");
         }
         else if (agi > InvestmentThreshold)
             Explain("Review Form 8960 using “niit”. Investment income tax is excluded until the activity and expense adjustments are reviewed.");

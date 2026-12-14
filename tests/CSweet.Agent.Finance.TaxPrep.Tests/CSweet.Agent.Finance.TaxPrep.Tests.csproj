@@ -12,7 +12,7 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
     <ProjectReference Include="../../src/CSweet.Agent.Finance.TaxPrep/CSweet.Agent.Finance.TaxPrep.csproj" />
     <Using Include="Xunit" />
-    <None Update="synthetic-wages.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="synthetic-wages*.png" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="$(CfoProject)" Condition="Exists('$(CfoProject)')" />
   </ItemGroup>
 </Project>

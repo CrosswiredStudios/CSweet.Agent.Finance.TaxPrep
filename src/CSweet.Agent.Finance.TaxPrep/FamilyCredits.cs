@@ -33,6 +33,7 @@ internal sealed partial class ReturnFile
 
     internal void InvalidateDependentReview()
     {
+        EarnedCreditChildren = null;
         if (Family == null) return;
         Family.Confirmed = false;
         Family.Limit = Family.Earned = Family.Line25 = null;
@@ -41,7 +42,7 @@ internal sealed partial class ReturnFile
 
     private string? AnswerFamily(string text)
     {
-        if (Business || Year != 2026) return "The family calculation requires a personal 2026 case.";
+        if (Business || !HasReturnEdition) return "The family calculation requires a personal 2025 or 2026 case.";
         var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         static bool Count(string word, out int n) => int.TryParse(word, System.Globalization.NumberStyles.None,
             System.Globalization.CultureInfo.InvariantCulture, out n) && n is >= 0 and <= 30;
@@ -86,7 +87,7 @@ internal sealed partial class ReturnFile
 
     private IEnumerable<(string Key, string Prompt)> FamilyQuestions()
     {
-        if (Year != 2026 || Business) yield break;
+        if (!HasReturnEdition || Business) yield break;
         if (Family == null)
         {
             if (Flags.Contains("children")) yield return ("family", FamilyHelp);
@@ -105,7 +106,7 @@ internal sealed partial class ReturnFile
     // Line 13 is an estimate only for the ordinary-tax case with no competing credits.
     private (decimal Nonrefundable, decimal Additional) FamilyCredit(decimal agi, decimal available, StringBuilder? output, ReviewForms? forms = null)
     {
-        if (Year != 2026 || Family is not { Confirmed: true } f) return (0, 0);
+        if (!HasReturnEdition || Family is not { Confirmed: true } f) return (0, 0);
         var rules = Edition.Family;
         decimal amount = rules.Child * f.Children + rules.Other * f.Others;
         decimal threshold = Filing == "joint" ? rules.JointThreshold : rules.Threshold;
@@ -133,7 +134,7 @@ internal sealed partial class ReturnFile
             if (alternative && f.Line21 == null)
                 forms.Notes.AppendLine("Older payroll review. Re-enter family payroll to show lines 21–24.");
         }
-        output?.AppendLine($"[2026 Schedule 8812](https://www.irs.gov/pub/irs-pdf/f1040s8.pdf) · line 4 {f.Children} · line 6 {f.Others} · line 8 {Money(amount)} · phaseout {Money(reduction)} · line 12 {Money(after)} · estimated limit {Money(limit)}.");
+        output?.AppendLine($"[{Year} Schedule 8812]({IrsForm("f1040s8")}) · line 4 {f.Children} · line 6 {f.Others} · line 8 {Money(amount)} · phaseout {Money(reduction)} · line 12 {Money(after)} · estimated limit {Money(limit)}.");
         output?.AppendLine($"Form 1040 line 19 {Money(used)} · line 28 {Money(refundable)}. Verify Worksheet A, the earned income computation and all eligibility tests.");
         return (used, refundable);
     }

@@ -66,6 +66,11 @@ public partial class IntakeTests
         {
             foreach (var line in new[]{business?"business 2025":"personal 2025","states "+code,business?"entity partnership":"filing single",
                 $"state {code} "+(business?"nexus":"resident"),$"state {code} base 120000",$"state {code} paid 1500"}) await Say(line);
+            if (business && code == "CA")
+            {
+                Assert.Contains("California settlement pending", await Say("draft"));
+                await Say("state CA activity partnership");
+            }
             var pending = await Say("draft");
             Assert.Contains($"[{code} authority](https://", pending);
             Assert.Contains("settlement pending", pending);
@@ -81,7 +86,7 @@ public partial class IntakeTests
     [InlineData("LA", "3,600.00")]
     [InlineData("CO", "5,280.00")]
     [InlineData("NC", "5,100.00")]
-    [InlineData("CA", "7,598.64")]
+    [InlineData("CA", "7,599.00")]
     [InlineData("MS", "4,840.00")]
     [InlineData("IN", "3,600.00")]
     [InlineData("KY", "4,800.00")]

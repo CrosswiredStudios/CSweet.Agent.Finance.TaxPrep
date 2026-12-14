@@ -1,29 +1,79 @@
 {
   "Schema": 1,
   "Year": 2025,
-  "Revision": 1,
+  "Revision": 2,
   "Stage": "review",
   "Sources": [
     "https://www.irs.gov/irb/2024-45_IRB",
-    "https://www.irs.gov/irb/2025-45_IRB"
+    "https://www.irs.gov/irb/2025-45_IRB",
+    "https://www.irs.gov/pub/irs-prior/p1040--2025.pdf",
+    "https://www.irs.gov/pub/irs-prior/i1040gi--2025.pdf",
+    "https://www.irs.gov/pub/irs-prior/f1040s8--2025.pdf",
+    "https://www.irs.gov/pub/irs-prior/f1040s1a--2025.pdf",
+    "https://www.irs.gov/pub/irs-prior/f1040se--2025.pdf",
+    "https://www.irs.gov/pub/irs-prior/p527--2025.pdf",
+    "https://www.irs.gov/pub/irs-prior/f1040sse--2025.pdf",
+    "https://www.irs.gov/pub/irs-prior/f8959--2025.pdf",
+    "https://www.irs.gov/pub/irs-prior/f8960--2025.pdf",
+    "https://www.irs.gov/pub/irs-prior/i1065--2025.pdf",
+    "https://www.ftb.ca.gov/forms/2025/2025-540-tax-rate-schedules.pdf",
+    "https://www.ftb.ca.gov/forms/2025/2025-540-taxtable.pdf",
+    "https://www.ftb.ca.gov/forms/2025/2025-540-booklet.html",
+    "https://www.ftb.ca.gov/forms/2025/2025-568-booklet.html"
   ],
-  "Rates": [10, 12, 22, 24, 32, 35, 37],
+  "Rates": [
+    10,
+    12,
+    22,
+    24,
+    32,
+    35,
+    37
+  ],
   "Federal": {
     "single": {
       "Standard": 15750,
-      "Edges": [11925, 48475, 103350, 197300, 250525, 626350]
+      "Edges": [
+        11925,
+        48475,
+        103350,
+        197300,
+        250525,
+        626350
+      ]
     },
     "separate": {
       "Standard": 15750,
-      "Edges": [11925, 48475, 103350, 197300, 250525, 375800]
+      "Edges": [
+        11925,
+        48475,
+        103350,
+        197300,
+        250525,
+        375800
+      ]
     },
     "joint": {
       "Standard": 31500,
-      "Edges": [23850, 96950, 206700, 394600, 501050, 751600]
+      "Edges": [
+        23850,
+        96950,
+        206700,
+        394600,
+        501050,
+        751600
+      ]
     },
     "head of household": {
       "Standard": 23625,
-      "Edges": [17000, 64850, 103350, 197300, 250500, 626350]
+      "Edges": [
+        17000,
+        64850,
+        103350,
+        197300,
+        250500,
+        626350
+      ]
     }
   },
   "Payroll": {
@@ -38,9 +88,183 @@
     "JointThreshold": 250000,
     "InvestmentRate": 0.038
   },
-  "Family": null,
-  "Deductions": null,
-  "California": null,
-  "Resident": {},
-  "Corporate": {}
+  "Family": {
+    "Child": 2200,
+    "Other": 500,
+    "Refundable": 1700,
+    "EarnedFloor": 2500,
+    "EarnedRate": 0.15,
+    "Threshold": 200000,
+    "JointThreshold": 400000,
+    "Step": 1000,
+    "Reduction": 50
+  },
+  "Deductions": {
+    "Extra": 2000,
+    "ExtraMarried": 1600,
+    "CashGifts": 0,
+    "Tips": 25000,
+    "Overtime": 12500,
+    "Vehicle": 10000,
+    "Senior": 6000,
+    "WorkThreshold": 150000,
+    "VehicleThreshold": 100000,
+    "SeniorThreshold": 75000,
+    "Step": 1000,
+    "WorkReduction": 100,
+    "VehicleReduction": 200,
+    "SeniorRate": 0.06
+  },
+  "California": {
+    "AnnualTax": 800,
+    "Floors": [
+      250000,
+      500000,
+      1000000,
+      5000000
+    ],
+    "Fees": [
+      900,
+      2500,
+      6000,
+      11790
+    ],
+    "HealthThreshold": 1000000,
+    "HealthRate": 0.01,
+    "TableSha256": "A98A4797377B4A39936F374E27EAEE1946697DD51D522E6A582FC699CF46E49E",
+    "FixedTax": [
+      [
+        0,
+        110.79,
+        414.49,
+        1022.01,
+        1987.41,
+        3201.97,
+        30986.19,
+        38638.27,
+        72219.84
+      ],
+      [
+        0,
+        221.58,
+        828.98,
+        2044.02,
+        3974.82,
+        6403.94,
+        61972.37,
+        77276.52,
+        144439.65
+      ],
+      [
+        0,
+        221.73,
+        828.87,
+        1436.31,
+        2401.65,
+        3616.45,
+        41394.72,
+        51802.15,
+        97472.91
+      ]
+    ]
+  },
+  "Resident": {
+    "CA": {
+      "Default": {
+        "Edges": [
+          11079,
+          26264,
+          41452,
+          57542,
+          72724,
+          371479,
+          445771,
+          742953
+        ],
+        "Rates": [
+          1,
+          2,
+          4,
+          6,
+          8,
+          9.3,
+          10.3,
+          11.3,
+          12.3
+        ]
+      },
+      "Joint": {
+        "Edges": [
+          22158,
+          52528,
+          82904,
+          115084,
+          145448,
+          742958,
+          891542,
+          1485906
+        ],
+        "Rates": [
+          1,
+          2,
+          4,
+          6,
+          8,
+          9.3,
+          10.3,
+          11.3,
+          12.3
+        ]
+      },
+      "Head": {
+        "Edges": [
+          22173,
+          52530,
+          67716,
+          83805,
+          98990,
+          505208,
+          606251,
+          1010417
+        ],
+        "Rates": [
+          1,
+          2,
+          4,
+          6,
+          8,
+          9.3,
+          10.3,
+          11.3,
+          12.3
+        ]
+      }
+    }
+  },
+  "Corporate": {},
+  "FederalTableSha256": "927DBA8960F22C6016B9356EF52BC52AE71384BFE9DD2D903473DC65A9AE2BFC",
+  "ResidentDefaults": {
+    "Single": 5706,
+    "Household": 11412,
+    "Personal": 153,
+    "Dependent": 475,
+    "SingleLimit": 252203,
+    "JointLimit": 504411,
+    "HeadLimit": 378310
+  },
+  "EarnedCredit": {
+    "TableSha256": "1DF8AF37EE2FF069C58CAF06BEBBEB42E53C1E2A1ACEF07780437FC2E153DD14",
+    "Single": [
+      19104,
+      50434,
+      57310,
+      61555
+    ],
+    "Joint": [
+      26214,
+      57554,
+      64430,
+      68675
+    ]
+  }
 }

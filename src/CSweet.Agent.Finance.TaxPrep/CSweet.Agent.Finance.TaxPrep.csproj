@@ -1,16 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <Version>0.12.0</Version>
+    <Version>0.13.0</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup>
     <Content Include="../../csweet-plugin.json" Link="csweet-plugin.json" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="Authorities.json" />
     <EmbeddedResource Include="Sources2026.json" />
-    <EmbeddedResource Include="CaliforniaTable2026.csv" />
+    <EmbeddedResource Include="CaliforniaTable*.csv" />
+    <EmbeddedResource Include="FederalTable2025.csv" />
+    <EmbeddedResource Include="EarnedCredit2025.csv" />
     <EmbeddedResource Include="Rules/*.json" LogicalName="TaxEdition.%(Filename).json" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include="../../docs/coverage-2025.md" Link="docs/coverage-2025.md" CopyToPublishDirectory="PreserveNewest" Pack="true" PackagePath="docs/" />
     <None Include="../../docs/coverage-2026.md" Link="docs/coverage-2026.md" CopyToPublishDirectory="PreserveNewest" Pack="true" PackagePath="docs/" />
     <None Include="../../assets/branding/portrait-v1.png" Link="assets/branding/portrait-v1.png" CopyToPublishDirectory="PreserveNewest" Pack="true" PackagePath="assets/branding/" />
     <PackageReference Include="CSweet.Agent.SDK" Version="5.56.0" />

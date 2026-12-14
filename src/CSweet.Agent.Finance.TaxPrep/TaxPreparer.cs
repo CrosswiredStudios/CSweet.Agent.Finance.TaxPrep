@@ -7,17 +7,18 @@ namespace CSweet.Agent.Finance.TaxPrep;
 public sealed partial class TaxPreparer : CSweetAgentBase
 {
     public override string AgentId => "com.csweet.finance.tax-prep";
-    public override string Version => "0.12.0";
-    private const string Help = "Start with “personal 2026” or “business 2026”. Include the tax year. Use “status”, “questions”, “savings”, “draft”, “sources” or “help”. Keep SSNs, EINs, credentials, addresses and bank numbers out of chat.";
+    public override string Version => "0.13.0";
+    private const string Help = "For a prior return start with “personal 2025” or “business 2025”. Start with “personal 2026” or “business 2026”. Include the tax year. Use “status”, “questions”, “savings”, “draft”, “sources” or “help”. Keep SSNs, EINs, credentials, addresses and bank numbers out of chat.";
     private const string Commands = """
         Answer one question at a time or use the field names from “questions”. Repeat a field to correct it. Enter 0 only when verified.
         • “check return” checks the current case against its year-specific sources and worksheets. Use “check return PA” for one jurisdiction. Verify any official worksheet differences before relying on a draft.
         • “filing options” shows how to look for free filing for the active year and return type. “filing options PA” narrows the search. No data is sent to a filing service.
         • “1040 worksheet” prepares a local draft handoff for eligible personal 2026 W-2-only cases. Verify the originals in Finance → Tax prep.
-        • “filing packet” reviews schedules, open items and filing routes. Use “form drafts” for 2026 individual or partnership review PDFs in Finance after checking records. Never paste a full return.
-        • For 2026 use “family” for dependent credits or “k1” for a partner's share.
+        • “filing packet” reviews schedules, open items and filing routes. Use “form drafts” for 2025 or 2026 individual or partnership review PDFs in Finance after checking records. Never paste a full return.
+        • For a full-year 2025 California resident ask for “resident” before choosing the standard calculation. For a residential rental use “rental cabin building” to check eligibility for the depreciation calculation.
+        • For 2025 or 2026 use “family” for dependent credits or “k1” for a partner's share.
         • Use “payments” for withholding and estimates or “deductions” for itemized partnership expenses.
-        • For 2026 use “surtaxes” for Medicare and investment income, “resident” for state reconciliation and “llctax” for a regular California LLC.
+        • For 2025 or 2026 use “surtaxes” for Medicare and investment income, “resident” for state reconciliation and “llctax” for a regular California LLC.
         • “business 2026 north” opens a separate case for one entity using an alias. “business 2026” selects the original business case. Use “cases” to list your cases.
         • “states CA NV”, “filing single”, “wages 50000”, “paid 4300”
         • “w2” explains private image review. Redact identifiers first. Follow the confirmation instructions or use “discard w2”. “review w2s” compares confirmed totals by jurisdiction. “clear w2s” removes confirmed forms, wages and paid.
@@ -178,7 +179,7 @@ public sealed partial class TaxPreparer : CSweetAgentBase
         }
         else if (opening) result = file.Status() + "\nUse “help” for commands. Keep identifiers and credentials offline." +
             (file.Business ? " For a separate entity use “business " + file.Year + " north” with an alias." : " Send “w2” for redacted image instructions or “bank” to connect personal accounts. Use “rental cabin” or “trade design” with an alias.") +
-            (file.Year == 2026 ? file.Business ? " For member allocations use “partner”." : " Use “family” for dependents and “k1” for partnerships or S corporations." : "") +
+            (file.HasReturnEdition ? file.Business ? " For member allocations use “partner”." : " Use “family” for dependents and “k1” for partnerships or S corporations." : "") +
             (file.Paused ? "" : " I will check in weekly until intake is complete. Say “pause” to stop.");
         else if (text == "use prior profile")
         {
@@ -212,7 +213,7 @@ public sealed partial class TaxPreparer : CSweetAgentBase
             return await ReviewActivityAsync(file.Year, file.Business ? null : turn, 1, c, ct,
                 Guid.ParseExact(posting.Groups[1].Value, "N"), posting.Groups[2].Value.ToUpperInvariant());
         }
-        else if (text == "1040 worksheet") return file.WageWorksheet();
+        else if (text == "1040 worksheet") return file.Year == 2025 && !file.Business ? file.FormDrafts() : file.WageWorksheet();
         else if (text == "filing packet") return file.FilingPacket(now);
         else if (text == "form drafts") return file.FormDrafts();
         else if (text is "deductions" or "payments") return ReturnFile.DetailHelp(text);

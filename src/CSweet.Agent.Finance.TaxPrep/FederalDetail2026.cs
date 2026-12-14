@@ -33,8 +33,8 @@ internal sealed partial class ReturnFile
         Amounts.TryGetValue("guaranteed", out var guaranteed) && DeductionLines.Values.Sum() + guaranteed != expenses;
 
     internal static string DetailHelp(string command) => command == "payments"
-        ? "For a personal 2026 case use “payments W2 FORM1099 OTHER ESTIMATED” for verified Form 1040 lines 25a, 25b, 25c and 26. Include applied prior-year overpayments on 26. Replaces paid. Exclude credits and state payments. Use “paid AMOUNT” to replace the breakdown with a total."
-        : "For a 2026 partnership use “deductions 9=1000 13=300 bank=40 legal=60”. Replace all operating lines together. Use lines 9, 11–15, 17–20 and supported line 21 categories " +
+        ? "For a personal 2025 or 2026 case use “payments W2 FORM1099 OTHER ESTIMATED” for verified Form 1040 lines 25a, 25b, 25c and 26. Include applied prior-year overpayments on 26. Replaces paid. Exclude credits and state payments. Use “paid AMOUNT” to replace the breakdown with a total."
+        : "For a 2025 or 2026 partnership use “deductions 9=1000 13=300 bank=40 legal=60”. Replace all operating lines together. Use lines 9, 11–15, 17–20 and supported line 21 categories " +
             string.Join(", ", OtherCosts.Keys) + ". Omitted lines are zero. Exclude guaranteed payments and depreciation. Reconcile against expenses including line 10. Use “deductions clear” to drop the breakdown.";
 
     // Keep long bare numbers out of chat. Only grouped dollar amounts may
@@ -54,7 +54,7 @@ internal sealed partial class ReturnFile
     private string? AnswerDetail(string text)
     {
         var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (Year != 2026 || words.Length < 2) return DetailHelp(words[0]);
+        if (!HasReturnEdition || words.Length < 2) return DetailHelp(words[0]);
         if (words[0] == "payments")
         {
             if (Business || words.Length != 5 || !Amount(words[1], out var w2) || !Amount(words[2], out var info) ||

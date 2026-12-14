@@ -107,20 +107,20 @@ internal sealed partial class ReturnFile
             yield return ("adjustments", "Reviewed income adjustments other than half of self-employment tax?");
             yield return ("itemized", "Allowable Schedule A total after limits?");
             yield return ("extra", Year == 2026 ? "Other verified deductions after AGI, including applicable qualified business income. Exclude amounts modeled separately for Schedule 1-A and nonitemizer charity." : "Other verified deductions after AGI, including qualified business income if applicable?");
-            if (Year == 2026)
+            if (HasReturnEdition)
             {
                 if (Flags.Intersect(["tips", "overtime", "senior", "vehicle"]).Any())
                     yield return ("magiadds", "Confirmed Schedule 1-A line 2e additions to AGI? Check exclusions and ensure extra excludes all Schedule 1-A amounts.");
-                if (Flags.Contains("tips")) yield return ("tips", "Qualified tips from Schedule 1-A line 8 after eligibility and net income limits?");
-                if (Flags.Contains("overtime")) yield return ("overtime", "Qualified overtime premium from Schedule 1-A line 20? Exclude regular pay.");
-                if (Flags.Contains("vehicle")) yield return ("carinterest", "Qualified personal vehicle loan interest from Schedule 1-A line 29 after removing business amounts?");
+                if (Flags.Contains("tips")) yield return ("tips", "Qualified tips from Schedule 1-A (2025 line 6, 2026 line 8) after eligibility and net income limits?");
+                if (Flags.Contains("overtime")) yield return ("overtime", "Qualified overtime premium from Schedule 1-A (2025 line 14c, 2026 line 20)? Exclude regular pay.");
+                if (Flags.Contains("vehicle")) yield return ("carinterest", "Qualified personal vehicle loan interest from Schedule 1-A (2025 line 23, 2026 line 29) after removing business amounts?");
                 if (Flags.Contains("senior"))
                 {
                     yield return ("aged", "How many taxpayers qualify for the additional standard deduction for age?");
                     yield return ("enhanced", "How many of those taxpayers qualify for the Schedule 1-A enhanced deduction? Confirm eligibility offline.");
                 }
                 if (Flags.Contains("blind")) yield return ("blindcount", "How many taxpayers qualify for the additional standard deduction for blindness?");
-                if (Flags.Contains("charity")) yield return ("cashgifts", "Eligible nonitemizer cash gifts to qualifying organizations? Include eligible gifts in the separate itemized total only after its own limits.");
+                if (Year == 2026 && Flags.Contains("charity")) yield return ("cashgifts", "Eligible nonitemizer cash gifts to qualifying organizations? Include eligible gifts in the separate itemized total only after its own limits.");
             }
         }
         yield return ("credits", "Verified usable nonrefundable credits? Exclude any credit calculated in the family worksheet.");
@@ -151,6 +151,7 @@ internal sealed partial class ReturnFile
             if (!Comparison.ContainsKey("actual")) yield return ("actual", "Allowable business share of actual vehicle costs for comparison?");
         }
         foreach (var q in FamilyQuestions()) yield return q;
+        if (AskEarned && EarnedCreditChildren == null) yield return ("eic", EarnedHelp);
         foreach (var (code, s) in States)
         {
             if (s.Scope == "") yield return ("state " + code, Business ? "Enter nexus, review or exempt after checking the state filing rules." :
@@ -159,7 +160,7 @@ internal sealed partial class ReturnFile
             if (StateCalculationIssue(code, s) is string issue) yield return ("state " + code, issue);
             if (s.Scope is "review") yield return ("state " + code, "Confirm the filing obligation with the authority.");
             bool general = Year != 2026 || !(Territory(code) || Alternative(code, Business));
-            bool caPartnership = Year == 2026 && code == "CA" && Form == "1065" && s.Scope == "nexus";
+            bool caPartnership = HasReturnEdition && code == "CA" && Form == "1065" && s.Scope == "nexus";
             if (caPartnership && s.Activity == "")
                 yield return ("state CA activity", "Use “state CA activity llc” only for an LLC subject to the regular annual tax and fee. Use “state CA activity partnership” for a non-LLC partnership or “state CA activity special” after separate review of exceptions.");
             if (caPartnership && s.Activity == "llc" && !s.Lines.ContainsKey("revenue"))
@@ -211,6 +212,7 @@ internal sealed partial class ReturnFile
         if (text.StartsWith("resident ") || text.StartsWith("llctax ")) return AnswerStateCalculation(text);
         if (text.StartsWith("payments ") || text.StartsWith("deductions ")) return AnswerDetail(text);
         if (Regex.IsMatch(text, @"^(rental|trade)( |$)")) return ChangeActivity(text);
+        if (text == "eic" || text.StartsWith("eic ")) return AnswerEarned(text);
         if (text.StartsWith("family ")) return AnswerFamily(text);
         if (text.StartsWith("k1 ") || text.StartsWith("partner ")) return AnswerOwnership(text);
         if (text.StartsWith("local ")) return RecordLocal(text);
@@ -288,7 +290,7 @@ internal sealed partial class ReturnFile
             var tags = value.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries).Distinct().ToArray();
             var valid = "none children education retirement health charity senior tips overtime investments dependent blind vehicle office assets payroll owners".Split(' ');
             if (tags.Length == 0 || tags.Except(valid).Any() || tags.Length > 1 && tags.Contains("none")) return "Use topic names shown in “questions”.";
-            if (!Business && Year == 2026)
+            if (!Business && HasReturnEdition)
             {
                 var before = Fields().Select(f => f.Field).ToArray();
                 Flags = tags;
@@ -333,7 +335,7 @@ internal sealed partial class ReturnFile
             {
                 if (!Business || !(parts[1] switch
                 {
-                    "ca" => Year == 2026 && Form == "1065" && state.Scope == "nexus" && value is "llc" or "partnership" or "special",
+                    "ca" => HasReturnEdition && Form == "1065" && state.Scope == "nexus" && value is "llc" or "partnership" or "special",
                     "tx" => value is "retail" or "wholesale" or "general" or "review",
                     "nv" => value == "review" || NevadaRate(value) != null,
                     "wa" => value is "retail" or "manufacturing" or "service" or "review",
@@ -368,7 +370,7 @@ internal sealed partial class ReturnFile
                     parts[2] == "entire" && (Year != 2026 || Form != "1120" || parts[1] != "nj") ||
                     parts[2] == "agi" && (Year != 2026 || Business || parts[1] is not ("ny" or "ct")) ||
                     parts[2] == "revenue" && !(Business && parts[1] == "tx" ||
-                        Year == 2026 && Form == "1065" && parts[1] == "ca" && state.Scope == "nexus" && state.Activity == "llc") ||
+                        HasReturnEdition && Form == "1065" && parts[1] == "ca" && state.Scope == "nexus" && state.Activity == "llc") ||
                     parts[2] == "prior" && (!Business || parts[1] != "wa")) return invalid;
                 if (parts[2] == "base" && state.Lines.GetValueOrDefault("base") != n) state.Row = null;
                 if (parts[2] == "revenue" && parts[1] == "ca" &&
@@ -384,7 +386,7 @@ internal sealed partial class ReturnFile
             }
         }
         else if (Fields().Any(q => q.Field == field) &&
-                 (Year == 2026 && Form == "1065" ? PartnershipAmount(value, out var amount) : Amount(value, out amount)))
+                 (HasReturnEdition && Form == "1065" ? PartnershipAmount(value, out var amount) : Amount(value, out amount)))
         {
             if (field is "aged" or "enhanced" or "blindcount")
             {

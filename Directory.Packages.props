@@ -1,0 +1,6 @@
+<Project>
+  <!-- Preserve the agent's own package versions inside a development catalog. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+</Project>

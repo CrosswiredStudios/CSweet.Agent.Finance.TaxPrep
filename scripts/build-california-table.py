@@ -1,18 +1,23 @@
-"""Rebuild the reviewed 2026 FTB taxable-income table with pypdf 6.21.4.
+"""Rebuild the reviewed FTB taxable-income table with pypdf 6.21.4.
 
-Pass the unmodified https://www.ftb.ca.gov/forms/2026/2026-540-taxtable.pdf.
+Pass the reviewed, unmodified 2025 or 2026 California 540 tax table.
 Each output row has the inclusive upper limit and the three filing columns.
 """
 import hashlib
 import io
+import logging
 import re
 import sys
 from pathlib import Path
 
 from pypdf import PdfReader
 
+logging.getLogger("pypdf").setLevel(logging.ERROR)
+
 source = Path(sys.argv[1]).read_bytes()
-if hashlib.sha256(source).hexdigest() != "14a48183b32bd4b78a7a8e99b43d80436e1d7c5b883f41ff23787c76c950f570":
+year = {"14a48183b32bd4b78a7a8e99b43d80436e1d7c5b883f41ff23787c76c950f570": 2026,
+        "0414ffb02dbcd209966f5fe9bbdfeffd55816cc8d86a08501fd9ef7d79e7087d": 2025}.get(hashlib.sha256(source).hexdigest())
+if not year:
     raise ValueError("Check the FTB edition and ranges before changing the source pin.")
 rows = []
 for page in PdfReader(io.BytesIO(source)).pages:
@@ -32,7 +37,7 @@ for i, (low, high, *tax) in enumerate(rows):
     if i and any(x < y for x, y in zip(tax, rows[i-1][2:])):
         raise ValueError(f"Tax decreases at {low}")
 
-target = Path(__file__).resolve().parents[1] / "src/CSweet.Agent.Finance.TaxPrep/CaliforniaTable2026.csv"
+target = Path(__file__).resolve().parents[1] / f"src/CSweet.Agent.Finance.TaxPrep/CaliforniaTable{year}.csv"
 csv = "".join(",".join(map(str, r[1:])) + "\n" for r in rows)
 if "--check" in sys.argv:
     if target.read_text(encoding="ascii") != csv:

@@ -60,10 +60,13 @@ internal sealed record DeductionRules(decimal Extra, decimal ExtraMarried, decim
     decimal SeniorThreshold, decimal Step, decimal WorkReduction, decimal VehicleReduction, decimal SeniorRate);
 internal sealed record StateFees(decimal AnnualTax, ImmutableArray<decimal> Floors, ImmutableArray<decimal> Fees,
     decimal HealthThreshold, decimal HealthRate, string TableSha256, ImmutableArray<ImmutableArray<decimal>> FixedTax);
+internal sealed record EarnedCreditRules(string TableSha256, ImmutableArray<int> Single, ImmutableArray<int> Joint);
+internal sealed record CaliforniaDefaults(decimal Single, decimal Household, decimal Personal, decimal Dependent,
+    decimal SingleLimit, decimal JointLimit, decimal HeadLimit);
 internal sealed record AnnualData(int Schema, int Year, int Revision, string Stage, string[] Sources,
     ImmutableArray<decimal> Rates, Dictionary<string, FederalStatus> Federal, PayrollRules Payroll,
     FamilyRules? Family, DeductionRules? Deductions, StateFees? California,
-    Dictionary<string, FilingBands> Resident, Dictionary<string, FilingBands> Corporate);
+    Dictionary<string, FilingBands> Resident, Dictionary<string, FilingBands> Corporate, string? FederalTableSha256 = null, CaliforniaDefaults? ResidentDefaults = null, EarnedCreditRules? EarnedCredit = null);
 
 internal sealed class TaxEdition
 {
@@ -91,6 +94,11 @@ internal sealed class TaxEdition
     internal PayrollRules Payroll { get; }
     internal FamilyRules Family => family ?? throw new InvalidOperationException("Unsupported family credit program.");
     internal DeductionRules Deductions => deductions ?? throw new InvalidOperationException("Unsupported deductions program.");
+    private readonly EarnedCreditRules? earnedCredit;
+    internal EarnedCreditRules EarnedCredit => earnedCredit ?? throw new InvalidOperationException("No EIC table.");
+    private readonly CaliforniaDefaults? residentDefaults;
+    internal CaliforniaDefaults ResidentDefaults => residentDefaults ?? throw new InvalidOperationException("No standard resident profile.");
+    internal string? FederalTableSha256 { get; }
     internal StateFees California => california ?? throw new InvalidOperationException("Unsupported state computation.");
     private readonly FamilyRules? family;
     private readonly DeductionRules? deductions;
@@ -115,6 +123,9 @@ internal sealed class TaxEdition
         family = data.Family;
         deductions = data.Deductions;
         california = data.California;
+        FederalTableSha256 = data.FederalTableSha256;
+        residentDefaults = data.ResidentDefaults;
+        earnedCredit = data.EarnedCredit;
         Rates = data.Rates;
         federal = data.Federal.ToFrozenDictionary();
         Resident = data.Resident.ToFrozenDictionary();
@@ -157,6 +168,16 @@ internal sealed class TaxEdition
         var p = data.Payroll;
         RequirePositive(p.WageCap, p.Minimum, p.Threshold, p.JointThreshold);
         Fractions(p.EarningsFactor, p.Social, p.Medicare, p.Additional, p.RegularWithholding, p.InvestmentRate);
+        if (year == 2025 && (data.EarnedCredit is not { } e || e.TableSha256.Length != 64 ||
+            !e.TableSha256.All(char.IsAsciiHexDigit) || e.Single.Length != 4 || e.Joint.Length != 4 ||
+            e.Single.Concat(e.Joint).Any(n => n <= 0 || n > 68700)))
+            throw new InvalidDataException("Invalid EIC edition.");
+        if (data.ResidentDefaults is { } resident)
+            RequirePositive(resident.Single, resident.Household, resident.Personal, resident.Dependent,
+                resident.SingleLimit, resident.JointLimit, resident.HeadLimit);
+        if (year == 2025 && (data.ResidentDefaults == null || data.Family == null || data.Deductions == null || data.California == null ||
+            data.Deductions.CashGifts != 0 || data.FederalTableSha256 is not { Length: 64 } pin || !pin.All(char.IsAsciiHexDigit)))
+            throw new InvalidDataException("Missing 2025 programs.");
         if (year == 2026 && (data.Family == null || data.Deductions == null || data.California == null ||
             data.Resident.Count != 38 || data.Corporate.Count != 43))
             throw new InvalidDataException("Missing 2026 programs.");
@@ -168,7 +189,8 @@ internal sealed class TaxEdition
         }
         if (data.Deductions is { } d)
         {
-            RequirePositive(d.Extra, d.ExtraMarried, d.CashGifts, d.Tips, d.Overtime, d.Vehicle, d.Senior, d.WorkThreshold,
+            if (year != 2025) RequirePositive(d.CashGifts);
+            RequirePositive(d.Extra, d.ExtraMarried, d.Tips, d.Overtime, d.Vehicle, d.Senior, d.WorkThreshold,
                 d.VehicleThreshold, d.SeniorThreshold, d.Step, d.WorkReduction, d.VehicleReduction);
             Fractions(d.SeniorRate);
         }

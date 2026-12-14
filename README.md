@@ -2,9 +2,13 @@
 
 Elena prepares US calendar-year income tax workpapers for human review. She keeps individual and business interviews separate, requests missing information and checks financial evidence. She does not file, sign, pay, amend, provide an audit opinion or guarantee a refund.
 
+## Prepare 2025 review drafts
+
+Start a private `personal 2025` interview with `w2`. Follow the [photo, family, rental and partnership guide](docs/coverage-2025.md) before providing a redacted copy. Use `form drafts` and a matching Finance client for the review ZIP. The 2025 tables and rules ship with the agent. The public source PDFs are only needed to regenerate or verify the data.
+
 ## Prepare multiple 2026 returns
 
-With TaxPrep 0.12.0, request `form drafts` after the interview and `records checked`. In a compatible Finance client choose **Download draft forms (.zip)**. The PDF drafts and separate state worksheets are for checking amounts. Read the accompanying notes for totals that still need line allocation. Keep the unencrypted ZIP private and regenerate it after every correction. Do not sign, submit or issue these copies.
+With TaxPrep 0.13.0, request `form drafts` after the interview and `records checked`. In a compatible Finance client choose **Download draft forms (.zip)**. The PDF drafts and separate state worksheets are for checking amounts. Read the accompanying notes for totals that still need line allocation. Keep the unencrypted ZIP private and regenerate it after every correction. Do not sign, submit or issue these copies.
 
 For 2026 use `payments 10268 0 0 1500` to replace the personal payment total with W-2, 1099, other withholding and estimates. Recheck it after correcting wages. In a partnership case use `deductions 9=5000 13=6000 bank=500` to replace itemized expenses. Costs plus guaranteed payments must equal expenses. Use `partner west 12000 300 100` for ordinary income and guaranteed payments for services and capital. Then `partner west capital 9000 0 12000 0 2000` records beginning tax capital, contributions, current net, other changes and withdrawals. Verify capital and basis separately. Use thousands separators above 99,999,999.99 in partnership entries.
 

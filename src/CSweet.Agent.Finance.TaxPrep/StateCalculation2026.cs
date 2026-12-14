@@ -6,20 +6,24 @@ namespace CSweet.Agent.Finance.TaxPrep;
 internal sealed partial class ReturnFile
 {
     internal const string StateCalculationHelp = """
-        Complete the 2026 federal income interview first. For full-year residents whose calculation starts with federal AGI, use “resident CA SUBTRACTIONS ADDITIONS DEDUCTION CREDITS ADDITIONAL” with reviewed state amounts. Enter total allowable deductions, exemption and other nonrefundable credits after limits, and additional taxes excluding California's 1% behavioral health tax. Review conformity, alternate bases and credit limits separately.
+        For 2025 only, use “resident CA standard COUNT” with the verified count of California dependent exemptions. This confirms full-year residence, federal AGI with no state adjustments, standard deduction, regular personal exemptions, no other credits, taxes or penalties, and full health coverage. Otherwise supply the reviewed amounts below.
+        Complete the 2025 or 2026 federal income interview first. For full-year residents whose calculation starts with federal AGI, use “resident CA SUBTRACTIONS ADDITIONS DEDUCTION CREDITS ADDITIONAL” with reviewed state amounts. Enter total allowable deductions, exemption and other nonrefundable credits after limits, and additional taxes excluding California's 1% behavioral health tax. Review conformity, alternate bases and credit limits separately.
         This replaces the state base and credit fields. California also computes regular tax and replaces liability. For other states use the rate comparison and enter reviewed liability with “state XX tax AMOUNT”. Enter withholding, estimates and refundable credits with “state XX paid AMOUNT”.
         For a regular California partnership LLC enter reviewed Schedule IW income with “state CA revenue AMOUNT” then “llctax calculate” only if no other taxes or adjustments apply. Use “resident CA clear” or “llctax clear” to withdraw calculated figures and enter manual amounts.
         """;
 
     public sealed record StateCalculation(string Status, decimal StartingAmount, decimal Subtractions,
-        decimal Additions, decimal Deduction, decimal Credits, decimal OtherTax, string? EditionId = null);
+        decimal Additions, decimal Deduction, decimal Credits, decimal OtherTax, string? EditionId = null, int? StandardDependents = null,
+        int? ReviewedChildren = null, int? ReviewedOthers = null);
 
-    private static readonly Lazy<int[][]> CaliforniaTable = new(() =>
+    private static readonly Lazy<int[][]> California2025 = new(() => LoadCalifornia(2025));
+    private static readonly Lazy<int[][]> California2026 = new(() => LoadCalifornia(2026));
+    private static int[][] LoadCalifornia(int year)
     {
         using var reader = new StreamReader(typeof(ReturnFile).Assembly.GetManifestResourceStream(
-            "CSweet.Agent.Finance.TaxPrep.CaliforniaTable2026.csv")!);
+            $"CSweet.Agent.Finance.TaxPrep.CaliforniaTable{year}.csv")!);
         var csv = reader.ReadToEnd().ReplaceLineEndings("\n");
-        if (Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(csv))) != California.TableSha256)
+        if (Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(csv))) != TaxEdition.For(year).California.TableSha256)
             throw new InvalidDataException("Unexpected FTB tax table edition.");
         List<int[]> rows = [];
         using var cells = new StringReader(csv);
@@ -31,13 +35,13 @@ internal sealed partial class ReturnFile
             rows.Add(values);
         }
         return rows.Count == 1001 ? rows.ToArray() : throw new InvalidDataException("Incomplete FTB table.");
-    });
+    }
 
     private static decimal Dollars(decimal value) => decimal.Round(value, 0, MidpointRounding.AwayFromZero);
 
     // FTB 540 line 31. Use the published fixed amount and round the excess
     // percentage to cents before rounding the final sum to dollars.
-    internal static decimal CaliforniaTax(string filing, decimal taxable)
+    internal static decimal CaliforniaTax(string filing, decimal taxable, int year = 2026)
     {
         decimal amount = Dollars(taxable);
         int column = filing switch
@@ -46,23 +50,24 @@ internal sealed partial class ReturnFile
             _ => throw new ArgumentException("Confirm California filing status.")
         };
         if (taxable < 0) throw new ArgumentOutOfRangeException(nameof(taxable));
-        if (amount <= 100000) return CaliforniaTable.Value[((int)amount + 49) / 100][column];
-        var bands = TaxEdition.For(2026).Resident["CA"].For(filing);
+        var table = year switch { 2025 => California2025, 2026 => California2026, _ => throw new ArgumentOutOfRangeException(nameof(year)) };
+        if (amount <= 100000) return table.Value[((int)amount + 49) / 100][column];
+        var bands = TaxEdition.For(year).Resident["CA"].For(filing);
         int bracket = bands.Edges.Count(edge => amount > edge);
         decimal floor = bracket == 0 ? 0 : bands.Edges[bracket - 1];
         decimal excess = decimal.Round((amount - floor) * bands.Rates[bracket] / 100, 2, MidpointRounding.AwayFromZero);
-        return Dollars(California.FixedTax[column - 1][bracket] + excess);
+        return Dollars(TaxEdition.For(year).California.FixedTax[column - 1][bracket] + excess);
     }
 
-    private static StateFees California => TaxEdition.For(2026).California;
-    private static decimal CaliforniaFee(decimal income)
+    private StateFees California => Edition.California;
+    private decimal CaliforniaFee(decimal income)
     {
         for (int i = California.Floors.Length - 1; i >= 0; i--)
             if (Dollars(income) >= California.Floors[i]) return California.Fees[i];
         return 0;
     }
 
-    private static decimal BehavioralTax(decimal basis) =>
+    private decimal BehavioralTax(decimal basis) =>
         Dollars(Math.Max(0, Dollars(basis) - California.HealthThreshold) * California.HealthRate);
     private string StateStatus(StateSheet s) => s.Filing == "" ? Filing : s.Filing;
 
@@ -81,7 +86,22 @@ internal sealed partial class ReturnFile
         var w = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         bool llc = w[0] == "llctax";
         string code = llc ? "CA" : w[1].ToUpperInvariant();
-        if (Year != 2026 || Business != llc || !States.TryGetValue(code, out var s)) return StateCalculationHelp;
+        if (!HasReturnEdition || Year == 2025 && code != "CA" || Business != llc || !States.TryGetValue(code, out var s)) return StateCalculationHelp;
+        int? dependents = null;
+        if (Year == 2025 && w is ["resident", "ca", "standard", var count])
+        {
+            if (!int.TryParse(count, NumberStyles.None, CultureInfo.InvariantCulture, out int n) || n is < 0 or > 30 ||
+                Family is { Confirmed: false } || Flags.Intersect(["senior", "blind", "dependent"]).Any() ||
+                StateStatus(s) != Filing || Filing is not ("joint" or "single" or "head of household" or "surviving spouse"))
+                return StateCalculationHelp;
+            var r = Edition.ResidentDefaults;
+            bool couple = Filing is "joint" or "surviving spouse";
+            decimal exemptions = (couple ? 2 : 1) * r.Personal + n * r.Dependent;
+            decimal standard = Filing == "single" ? r.Single : r.Household;
+            dependents = n;
+            w = ["resident", "ca", "0", "0", standard.ToString(CultureInfo.InvariantCulture),
+                exemptions.ToString(CultureInfo.InvariantCulture), "0"];
+        }
         if (w is ["resident", _, "clear"] or ["llctax", "clear"])
         {
             if (s.Calculation == null) return "No active calculation to clear.";
@@ -104,7 +124,16 @@ internal sealed partial class ReturnFile
                 return "Complete and reconcile federal income before calculating a resident worksheet. Use “questions”.";
             decimal Round(decimal amount) => code == "CA" ? Dollars(amount) : amount;
             var calc = new StateCalculation(StateStatus(s), Round(FederalIncome(null).AGI), Round(sub), Round(add),
-                Round(deduction), Round(credits), Round(other), Edition.Fingerprint);
+                Round(deduction), Round(credits), Round(other), Edition.Fingerprint, dependents,
+                Family?.Children, Family?.Others);
+            if (dependents != null)
+            {
+                var r = Edition.ResidentDefaults;
+                decimal limit = Filing is "joint" or "surviving spouse" ? r.JointLimit :
+                    Filing == "single" ? r.SingleLimit : r.HeadLimit;
+                if (calc.StartingAmount > limit)
+                    return "Complete the Form 540 line 32 limitation worksheet and use the reviewed resident amounts.";
+            }
             decimal agi = calc.StartingAmount - calc.Subtractions + calc.Additions;
             if (agi < 0) return "Review negative state AGI, losses and carryovers separately.";
             decimal basis = Math.Max(0, agi - calc.Deduction);
@@ -115,7 +144,7 @@ internal sealed partial class ReturnFile
             if (code is "NY" or "CT") s.Lines["agi"] = agi;
             if (code == "CA")
             {
-                s.Lines["tax"] = Math.Max(0, CaliforniaTax(calc.Status, basis) - calc.Credits) + s.Lines["additional"];
+                s.Lines["tax"] = Math.Max(0, CaliforniaTax(calc.Status, basis, Year) - calc.Credits) + s.Lines["additional"];
                 s.WageLiabilityPending = false;
             }
             else s.Lines.Remove("tax");
@@ -135,6 +164,10 @@ internal sealed partial class ReturnFile
         if (calc.Status == "llc")
             return s.Scope != "nexus" || s.Activity != "llc" || s.Lines.GetValueOrDefault("revenue") != calc.StartingAmount
                 ? "Recheck California classification and income. Use “llctax calculate” or “llctax clear”." : null;
+        if (calc.StandardDependents != null && (Flags.Intersect(["senior", "blind", "dependent"]).Any() ||
+            Family is { Confirmed: false } || calc.Status != Filing ||
+            calc.ReviewedChildren != Family?.Children || calc.ReviewedOthers != Family?.Others))
+            return "Recheck the California exemptions with “resident CA” after editing the household.";
         decimal agi = FederalIncome(null).AGI;
         if (s.Scope != "resident" || StateStatus(s) != calc.Status || calc.StartingAmount != (code == "CA" ? Dollars(agi) : agi) ||
             s.WageLiabilityPending && code == "CA")
@@ -170,12 +203,25 @@ internal sealed partial class ReturnFile
                 method = code == "CA" ? "california" : "resident";
                 values.AddRange([("federal", c.StartingAmount), ("sub", c.Subtractions), ("add", c.Additions),
                     ("agi", c.StartingAmount - c.Subtractions + c.Additions), ("deduction", c.Deduction), ("basis", lines["base"]),
-                    ("regular", code == "CA" ? CaliforniaTax(c.Status, lines["base"]) : null),
+                    ("regular", code == "CA" ? CaliforniaTax(c.Status, lines["base"], Year) : null),
                     ("credits", c.Credits), ("health", code == "CA" ? BehavioralTax(lines["base"]) : null), ("other", c.OtherTax)]);
             }
         }
         else if (lines.TryGetValue("base", out var basis)) values.Add(("basis", basis));
         values.AddRange([("tax", tax), ("paid", paid), ("over", Math.Max(0, paid - tax)), ("due", Math.Max(0, tax - paid))]);
+        if (Year == 2025 && method == "california")
+        {
+            var rows = ConfirmedW2.SelectMany(w => w.Boxes.States).Where(row => row.Code == "CA").ToArray();
+            if (rows.Length > 0 && rows.All(row => row.Wages.HasValue))
+                values.Add(("wages", Dollars(rows.Sum(row => row.Wages!.Value))));
+            if (rows.Length > 0 && rows.All(row => row.Withheld.HasValue) && Dollars(rows.Sum(row => row.Withheld!.Value)) <= paid)
+                values.Add(("withheld", Dollars(rows.Sum(row => row.Withheld!.Value))));
+            if (sheet.Calculation!.StandardDependents is int n)
+            {
+                values.Add(("dependents", n));
+                values.Add(("taxpayers", sheet.Calculation.Status is "joint" or "surviving spouse" ? 2 : 1));
+            }
+        }
         var export = new ReviewForms();
         export.Add("STATE", values.ToArray());
         text.Append($"CSWEET-STATE/1 {code} {sheet.Scope} {method} ").Append(export.Lines);

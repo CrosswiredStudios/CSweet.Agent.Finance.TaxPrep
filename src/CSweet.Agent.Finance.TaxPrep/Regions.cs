@@ -71,7 +71,7 @@ internal sealed partial class ReturnFile
 
     private const string CaliforniaIncome = "Enter “state CA revenue AMOUNT” for reviewed California total income from Form 568 Schedule IW after applicable sourcing. Exclude other entities. Do not substitute net profit or raw bank deposits.";
 
-    private static void CaliforniaPartnership(StringBuilder output, StateSheet sheet)
+    private void CaliforniaPartnership(StringBuilder output, StateSheet sheet)
     {
         if (sheet.Activity != "llc")
         {
@@ -154,7 +154,7 @@ internal sealed partial class ReturnFile
         decimal? entire = lines.TryGetValue("entire", out var net) ? net : null;
         if (Business && code == "NJ" && entire == null) return null;
         var regular = Business ? Corporate2026(code, basis, entire) : Resident2026(code, filing, basis);
-        if (code == "CA" && !Business && sheet.Calculation != null) regular = CaliforniaTax(filing, basis);
+        if (code == "CA" && !Business && sheet.Calculation != null) regular = CaliforniaTax(filing, basis, Year);
         var adjusted = regular;
         if (!Business && code is "NY" or "CT")
         {

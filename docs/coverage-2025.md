@@ -1,0 +1,24 @@
+# Preparing a 2025 review packet
+
+Use TaxPrep 0.13.0 with a Finance client that supports the 2025 edition. The agent includes the reviewed tables and rules. Finance includes PDF templates. Neither needs a folder of public PDFs at runtime. A configured vision provider is required to read a photo. You can also enter amounts manually.
+
+## Start with a W-2
+
+1. In a private personal interview select `personal 2025` and ask for `w2`. First redact names, addresses, SSNs, employer IDs, control numbers, barcodes and other identifiers on a copy. Keep the tax year and relevant box labels visible. The attachment is retained by the platform and supplied to the configured vision provider. Check that provider before sharing. Keep the original for your own review.
+2. Attach one redacted image with `read w2`. Compare the proposed year, wages, federal withholding and every state row to the original (boxes 1, 2, 15–17). Use `discard w2` on error or `confirm w2` after review. Repeat for each distinct W-2. Use `review w2s` to compare totals. Review the remaining boxes and any corrected forms separately.
+3. Set the filing status and actual jurisdictions. For example, use `filing joint`, `states CA` and `state CA resident` for a joint full-year California case. Ask `questions` throughout. Resolve interest, other income, business profit, adjustments, itemized amounts, other deductions, credits, review topics and payments from records. Use `payments W2 FORM1099 OTHER ESTIMATED` with the four verified amounts. Never assume an unanswered field is zero.
+4. For two qualifying children and no other dependents, examples are `family 2 0`, `family earned 60000` and `family confirm`. Substitute actual verified counts and eligible income. For a qualifying wage-only case separately verify earned income credit eligibility and use e.g. `eic eligible 2` or `eic none` if ineligible. Family counts do not establish EIC eligibility. Review Schedule EIC and other required attachments independently.
+5. Ask `resident` before using `resident CA standard 2`. This example assumes two verified California dependent exemptions, full-year residency and coverage, a standard deduction, no state adjustments or other credits, and no additional charges. Otherwise use `resident CA SUBTRACTIONS ADDITIONS DEDUCTION CREDITS ADDITIONAL` with reviewed amounts. Supply California payments with `state CA paid AMOUNT`. Resolve state-specific adjustments, coverage, credits and refundability separately.
+6. Reconcile the records, then use `records checked` and `form drafts`. Download the draft ZIP in Finance for the same case and year. Check the packet notes, every amount, omitted lines and additional schedules. Repeat after any change. ZIPs are private, unencrypted snapshots.
+
+## Rentals and separate businesses
+
+Use a different alias per property, such as `rental birch` and `rental loft`. Record rent, mapped costs, use, ownership, improvements and depreciation separately. For an eligible residential building only, `rental birch building 110000 2024 5` uses depreciable building basis excluding land, in-service year and month. Verify the recovery method, service dates and prior depreciation. Review losses, basis, at-risk and passive activity restrictions before entering any allowed loss. Confirm each property. Mixed use, dispositions, separate assets and carryovers need additional review.
+
+For two partnership LLCs open `business 2025 north` and `business 2025 south` separately. Choose `entity partnership`, enter each entity's own books, reconcile deductions and partner allocations, and review each return independently. For California LLCs review nexus, classification, Schedule IW income, charges and payments before `llctax calculate`. In the personal interview enter only each recipient's verified K-1 items with `k1`. Check participation, self-employment income, allocations and ownership changes. Do not add the full partnership income again.
+
+## Coverage and limits
+
+Supported paths produce incomplete federal review drafts for individuals and partnerships, including selected schedules, and California resident and LLC review forms. Other states require independent state preparation. Rate comparisons, source links and worksheets do not establish filing coverage. Identity, elections, all supporting schedules, signatures, electronic validation and transmission are outside this workflow. Never file or issue a draft.
+
+Compare against the [2025 Form 1040 instructions](https://www.irs.gov/pub/irs-prior/i1040gi--2025.pdf), [IRS tax and EIC tables](https://www.irs.gov/pub/irs-prior/p1040--2025.pdf), [Schedule 8812 instructions](https://www.irs.gov/pub/irs-prior/i1040s8--2025.pdf), [rental guidance](https://www.irs.gov/pub/irs-prior/p527--2025.pdf) and [California 540 instructions](https://www.ftb.ca.gov/forms/2025/2025-540-instructions.html). Use the complete year-specific instructions and a filing method that supports every required form.

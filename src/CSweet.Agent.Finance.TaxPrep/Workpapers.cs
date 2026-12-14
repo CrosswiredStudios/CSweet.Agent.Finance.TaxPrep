@@ -87,7 +87,7 @@ internal sealed partial class ReturnFile
             if (Flags.Contains("education")) output.AppendLine("Compare eligible education credits on Form 8863 after scholarships and tax-free reimbursements.");
             if (Flags.Contains("retirement")) output.AppendLine("Review deductible IRA contributions and Form 8880 eligibility against plan coverage and income.");
             if (Flags.Contains("health")) output.AppendLine("Check HSA eligibility and Form 8889. Exclude contributions already made pre-tax.");
-            if (Flags.Contains("charity")) output.AppendLine("Verify donation acknowledgments, valuation and applicable deduction limits.");
+            if (Year == 2026 && Flags.Contains("charity")) output.AppendLine("Verify donation acknowledgments, valuation and applicable deduction limits.");
             if (Flags.Intersect(["tips", "overtime", "senior"]).Any() && Year is 2025 or 2026)
                 output.AppendLine("Check Schedule 1-A with wage breakdowns, age, income limits and filing status. Do not deduct the entire paycheck.");
             if (Amounts.GetValueOrDefault("profit") > 0) output.AppendLine("Check qualified business income using Form 8995 or 8995-A. Reconcile eligible income, limitations and prior losses.");
@@ -155,7 +155,7 @@ internal sealed partial class ReturnFile
             return;
         }
         if (Flags.Intersect(["investments", "dependent"]).Any() ||
-            Year == 2025 && Flags.Intersect(["blind", "senior"]).Any() || Filing == "separate")
+            Filing == "separate")
         {
             output.AppendLine("Estimate withheld. Check preferential rates, special deduction rules or the spouse's itemization election.");
             return;
@@ -169,15 +169,15 @@ internal sealed partial class ReturnFile
             if (Interests.Count != 0)
                 output.AppendLine($"Schedule SE · primary {Money(primary)} · spouse {Money(spouse)}. Box 14 is used for SE only. Check Additional Medicare Tax and net investment income tax separately.");
         }
-        Surtaxes taxes = Year == 2026 ? CalculateSurtaxes(agi, Earnings(PrimaryProfit) + Earnings(SpouseProfit), output, forms) : default;
+        Surtaxes taxes = HasReturnEdition ? CalculateSurtaxes(agi, Earnings(PrimaryProfit) + Earnings(SpouseProfit), output, forms) : default;
         output.AppendLine($"Total income {Money(total)} · adjustments including deductible half of SE tax {Money(half + N("adjustments"))}");
         output.AppendLine($"Estimated Schedule SE {Money(se)} · adjusted gross income {Money(agi)}");
         var (standard, brackets) = Rules(Year, Filing);
         decimal additional = 0, gifts = 0;
-        if (Year == 2026)
+        if (HasReturnEdition)
         {
             standard += (N("aged") + N("blindcount")) * (Filing is "joint" or "surviving spouse" ? Edition.Deductions.ExtraMarried : Edition.Deductions.Extra);
-            if (Flags.Contains("charity"))
+            if (Year == 2026 && Flags.Contains("charity"))
             {
                 gifts = Math.Min(N("cashgifts"), Edition.Deductions.CashGifts * (Filing == "joint" ? 2 : 1));
                 output.AppendLine($"[Eligible nonitemizer gifts](https://www.irs.gov/taxtopics/tc506) · {Money(gifts)} added only to the standard option. Verify the itemized alternative after the applicable floor.");
@@ -187,7 +187,7 @@ internal sealed partial class ReturnFile
                 additional = Cents(Schedule1A(output, agi, forms));
         }
         decimal Base(decimal deduction) => Math.Max(0, agi - deduction - N("extra") - additional);
-        decimal Available(decimal deduction) => Math.Max(0, Cents(OrdinaryTax(Base(deduction), brackets, Year)) - N("credits"));
+        decimal Available(decimal deduction) => Math.Max(0, RegularTax(Base(deduction), brackets) - N("credits"));
         decimal Projected(decimal deduction)
         {
             var available = Available(deduction);
@@ -201,12 +201,17 @@ internal sealed partial class ReturnFile
         var tax = Available(best) - credit.Nonrefundable + se + taxes.Total;
         if (forms != null)
             PersonalForms(forms, total, agi, half, passThrough, best, best == standard ? gifts : 0,
-                additional, Base(best), Cents(OrdinaryTax(Base(best), brackets, Year)), credit, se, taxes, tax);
+                additional, Base(best), RegularTax(Base(best), brackets), credit, se, taxes, tax);
         output.AppendLine($"Taxable income {Money(Base(best))} · estimated federal tax including SE {Money(tax)}");
-        if (Year == 2026)
-            output.AppendLine($"Form 1040 cross-check · line 9 {Money(total)} · 11b {Money(agi)} · 15 {Money(Base(best))} · 16 {Money(OrdinaryTax(Base(best), brackets, Year))}.");
-        if (credit.Additional > 0) output.AppendLine(RefundReview);
-        else Settlement(output, tax, N("paid"));
+        if (HasReturnEdition)
+            output.AppendLine($"Form 1040 cross-check · line 9 {Money(total)} · 11b {Money(agi)} · 15 {Money(Base(best))} · 16 {Money(RegularTax(Base(best), brackets))}.");
+        if (credit.Additional > 0 && Year == 2026) output.AppendLine(RefundReview);
+        else
+        {
+            if (AskEarned && EarnedCreditChildren == null) output.AppendLine("EIC excluded until reviewed. " + EarnedHelp);
+            if (EarnedAmount > 0) output.AppendLine($"Form 1040 line 27a · earned income credit {Money(EarnedAmount)}. Verify Schedule EIC and all eligibility rules.");
+            Settlement(output, tax, N("paid") + credit.Additional + EarnedAmount);
+        }
         var url = Year == 2025 ? "https://www.irs.gov/pub/irs-prior/p1040--2025.pdf" : "https://www.irs.gov/pub/irs-pdf/p1040.pdf";
         output.AppendLine($"[IRS Publication 1040 · {Year}]({url}) · tax table below 100,000 and marginal computation above. Verify the edition, credits, special taxes, AMT, additional Medicare, penalties and any missing income before relying on the result.");
     }
@@ -255,7 +260,7 @@ internal sealed partial class ReturnFile
             forms.Add("S1A", lines.ToArray());
             forms.Notes.AppendLine("Schedule 1-A · verify source rows, excluded income, occupations, vehicle eligibility and which spouse qualifies for each deduction. Complete identifying fields offline.");
         }
-        output.AppendLine($"[2026 Schedule 1-A](https://www.irs.gov/pub/irs-pdf/f1040s1a.pdf) · MAGI {Money(magi)}. " +
+        output.AppendLine($"[{Year} Schedule 1-A]({IrsForm("f1040s1a")}) · MAGI {Money(magi)}. " +
             $"Tips {Money(tips)}, overtime {Money(overtime)}, vehicle interest {Money(car)}, enhanced senior {Money(seniors)}. Additional deductions {Money(total)}.");
         output.AppendLine("Check qualifying amounts, filing status and identifier eligibility offline. Exclude these deductions from extra. Payroll tax still needs separate review.");
         return total;
@@ -313,19 +318,13 @@ internal sealed partial class ReturnFile
             if (code == "MS" && Filing == "single")
                 output.AppendLine($"2025 regular income tax check {Money(Math.Max(0, amount - 10000) * .044m)} before credits, using total taxable income before the zero bracket. [Rate source]({Library.Rates[code]})");
             if (rate != null) output.AppendLine($"2025 regular income tax check {Money(amount * rate.Value)} before credits and other taxes. [Rate source]({Library.Rates[code]})");
-            if (code == "CA" && amount > 100000 && Filing != "")
+            if (code == "CA" && Filing != "" && sheet.Calculation == null)
             {
-                decimal[] edges = Filing switch
-                {
-                    "joint" or "surviving spouse" => [22158, 52528, 82904, 115084, 145448, 742958, 891542, 1485906],
-                    "head of household" => [22173, 52530, 67716, 83805, 98990, 505208, 606251, 1010417],
-                    _ => [11079, 26264, 41452, 57542, 72724, 371479, 445771, 742953]
-                };
-                var regular = Progressive(amount, edges, [1, 2, 4, 6, 8, 9.3m, 10.3m, 11.3m, 12.3m]);
-                output.AppendLine($"Form 540 regular tax check {Money(regular)} before credits and additional taxes. [Rate schedules]({Library.Rates[code]})");
+                var regular = CaliforniaTax(StateStatus(sheet), amount, Year);
+                output.AppendLine($"Form 540 regular tax check {Money(regular)} before credits and additional taxes. [Form 540 instructions](https://www.ftb.ca.gov/forms/2025/2025-540-instructions.html)");
             }
         }
-        if (code == "CA" && Year == 2026 && Form == "1065" && (sheet.CaliforniaReviewPending ||
+        if (code == "CA" && HasReturnEdition && Form == "1065" && (sheet.CaliforniaReviewPending ||
             sheet.Activity == "" || sheet.Activity == "llc" && !sheet.Lines.ContainsKey("revenue")))
             output.AppendLine("California settlement pending. Recheck legal form, applicable fee and total liability.");
         else if (PendingW2 != null || sheet.WageLiabilityPending || PaymentCheck(code, sheet) != null)

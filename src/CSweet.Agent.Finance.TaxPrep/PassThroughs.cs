@@ -20,7 +20,7 @@ internal sealed partial class ReturnFile
         public MemberCapital? Capital { get; init; }
     }
     public Dictionary<string, Allocation> Partners { get; set; } = [];
-    private bool TrackPartners => Year == 2026 && Business && Form == "1065" &&
+    private bool TrackPartners => HasReturnEdition && Business && Form == "1065" &&
         (Alias != "" || Partners.Count > 0 || DeductionLines.Count > 0 || Amounts.ContainsKey("guaranteed"));
     private decimal PartnershipResult => Amounts.GetValueOrDefault("receipts") - Amounts.GetValueOrDefault("returns") -
         Amounts.GetValueOrDefault("cogs") + Amounts.GetValueOrDefault("other") -
@@ -50,12 +50,12 @@ internal sealed partial class ReturnFile
 
     private const string PartnerHelp = """
         To split guaranteed payments, use “partner west 12000 300 200” for box 1, services (4a) and use of capital (4b). To enter item L use “partner west capital OPEN CONTRIBUTIONS NET OTHER WITHDRAWALS”. Use signed net income and other changes. Check tax basis separately.
-        On a 2026 partnership case, enter “partner west 12000 500” for one member's reviewed K-1 box 1 and total box 4c. Repeat with a different alias for every member. Use a leading minus for a loss. Use “partner west remove” to correct the roster.
+        On a 2025 or 2026 partnership case, enter “partner west 12000 500” for one member's reviewed K-1 box 1 and total box 4c. Repeat with a different alias for every member. Use a leading minus for a loss. Use “partner west remove” to correct the roster.
         Enter “guaranteed AMOUNT” for partnership line 10, already included in expenses. Verify actual allocations, separately stated items, distributions and capital accounts. Never use an ownership percentage as a substitute for the partner agreement.
         """;
     private const string InterestHelp = """
         To allocate Schedule E Part II enter “k1 north primary treatment nonpassive passive” after entering the K-1. Select passive or nonpassive for boxes 1 and 2 respectively. Empty boxes do not affect totals. Use only if all guaranteed payments belong in column k. Verify limitations first and confirm again.
-        On a personal 2026 case use one alias per entity and primary or spouse per recipient. Example “k1 north primary 1065 12000 0 500 12500”. After 1065 enter box 1, box 2, box 4c and the reviewed Schedule SE line 2 contribution from box 14 code A after adjustments. Use signed amounts for losses. For an S corporation use “k1 south spouse 1120s 6000 0 0 0”.
+        On a personal 2025 or 2026 case use one alias per entity and primary or spouse per recipient. Example “k1 north primary 1065 12000 0 500 12500”. After 1065 enter box 1, box 2, box 4c and the reviewed Schedule SE line 2 contribution from box 14 code A after adjustments. Use signed amounts for losses. For an S corporation use “k1 south spouse 1120s 6000 0 0 0”.
         Review each final K-1, associated activities, basis, at-risk rules, passive limits, guaranteed payments, other boxes, QBI and state differences. Do not duplicate amounts in other income, property or trade worksheets. If other items cannot be accounted for, leave this unconfirmed. Use “k1 north primary confirm” or “k1 north primary remove”.
         """;
     internal string OrganizerHelp(string key) => key switch { "family" => FamilyHelp, "partner" => PartnerHelp, _ => InterestHelp };
@@ -64,7 +64,7 @@ internal sealed partial class ReturnFile
     {
         var w = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         string usage = w[0] == "partner" ? PartnerHelp : InterestHelp;
-        if (Year != 2026 || w.Length < 3 || !ValidAlias(w[1])) return usage;
+        if (!HasReturnEdition || w.Length < 3 || !ValidAlias(w[1])) return usage;
         if (w[0] == "partner")
         {
             if (!Business || Form != "1065") return PartnerHelp;

@@ -19,13 +19,19 @@ public partial class IntakeTests
 
     [VisionFact]
     [Trait("Inference", "Live")]
-    public async Task LiveSyntheticWageImageBecomesAProposalThenConfirmedIncome()
+    public Task LiveSyntheticWageImageBecomesAProposalThenConfirmedIncome() => RunWagePhoto(2026);
+
+    [VisionFact]
+    [Trait("Inference", "Live")]
+    public Task Live2025WageImageToFederalAndCaliforniaForms() => RunWagePhoto(2025);
+
+    private async Task RunWagePhoto(int year)
     {
         var url = new Uri(Environment.GetEnvironmentVariable("CSWEET_TAX_VISION_URL")!);
         Assert.True(url.IsLoopback && url.Scheme is "http" or "https" && url.UserInfo.Length == 0);
         using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false })
         { Timeout = TimeSpan.FromMinutes(3) };
-        var bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "synthetic-wages.png"));
+        var bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, year == 2025 ? "synthetic-wages-2025.png" : "synthetic-wages.png"));
         var id = Guid.NewGuid();
         var image = new CommunicationAttachment(Guid.NewGuid(), id, "test.png", "image/png", bytes.Length, Convert.ToHexString(SHA256.HashData(bytes)));
         // Rehydrate only our synthetic fixture. Prompt, schema and attachment reference
@@ -72,6 +78,25 @@ public partial class IntakeTests
                 finishReason = choice.GetProperty("finish_reason").GetString()
             };
         });
+        if (year == 2025)
+        {
+            await Enter("personal 2025", "filing joint");
+            string answer = await Say("[personal 2025] read w2", Guid.NewGuid(), [image], messageId: id);
+            Assert.Contains("box 1 60,000.00", answer);
+            Assert.Contains("box 2 6,000.00", answer);
+            Assert.Contains("CA · box 16 60,000.00", answer);
+            Assert.Contains("box 17 1,800.00", answer);
+            Assert.Empty(Case("personal-2025").GetProperty("amounts").EnumerateObject());
+            await Enter("confirm w2", "states CA", "state CA resident", "interest 0", "other 0", "profit 0",
+                "adjustments 0", "itemized 0", "extra 0", "credits 0", "payments 6000 0 0 0", "review none",
+                "family 2 0", "family earned 60000", "family confirm", "eic eligible 2", "resident CA standard 2",
+                "state CA paid 1800", "records checked");
+            var result = await Say("form drafts");
+            Assert.Contains("33=8382 34=8382", result);
+            Assert.Contains("CA resident california STATE", result);
+            await TransferDraft("live-family25", result);
+            return;
+        }
         await Enter("personal 2026");
         Assert.Contains("read w2", await Say("w2"));
         var proposal = await Say("[personal 2026] read w2", Guid.NewGuid(), [image], messageId: id);

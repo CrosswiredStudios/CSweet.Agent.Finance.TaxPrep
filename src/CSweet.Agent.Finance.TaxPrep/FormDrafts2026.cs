@@ -9,7 +9,7 @@ internal sealed partial class ReturnFile
 
     // Preserve prior editions. Round the 2026 schedules at their individual
     // cents lines so both spouses' amounts add back to the return.
-    private decimal Cents(decimal value) => Year == 2026 ? decimal.Round(value, 2, MidpointRounding.AwayFromZero) : value;
+    private decimal Cents(decimal value) => HasReturnEdition ? decimal.Round(value, 2, MidpointRounding.AwayFromZero) : value;
 
     private sealed class ReviewForms
     {
@@ -27,8 +27,8 @@ internal sealed partial class ReturnFile
 
     internal string FormDrafts()
     {
-        if (Year != 2026 || Form is not ("1040" or "1065"))
-            return "Form drafts cover 2026 personal and partnership cases. Use “filing packet” for the current case.";
+        if (!HasReturnEdition || Form is not ("1040" or "1065"))
+            return "Form drafts cover 2025 or 2026 personal and partnership cases. Use “filing packet” for the current case.";
         if (Business && !TrackPartners)
             return "Enter each partner's allocation with “partner” and reconcile the roster first.";
         if (States.Keys.Any(Territory))
@@ -36,7 +36,12 @@ internal sealed partial class ReturnFile
         // Use the same completion and evidence checks as the interview. A
         // reviewed state liability never becomes a calculated state return.
         if (Next() is { } question) return "Form drafts withheld. " + question;
+        if (Year == 2025 && !Business && Payments == null &&
+            ConfirmedW2.Sum(w => w.Boxes.Withheld) != Amounts["paid"])
+            return "Reconcile all payments using “payments W2 FORM1099 OTHER ESTIMATED” before requesting forms.";
         var forms = new ReviewForms();
+        if (Year == 2025)
+            forms.Notes.AppendLine("Check all identifying fields, dependent details, elections, digital assets, qualified business income, EITC, credits, estimated penalties, refund instructions and signatures separately. California or other state returns may require further schedules.");
         if (Business) PartnershipForms(forms);
         else
         {
@@ -44,19 +49,19 @@ internal sealed partial class ReturnFile
             PersonalDraft(draft, forms);
             if (forms.Lines.Length == 0) return draft.ToString();
         }
-        var output = new StringBuilder($"# 2026 form drafts · {Label}\n");
+        var output = new StringBuilder($"# {Year} form drafts · {Label}\n");
         output.AppendLine("Incomplete review copy only. Do not file, sign or issue. This snapshot stays in chat. Regenerate after edits.")
             .AppendLine("Check the current instructions, missing lines, attachments, names, identifiers and elections offline. Blank fields are unresolved or outside this calculation.")
             .AppendLine(FormattableString.Invariant($"Tax rules · {Edition.Year} revision {Edition.Revision} · {Edition.Fingerprint}"))
             .Append(forms.Notes)
             .AppendLine("Download in Finance. The private ZIP contains federal PDF drafts and separate state worksheets.")
-            .AppendLine("```text").AppendLine("CSWEET-2026/1").Append(forms.Lines).AppendLine("END").AppendLine("```");
+            .AppendLine("```text").AppendLine($"CSWEET-{Year}/1").Append(forms.Lines).AppendLine("END").AppendLine("```");
         LocalDraft(output);
         foreach (var (code, sheet) in States.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
             output.AppendLine($"## State worksheet · {code}");
             ExportState(output, code, sheet);
-            output.AppendLine($"2026 · {Form} · {Filing}{Entity} · Review only. Verify state adjustments, taxes and payments separately.");
+            output.AppendLine($"{Year} · {Form} · {Filing}{Entity} · Review only. Verify state adjustments, taxes and payments separately.");
             StateDraft(output, code, sheet);
         }
         return output.Append($"End of review · {Label} · {States.Count.ToString(CultureInfo.InvariantCulture)} state worksheets").ToString();
@@ -105,7 +110,9 @@ internal sealed partial class ReturnFile
         (decimal Nonrefundable, decimal Additional) credit, decimal se, Surtaxes taxes, decimal tax)
     {
         decimal N(string field) => Amounts.GetValueOrDefault(field);
-        decimal? paid = credit.Additional == 0 ? N("paid") : null;
+        decimal? paid = Year == 2025 ? N("paid") + credit.Additional + EarnedAmount : credit.Additional == 0 ? N("paid") : null;
+        if (EarnedAmount > 0 && EarnedCreditChildren > 0)
+            forms.Notes.AppendLine("Complete Schedule EIC for the verified qualifying children before filing. Check any Form 8862 requirement.");
         if (paid == null) forms.Notes.AppendLine(RefundReview);
         var wages = ConfirmedW2.Count > 0 ? ConfirmedW2.Sum(f => f.Boxes.Withheld) : null;
         var other = N("other");
@@ -126,17 +133,25 @@ internal sealed partial class ReturnFile
             _ => throw new InvalidOperationException("Unsupported filing status.") };
         forms.Add("1040", ("status", status), ("1a", N("wages")), ("1z", N("wages")), ("2b", N("interest")),
             ("8", other == 0 ? income : null), ("9", total), ("10", total - agi), ("11a", agi), ("11b", agi),
-            ("12e", best - gifts), ("12f", gifts), ("13a", additional), ("14", best + deductions), ("15", taxable),
+            ("12e", best - gifts), ("12f", Year == 2026 ? gifts : null),
+            ("13a", Year == 2026 ? additional : null), ("13b", Year == 2025 ? additional : null), ("14", best + deductions), ("15", taxable),
             ("16", regular), ("18", regular), ("19", credit.Nonrefundable), ("21", N("credits") + credit.Nonrefundable),
-            ("22", tax - se - taxes.Total), ("23", se + taxes.Total), ("24a", tax), ("24c", tax), ("25a", Payments?.Wages ?? wages),
-            ("25b", Payments?.Information), ("25c", Payments?.Other), ("25d", Payments?.Withheld),
+            ("22", tax - se - taxes.Total), ("23", se + taxes.Total), ("24a", Year == 2026 ? tax : null), ("24c", Year == 2026 ? tax : null),
+            ("24", Year == 2025 ? tax : null), ("25a", Payments?.Wages ?? wages),
+            ("25b", Payments?.Information), ("25c", Payments?.Other), ("25d", Payments?.Withheld ?? (Year == 2025 && wages == N("paid") ? wages : null)),
             ("26", Payments?.Estimated), ("28", credit.Additional),
-            ("33", paid), ("34", paid > tax ? paid - tax : null), ("37", tax > paid ? tax - paid : null));
+            ("27a", Year == 2025 ? EarnedAmount : null), ("32", Year == 2025 ? credit.Additional + EarnedAmount : null), ("33", paid), ("34", paid > tax ? paid - tax : null), ("37", tax > paid ? tax - paid : null));
         bool hasE = Activities.Keys.Any(Rental) || Interests.Count > 0;
         if (hasE || N("profit") != 0 || agi != total)
             forms.Add("S1", ("3", N("profit")), ("5", scheduleE), ("10", other == 0 ? income : null),
                 ("15", half), ("26", total - agi));
-        if (Medicare != null || Investment != null)
+        if (Year == 2025)
+        {
+            if (Medicare != null || Investment != null || se > 0)
+                forms.Add("S2", ("4", se), ("11", taxes.Employment + taxes.SelfEmployment),
+                    ("12", taxes.Investment), ("21", se + taxes.Total));
+        }
+        else if (Medicare != null || Investment != null)
             forms.Add("S2", ("4", se), ("6", taxes.Investment), ("11", taxes.SelfEmployment),
                 ("15", se + taxes.SelfEmployment + taxes.Investment), ("17b", taxes.Employment),
                 ("17d", taxes.Employment), ("20", taxes.Employment), ("21", se + taxes.Total));
@@ -192,7 +207,9 @@ internal sealed partial class ReturnFile
                 Add("12", a.Value("interest"));
                 Add("14", a.Value("repairs"));
                 Add("18", a.Value("depreciation"));
-                foreach (var cost in a.Costs.OrderBy(x => x.Key, StringComparer.Ordinal)) Add(cost.Key, cost.Value);
+                foreach (var cost in a.Costs.OrderBy(x => x.Key, StringComparer.Ordinal))
+                    if (Year != 2025 || cost.Key is not ("13a" or "13b")) Add(cost.Key, cost.Value);
+                if (Year == 2025) Add("13", a.Costs.GetValueOrDefault("13a") + a.Costs.GetValueOrDefault("13b"));
                 if (a.Costs.Count == 0 && a.Value("expenses") > 0)
                     forms.Notes.AppendLine($"Split {Money(a.Value("expenses"))} already included in line 20 using rental costs.");
                 Add("20", a.Value("rent") - a.Net(true));

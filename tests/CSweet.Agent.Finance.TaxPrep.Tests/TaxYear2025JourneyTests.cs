@@ -1,0 +1,185 @@
+using CSweet.Agent.SDK;
+using System.Text.Json;
+
+namespace CSweet.Agent.Finance.TaxPrep.Tests;
+
+public partial class IntakeTests
+{
+    [Theory]
+    [InlineData(60000, true, 2, 928)]
+    [InlineData(64400, true, 2, 3)]
+    [InlineData(64430, true, 2, 0)]
+    [InlineData(68674, true, 3, 3)]
+    [InlineData(68675, true, 3, 0)]
+    [InlineData(50400, false, 1, 3)]
+    [InlineData(50434, false, 1, 0)]
+    public void PublishedEicCutoffs(int wages, bool joint, int children, int expected) =>
+        Assert.Equal(expected, ReturnFile.WageCredit2025(wages, joint, children));
+
+    [Fact]
+    public async Task Photo2025RejectsWrongEditionAndUnconfirmedIncome()
+    {
+        await Enter("personal 2025");
+        Vision(Boxes(2026));
+        var id = Guid.NewGuid();
+        var result = await Say("read w2", id, [Image(id)]);
+        Assert.DoesNotContain("Proposal only", result);
+        Assert.DoesNotContain("CSWEET-2025", await Say("form drafts"));
+        Assert.Empty(Case("personal-2025").GetProperty("confirmedW2").EnumerateArray());
+        Assert.Empty(Case("personal-2025").GetProperty("amounts").EnumerateObject());
+    }
+
+    [Fact]
+    public async Task Photo2025PassiveLossAndMidMonthBasisMustBeReviewed()
+    {
+        await Photo2025(125000, 12500);
+        await Property("bay");
+        await Enter("rental bay building 330000 2025 7", "rental bay rent 10000");
+        Assert.Contains("allowed", await Say("questions"));
+        await Enter("rental bay allowed 900", "rental bay confirm", "resident CA standard 0",
+            "state CA paid 1800", "records checked");
+        var draft = await Say("form drafts");
+        Assert.Contains("A18=5500", draft);
+        Assert.Contains("A21=-1500 A22=900", draft);
+        Assert.Contains("26=-900", draft);
+        Assert.Contains("9=124100", draft);
+        await Enter("rental bay repairs 1100");
+        Assert.Contains("allowed", await Say("questions"));
+        Assert.DoesNotContain("CSWEET-2025", await Say("form drafts"));
+    }
+
+    [Fact]
+    public void TableIntervalsAndNewYearBracketsStayDistinct()
+    {
+        Assert.Equal(0, ReturnFile.TableTax2025(4.99m, "joint"));
+        Assert.Equal(1, ReturnFile.TableTax2025(5, "joint"));
+        Assert.Equal(11823, ReturnFile.TableTax2025(99999, "joint"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ReturnFile.TableTax2025(100000, "joint"));
+        Assert.Equal(750, ReturnFile.CaliforniaTax("joint",48588,2025));
+        Assert.Equal(7440, ReturnFile.CaliforniaTax("joint",156588,2025));
+        Assert.NotEqual(7440, ReturnFile.CaliforniaTax("joint",156588,2026));
+    }
+
+    [Fact]
+    public async Task Photo2025StateExemptionsRequireAnotherReviewAfterFamilyCorrection()
+    {
+        await Enter("personal 2025", "filing joint", "states CA", "state CA resident");
+        Assert.Contains("reconcile federal income", await Say("resident CA standard 2"));
+        await Photo2025(120000, 12000);
+        await Enter("family 2 0", "family earned 120000", "family confirm", "resident CA standard 2",
+            "state CA paid 1800", "records checked");
+        Assert.Contains("CSWEET-2025", await Say("form drafts"));
+        await Enter("family 1 0", "family earned 120000", "family confirm", "records checked");
+        Assert.Contains("exemptions", await Say("questions"));
+        Assert.DoesNotContain("CSWEET-2025", await Say("form drafts"));
+        await Enter("resident CA standard 1", "records checked");
+        Assert.Contains("credits=781", await Say("form drafts"));
+    }
+
+    private async Task Photo2025(int wages, int withheld)
+    {
+        await Enter("personal 2025", "filing joint");
+        Vision(JsonSerializer.Serialize(new
+        {
+            form = "W-2", taxYear = 2025, wages, withheld,
+            states = new[] { new { code = "CA", wages, withheld = 1800 } }, unclear = false
+        }));
+        var id = Guid.NewGuid();
+        var image = Image(id);
+        var proposal = await Say("[personal 2025] read w2", id, [image]);
+        Assert.Contains("Proposal only", proposal);
+        Assert.Empty(Case("personal-2025").GetProperty("amounts").EnumerateObject());
+        await Say("[personal 2025] read w2", id, [image]);
+        Assert.Single(Calls(PlatformCapabilities.LlmChatStream));
+        var confirm = Guid.NewGuid();
+        await Say("confirm w2", confirm);
+        await Say("confirm w2", confirm);
+        Assert.Single(Case("personal-2025").GetProperty("confirmedW2").EnumerateArray());
+        await Enter("states CA", "state CA resident", "interest 0", "other 0", "profit 0",
+            "adjustments 0", "itemized 0", "extra 0", "credits 0", $"payments {withheld} 0 0 0", "review none");
+    }
+
+    [Fact]
+    public async Task Photo2025FamilyReturnsUsePublishedTablesAndRecheckEdits()
+    {
+        await Photo2025(60000, 6000);
+        await Enter("family 2 0", "family earned 60000", "family confirm", "eic eligible 2", "resident CA standard 2",
+            "state CA paid 1800", "records checked");
+        var forms = await Say("[personal 2025] form drafts");
+        Assert.StartsWith("# 2025 form drafts", forms);
+        Assert.Contains("15=28500 16=2946", forms);
+        Assert.Contains("19=2946", forms);
+        Assert.Contains("28=1454 27a=928 32=2382 33=8382 34=8382", forms);
+        Assert.Contains("deduction=11412 basis=48588", forms);
+        Assert.Contains("credits=1256", forms);
+        Assert.Contains("wages=60000 withheld=1800", forms);
+        await TransferDraft("family25", forms);
+        Assert.Equal(forms, await Say("form drafts"));
+        await Enter("interest 500");
+        Assert.DoesNotContain("CSWEET-2025", await Say("form drafts"));
+        Assert.Contains("resident CA", await Say("questions"));
+        Assert.DoesNotContain("CSWEET-2025", await Say("[personal 2026] form drafts"));
+    }
+
+    [Fact]
+    public async Task Photo2025TwoRentalsAndTwoPartnershipsStaySeparate()
+    {
+        foreach (string alias in new[] { "north", "south" })
+        {
+            int ordinary = alias == "north" ? 12000 : 8000;
+            await Enter($"business 2025 {alias}", "entity partnership", "states CA", "state CA nexus",
+                "state CA activity llc", "state CA revenue 30000", "llctax calculate", "state CA paid 800",
+                "receipts 30000", "returns 0", "cogs 0", "expenses 10000", "other 0", "depreciation 0",
+                "guaranteed 0", "deductions 13=10000", "review owners", $"partner alpha {ordinary} 0 0",
+                $"partner beta {20000-ordinary} 0 0", "records checked");
+            var business = await Say("form drafts");
+            Assert.StartsWith($"# 2025 form drafts · business 2025 {alias}", business);
+            Assert.Contains("23=20000 K1=20000", business);
+            Assert.Contains("CA nexus llc STATE revenue=30000 annual=800 fee=0 tax=800 paid=800", business);
+            await TransferDraft(alias+"25", business);
+        }
+        await Photo2025(120000, 16500);
+        foreach (var name in new[] { "birch", "loft" })
+        {
+            await Property(name);
+            await Enter($"rental {name} improvements 0", $"rental {name} building 110000 2024 5",
+                $"rental {name} costs 9=600 16=1200 17=200", $"rental {name} confirm");
+        }
+        foreach (var (alias,person) in new[] { ("north","primary"), ("south","spouse") })
+        {
+            string actual = await Say($"[business 2025 {alias}] form drafts");
+            var item = actual.Split('\n').First(x => x.StartsWith("K1 1=")).Split(' ')[1].Split('=')[1];
+            await Enter($"[personal 2025] k1 {alias} {person} 1065 {item} 0 0 0",
+                $"k1 {alias} {person} treatment passive passive", $"k1 {alias} {person} confirm");
+        }
+        Assert.Contains("wage-only", await Say("eic eligible 2"));
+        await Enter("family 2 0", "family earned 120000", "family confirm", "resident CA standard 2",
+            "state CA paid 1800", "records checked");
+        string result = await Say("form drafts");
+        Assert.StartsWith("# 2025 form drafts", result);
+        Assert.Contains("26=28000 32=20000 41=48000", result);
+        Assert.Contains("8=48000 9=168000", result);
+        Assert.Contains("15=136500 16=19858", result);
+        Assert.Contains("19=4400", result);
+        Assert.Contains("basis=156588", result);
+        Assert.DoesNotContain("CSWEET-2026", result);
+        await TransferDraft("household25", result);
+        await Enter("rental loft repairs 1500");
+        Assert.DoesNotContain("CSWEET-2025", await Say("form drafts"));
+        Assert.Contains("rental loft confirm", await Say("questions"));
+    }
+
+    [Fact]
+    public async Task Photo2025WagesAlonePrepareWithoutBorrowingNextYear()
+    {
+        await Photo2025(60000, 6000);
+        Assert.Contains("eic eligible", await Say("questions"));
+        await Enter("eic none", "resident CA standard 0", "state CA paid 1800", "records checked");
+        var result = await Say("form drafts");
+        Assert.Contains("24=2946", result);
+        Assert.Contains("33=6000 34=3054", result);
+        Assert.DoesNotContain("8812 ", result);
+        Assert.Equal(result, await Say("1040 worksheet"));
+        await TransferDraft("wages25", result);
+    }
+}

@@ -11,6 +11,9 @@ internal sealed partial class ReturnFile
         public Dictionary<string, decimal> Lines { get; set; } = [];
         public Dictionary<string, decimal> Costs { get; set; } = [];
         public decimal? AllowedLoss { get; set; }
+        public decimal? BuildingBasis { get; set; }
+        public int ServiceYear { get; set; }
+        public int ServiceMonth { get; set; }
         public bool Confirmed { get; set; }
 
         internal decimal Value(string key) => Lines.GetValueOrDefault(key);
@@ -72,7 +75,7 @@ internal sealed partial class ReturnFile
             bool rental = Rental(key);
             foreach (var field in Inputs(rental))
                 if (!sheet.Lines.ContainsKey(field.Key)) yield return ($"{key} {field.Key}", field.Prompt);
-            if (rental && Year == 2026 && sheet.Complete(true) && sheet.Net(true) < 0 &&
+            if (rental && HasReturnEdition && sheet.Complete(true) && sheet.Net(true) < 0 &&
                 sheet.Value("personal") == 0 && sheet.Value("rented") > 0 && sheet.AllowedLoss == null)
                 yield return (key + " allowed", $"Use “{key} allowed AMOUNT” for the reviewed Schedule E line 22 loss magnitude after at-risk and passive limits. Do not include prior-year losses.");
             else if (sheet.Complete(rental) && (!sheet.Confirmed || !sheet.Eligible(rental)))
@@ -114,7 +117,23 @@ internal sealed partial class ReturnFile
             if (!rental) Amounts["profit"] = sheet.Net(false);
             sheet.Confirmed = true;
         }
-        else if (Year == 2026 && rental && words is [_, _, "allowed", var loss])
+        else if (rental && HasReturnEdition && words.Length >= 3 && words[2] == "building")
+        {
+            const string help = "Use “rental cabin building BASIS YEAR MONTH” only for a single 100% rental residential building under 27.5-year GDS held through year-end. Exclude land, personal use, improvements, conversions, dispositions, changes of basis and prior corrections. Enter reviewed total depreciation manually otherwise.";
+            if (words is not [_, _, _, var raw, var y, var m] || !Amount(raw, out var basis) || basis == 0 ||
+                !int.TryParse(y, out int start) || !int.TryParse(m, out int month) || month is < 1 or > 12 ||
+                start < 1987 || start > Year || sheet.Value("personal") != 0) return help;
+            int elapsed = (Year - start) * 12 - month;
+            if (elapsed >= 318) return "Review the final recovery year and accumulated depreciation before entering the amount.";
+            decimal months = Year == start ? 12.5m - month : 12;
+            sheet.BuildingBasis = basis;
+            sheet.ServiceMonth = month;
+            sheet.ServiceYear = start;
+            sheet.Lines["depreciation"] = Cents(basis * months / 330);
+            sheet.Confirmed = false;
+            sheet.AllowedLoss = null;
+        }
+        else if (HasReturnEdition && rental && words is [_, _, "allowed", var loss])
         {
             if (!sheet.Complete(true) || sheet.Value("personal") != 0 || sheet.Value("rented") == 0 ||
                 sheet.Net(true) >= 0 || !Amount(loss, out var allowed) || allowed > -sheet.Net(true))
@@ -122,7 +141,7 @@ internal sealed partial class ReturnFile
             sheet.AllowedLoss = allowed;
             sheet.Confirmed = false;
         }
-        else if (Year == 2026 && rental && words is [_, _, "costs", ..])
+        else if (HasReturnEdition && rental && words is [_, _, "costs", ..])
         {
             const string help = "Replace other expenses with reviewed Schedule E lines, e.g. “rental cabin costs 9=600 16=1200 17=200”. Use lines 5–11, 13a, 13b, 15–17 and 19 once each. Omitted lines are zero. Keep 12, 14 and 18 separate.";
             if (words.Length < 4) return help;
@@ -150,6 +169,12 @@ internal sealed partial class ReturnFile
             }
             if (!rental && sheet.Confirmed) Amounts.Remove("profit");
             if (field == "expenses") sheet.Costs.Clear();
+            if (field == "depreciation") sheet.BuildingBasis = null;
+            if (sheet.BuildingBasis != null && field == "personal" && n > 0)
+            {
+                sheet.BuildingBasis = null;
+                sheet.Lines.Remove("depreciation");
+            }
             sheet.AllowedLoss = null;
             sheet.Confirmed = false;
             sheet.Lines[field] = n;
@@ -166,8 +191,10 @@ internal sealed partial class ReturnFile
         {
             bool rental = Rental(key);
             output.AppendLine($"### {(rental ? "Schedule E" : "Schedule C")} · {key}");
-            if (rental && Year == 2026)
+            if (rental && HasReturnEdition)
             {
+                if (sheet.BuildingBasis is decimal basis)
+                    output.AppendLine($"Building basis {Money(basis)} · placed in service {sheet.ServiceYear}-{sheet.ServiceMonth:00} · 27.5-year GDS mid-month, straight line. Verify prior depreciation and Form 4562.");
                 foreach (var (line, value) in sheet.Costs)
                     output.AppendLine($"- Schedule E line {line} · {Money(value)} (included in expenses)");
                 if (sheet.Complete(true))

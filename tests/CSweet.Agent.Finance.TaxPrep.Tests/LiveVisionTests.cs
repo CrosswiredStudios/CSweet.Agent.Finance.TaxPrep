@@ -98,7 +98,19 @@ public partial class IntakeTests
         Assert.Contains("14=47900 15=60100", personal);
         Assert.Contains("deduction=30100", personal);
         await TransferDraft("ocr-itemized25", personal);
-        await Enter("schedulea clear", "itemized 0", "qbi simplified 0 12000 8000", "qbi confirm",
+        await Enter("bankinterest 1200.40 799.60", "bankinterest confirm");
+        Assert.Contains("Re-enter Schedule A", await Say("questions"));
+        Assert.DoesNotContain("CA-INT/", await Say("official forms"));
+        await Enter("schedulea 9000 12000 13500 200 15000 500", "schedulea confirm",
+            "qbi simplified 0 12000 8000", "qbi confirm", "family earned 60000", "family confirm",
+            "resident CA compare 2", "records checked");
+        var interest = await Say("official forms");
+        Assert.Contains("CA-INT/1 1200.40,0.00 799.60,0.00", interest);
+        Assert.Contains("9=110000", interest);
+        Assert.Contains("12e=43750", interest);
+        Assert.Contains("deduction=29950", interest);
+        await TransferDraft("ocr-bank25", interest);
+        await Enter("bankinterest clear","interest 0","schedulea clear", "itemized 0", "qbi simplified 0 12000 8000", "qbi confirm",
             "family earned 60000", "family confirm", "resident CA standard 2", "records checked");
         var restored = await Say("official forms");
         Assert.DoesNotContain("CA-A/1", restored);

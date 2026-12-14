@@ -117,7 +117,8 @@ internal sealed partial class ReturnFile
         decimal limit = Math.Min(available, f.Limit ?? available);
         decimal used = Math.Min(after, limit);
         decimal remaining = Math.Min(after - used, f.Children * rules.Refundable);
-        decimal earnedTest = Cents(rules.EarnedRate * Math.Max(0, (f.Earned ?? 0) - rules.EarnedFloor));
+        decimal? earned = f.Earned is decimal value ? WageLine(value) : null;
+        decimal earnedTest = Cents(rules.EarnedRate * Math.Max(0, (earned ?? 0) - rules.EarnedFloor));
         decimal refundable = Math.Min(remaining, Math.Max(earnedTest, f.Children >= 3 ? f.Line25 ?? 0 : 0));
         if (forms != null)
         {
@@ -126,8 +127,8 @@ internal sealed partial class ReturnFile
                 ("6", f.Others), ("7", rules.Other * f.Others), ("8", amount), ("9", threshold), ("10", excess),
                 ("11", reduction), ("12", after), ("13", limit), ("14", used), ("16a", after - used),
                 ("count", after > used ? f.Children : null), ("16b", after > used ? rules.Refundable * f.Children : null),
-                ("17", remaining > 0 ? remaining : null), ("18a", remaining > 0 ? f.Earned : null),
-                ("19", remaining > 0 && f.Earned > rules.EarnedFloor ? f.Earned - rules.EarnedFloor : null), ("20", remaining > 0 ? earnedTest : null),
+                ("17", remaining > 0 ? remaining : null), ("18a", remaining > 0 ? earned : null),
+                ("19", remaining > 0 && earned > rules.EarnedFloor ? earned - rules.EarnedFloor : null), ("20", remaining > 0 ? earnedTest : null),
                 ("21", alternative ? f.Line21 : null), ("22", alternative ? f.Line22 : null),
                 ("23", alternative ? f.Line21 + f.Line22 : null), ("24", alternative ? f.Line24 : null),
                 ("25", alternative ? f.Line25 : null), ("26", alternative ? Math.Max(earnedTest, f.Line25!.Value) : null),

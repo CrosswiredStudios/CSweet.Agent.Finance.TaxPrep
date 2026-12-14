@@ -97,7 +97,7 @@ public partial class IntakeTests
             "resident CA standard 0", "state CA paid 300.50", "records checked");
         string draft = await Say("form drafts");
         Assert.Contains("CA-W2/1 0 41000.36,500.29,41000.36,150.25 34000.36,500.29,34000.36,150.25", draft);
-        Assert.Contains("status=1 1a=75000.72", draft);
+        Assert.Contains("status=1 1a=75001 1z=75001 2b=0 8=0 9=75001", draft);
         Assert.Contains("wages=75001 withheld=301", draft);
         Assert.Contains(" 37=", draft);
         await TransferDraft("single25", draft);

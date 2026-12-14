@@ -144,6 +144,9 @@ internal sealed partial class ReturnFile
         if (!Business && Filing == "") yield return ("filing", "Filing status? Use single, joint, separate, head of household or surviving spouse.");
         foreach (var q in InventoryQuestions()) yield return q;
         foreach (var q in RemainingWorksheets()) yield return q;
+        if (BankIssue() is { } interestIssue) yield return ("bankinterest", interestIssue);
+        if (ReviewedBankInterest is { } bank && (Payments?.Information ?? 0) != bank.Withheld)
+            yield return ("payments", $"Reconcile 1099 withholding to the confirmed box 4 total {Money(bank.Withheld)} using “payments W2 INFORMATION 0 ESTIMATED EXTENSION”.");
         foreach (var q in Fields())
         {
             if (q.Field == "paid" && Interview != null && !Business && Payments == null)
@@ -222,6 +225,7 @@ internal sealed partial class ReturnFile
     {
         var countParts = text.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
         if (countParts.Length == 2 && CountKey(countParts[0])) return RecordCount(countParts[0], countParts[1]);
+        if (text == "bankinterest" || text.StartsWith("bankinterest ")) return AnswerBank(text);
         if (text == "schedulea" || text.StartsWith("schedulea ")) return AnswerScheduleA(text);
         if (text.StartsWith("passive ")) return AnswerPassive(text);
         if (text.StartsWith("qbi ")) return AnswerQbi(text);
@@ -443,6 +447,7 @@ internal sealed partial class ReturnFile
             }
             if (field == "wages" && Payments != null && Amounts.GetValueOrDefault("wages") != amount)
                 PaymentReviewPending = true;
+            if (field == "interest") BankStatements = null;
             if (field == "itemized") DropDeductionReview();
             Amounts[field] = amount;
         }

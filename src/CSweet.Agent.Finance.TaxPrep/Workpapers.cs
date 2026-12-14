@@ -142,7 +142,7 @@ internal sealed partial class ReturnFile
         decimal primary = Employment("primary", PrimaryProfit, Income("sswages"), forms);
         decimal spouse = Employment("spouse", SpouseProfit, Income("spousewages"), forms);
         decimal half = EmploymentAmount(primary / 2) + EmploymentAmount(spouse / 2);
-        decimal total = Income("wages") + Income("interest") + Income("other") + Income("profit") + RentalIncome + Shares;
+        decimal total = ReturnWages + Income("interest") + Income("other") + Income("profit") + RentalIncome + Shares;
         return (total, half, primary + spouse, total - half - Income("adjustments"), primary, spouse);
     }
 

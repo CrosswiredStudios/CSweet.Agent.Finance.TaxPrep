@@ -146,7 +146,7 @@ internal sealed partial class ReturnFile
         if (additional != 0) forms.Notes.AppendLine("Attach Schedule 1-A and verify all qualifying amounts.");
         var status = Filing switch { "single" => 1, "joint" => 2, "head of household" => 4, "surviving spouse" => 5,
             _ => throw new InvalidOperationException("Unsupported filing status.") };
-        forms.Add("1040", ("status", status), ("1a", N("wages")), ("1z", N("wages")), ("2b", N("interest")),
+        forms.Add("1040", ("status", status), ("1a", ReturnWages), ("1z", ReturnWages), ("2b", N("interest")),
             ("8", other == 0 ? income : null), ("9", total), ("10", total - agi), ("11a", agi), ("11b", agi),
             ("12e", best - gifts), ("12f", Year == 2026 ? gifts : null),
             ("13a", Year == 2026 ? additional : qbi), ("13b", Year == 2025 ? additional : null), ("14", best + deductions), ("15", taxable),

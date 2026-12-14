@@ -14,7 +14,7 @@ public partial class IntakeTests
         var before = await Say("form drafts");
         var count = Saved.Count();
         var answer = await Say("rule years");
-        Assert.Contains("2025 revision 6", answer);
+        Assert.Contains("2025 revision 7", answer);
         Assert.Contains("2026 revision 1", answer);
         Assert.DoesNotContain("2027 revision", answer);
         Assert.Contains($"Tax rules · 2026 revision 1 · {TaxEdition.For(2026).Fingerprint}", before);
@@ -52,6 +52,17 @@ public sealed class TaxEditionTests
         Assert.Equal(32200, edition.Ordinary("joint").Standard);
         Assert.NotEqual(edition.Fingerprint, synthetic.Fingerprint);
         Assert.Equal(edition.Fingerprint, Load(Source().ReplaceLineEndings("\r\n")).Fingerprint);
+    }
+
+    [Fact]
+    public void BankRulesAreRequiredForTheInterestEdition()
+    {
+        using var reader = new StreamReader(typeof(TaxEdition).Assembly.GetManifestResourceStream("TaxEdition.2025.json")!);
+        var input = JsonNode.Parse(reader.ReadToEnd())!;
+        input["Bank"]!["PayerRows"] = 15;
+        Assert.Throws<InvalidDataException>(() => Load(input.ToJsonString(), 2025));
+        input["Bank"] = null;
+        Assert.Throws<InvalidDataException>(() => Load(input.ToJsonString(), 2025));
     }
 
     [Fact]

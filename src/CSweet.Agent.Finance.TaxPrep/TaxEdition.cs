@@ -71,7 +71,7 @@ internal sealed record CaliforniaDefaults(decimal Single, decimal Household, dec
 internal sealed record AnnualData(int Schema, int Year, int Revision, string Stage, string[] Sources,
     ImmutableArray<decimal> Rates, Dictionary<string, FederalStatus> Federal, PayrollRules Payroll,
     FamilyRules? Family, DeductionRules? Deductions, StateFees? California,
-    Dictionary<string, FilingBands> Resident, Dictionary<string, FilingBands> Corporate, string? FederalTableSha256 = null, CaliforniaDefaults? ResidentDefaults = null, EarnedCreditRules? EarnedCredit = null, QbiRules? Qbi = null, PassiveRules? Passive = null, ResidentialRules? Residential = null, ItemizationRules? Itemization = null);
+    Dictionary<string, FilingBands> Resident, Dictionary<string, FilingBands> Corporate, string? FederalTableSha256 = null, CaliforniaDefaults? ResidentDefaults = null, EarnedCreditRules? EarnedCredit = null, QbiRules? Qbi = null, PassiveRules? Passive = null, ResidentialRules? Residential = null, ItemizationRules? Itemization = null, InterestRules? Bank = null);
 
 internal sealed class TaxEdition
 {
@@ -99,6 +99,8 @@ internal sealed class TaxEdition
     internal PayrollRules Payroll { get; }
     internal FamilyRules Family => family ?? throw new InvalidOperationException("Unsupported family credit program.");
     internal DeductionRules Deductions => deductions ?? throw new InvalidOperationException("Unsupported deductions program.");
+    private readonly InterestRules? bank;
+    internal InterestRules Bank => bank ?? throw new InvalidOperationException("Unsupported interest edition.");
     private readonly ItemizationRules? itemization;
     internal ItemizationRules Itemization => itemization ?? throw new InvalidOperationException("Unsupported Schedule A edition.");
     internal int ResidentialMonths { get; }
@@ -138,6 +140,7 @@ internal sealed class TaxEdition
         FederalTableSha256 = data.FederalTableSha256;
         residentDefaults = data.ResidentDefaults;
         earnedCredit = data.EarnedCredit;
+        bank = data.Bank;
         itemization = data.Itemization;
         ResidentialMonths = data.Residential?.RecoveryMonths ?? 330;
         passive = data.Passive;
@@ -184,6 +187,8 @@ internal sealed class TaxEdition
         var p = data.Payroll;
         RequirePositive(p.WageCap, p.Minimum, p.Threshold, p.JointThreshold);
         Fractions(p.EarningsFactor, p.Social, p.Medicare, p.Additional, p.RegularWithholding, p.InvestmentRate);
+        if (year == 2025 && data.Bank == null || data.Bank is { Valid: false })
+            throw new InvalidDataException("Missing or invalid bank interest rules.");
         if (year == 2025 && data.Itemization == null || data.Itemization is { Valid: false })
             throw new InvalidDataException("Missing or invalid Schedule A rules.");
         if ((year == 2025) != (data.Residential != null) ||

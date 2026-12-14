@@ -1,4 +1,5 @@
 using System.Globalization;
+using CSweet.TaxEngine.Calculations;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -9,7 +10,7 @@ internal sealed partial class ReturnFile
     // The CTC and EIC qualifying-child tests differ. Never infer EIC status
     // from a family worksheet, an image, or a positive prior-year credit.
     public int? EarnedCreditChildren { get; set; }
-    private const string EarnedHelp = "Check 2025 Form 1040 line 27a using the IRS EIC worksheet. For US wage-only income equal to earned income and AGI, use “eic eligible 2” with the separately verified EIC child count (0–3, use 3 for three or more). Confirm valid SSNs, ages, US residence, relationship, support, competing claims, income exclusions, investment limits, dependency, prior disallowance and any required Form 8862. Use “eic none” if ineligible. Review other cases separately.";
+    private const string EarnedHelp = "Check 2025 Form 1040 line 27a using the IRS EIC worksheet. For US wage-only cases or wages with only confirmed domestic bank interest, use “eic eligible 2” with the separately verified EIC child count (0–3, use 3 for three or more). Confirm valid SSNs, ages, US residence, relationship, support, competing claims, income exclusions, investment limits, dependency, prior disallowance and any required Form 8862. Use “eic none” if ineligible. Review other cases separately.";
     private static readonly Lazy<int[][]> Credits2025 = new(() =>
     {
         using var reader = new StreamReader(typeof(ReturnFile).Assembly.GetManifestResourceStream(
@@ -26,8 +27,9 @@ internal sealed partial class ReturnFile
     private bool WageCreditCase => Year == 2025 && !Business && Filing is "single" or "joint" or "head of household" or "surviving spouse" &&
         ConfirmedW2.Count > 0 && !WageMismatch && PendingW2 == null && Activities.Count == 0 && Interests.Count == 0 &&
         Flags.Length > 0 && !Flags.Intersect(["dependent","investments"]).Any() &&
-        Income("wages") > 0 && new[] { "other","interest","profit","adjustments" }.All(k => Amounts.TryGetValue(k, out var a) && a == 0);
-    private bool AskEarned => WageCreditCase && Income("wages") < (Filing == "joint" ? Edition.EarnedCredit.Joint : Edition.EarnedCredit.Single)[3];
+        ReturnWages > 0 && Amounts.TryGetValue("interest", out var interest) &&
+        (interest == 0 || ReviewedBankInterest != null && ReturnWages >= Edition.Bank.MinimumWages) && new[] { "other","profit","adjustments" }.All(k => Amounts.TryGetValue(k, out var a) && a == 0);
+    private bool AskEarned => WageCreditCase && ReturnWages < (Filing == "joint" ? Edition.EarnedCredit.Joint : Edition.EarnedCredit.Single)[3];
 
     internal static int WageCredit2025(decimal wages, bool joint, int children)
     {
@@ -37,8 +39,16 @@ internal sealed partial class ReturnFile
         return Credits2025.Value[(int)(wages / 50)][(joint ? 4 : 0) + children];
     }
 
+    private int ExpectedEic(decimal wage, int children)
+    {
+        int Lookup(int n) => WageCredit2025(n, Filing == "joint", children);
+        return ReviewedBankInterest is { } bank
+            ? BankInterest.Credit(Edition.Bank, checked((int)wage), bank, Lookup)
+            : WageCredit2025(wage, Filing == "joint", children);
+    }
+
     private int EarnedAmount => WageCreditCase && EarnedCreditChildren is >= 0 and <= 3
-        ? WageCredit2025(Income("wages"), Filing == "joint", EarnedCreditChildren.Value) : 0;
+        ? ExpectedEic(ReturnWages, EarnedCreditChildren.Value) : 0;
 
     private string? AnswerEarned(string text)
     {

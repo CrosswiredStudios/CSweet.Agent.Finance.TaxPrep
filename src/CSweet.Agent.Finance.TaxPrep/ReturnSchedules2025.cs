@@ -99,6 +99,7 @@ internal sealed partial class ReturnFile
         !HasTrade && Income("profit") == 0;
     private decimal EmploymentAmount(decimal amount) => WholeMemberTax ? Dollars(amount) : Cents(amount);
     private bool HasOwnerPay(string key) => key is "wages" or "paid" || key == "itemized" && ItemizationReview != null ||
+        key == "interest" && ReviewedBankInterest != null ||
         key == "sswages" && PrimaryProfit > 0 || key == "spousewages" && SpouseProfit > 0;
 
     private decimal ReviewedEarnedIncome(decimal wages) =>

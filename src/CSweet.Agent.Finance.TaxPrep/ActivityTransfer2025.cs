@@ -32,9 +32,9 @@ internal sealed partial class ReturnFile
         if (EmploymentTransferIssue() is { } problem) return problem;
         var agi = FederalIncome(null).AGI;
         var ceiling = Filing == "joint" ? Edition.Payroll.JointThreshold : Edition.Payroll.Threshold;
-        if (agi < Edition.EarnedCredit.Joint.Max() || agi >= ceiling || Amounts["wages"] != Dollars(Amounts["wages"]) ||
+        if (agi < Edition.EarnedCredit.Joint.Max() || agi >= ceiling ||
             Qbi.Businesses.Any(n => n != Dollars(n)) || Qbi.PriorLoss != Dollars(Qbi.PriorLoss))
-            return "Check whole-dollar wages, QBI, earned income credit and additional taxes. Income outside this transfer range needs separate preparation.";
+            return "Check wages, whole-dollar QBI, earned income credit and additional taxes. Income outside this transfer range needs separate preparation.";
         if (Qbi.Mode == "simplified" && BeforeQbi() is decimal before)
         {
             var deduction = QbiDeduction(Qbi, before);

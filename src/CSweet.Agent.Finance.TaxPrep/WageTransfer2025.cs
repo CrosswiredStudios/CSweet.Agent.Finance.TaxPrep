@@ -5,6 +5,11 @@ namespace CSweet.Agent.Finance.TaxPrep;
 
 internal sealed partial class ReturnFile
 {
+    // Keep confirmed source rows at cent precision for reconciliation. On
+    // whole-dollar returns, round once after adding every employer's box 1.
+    private decimal WageLine(decimal value) => Year == 2025 && ConfirmedW2.Count > 0 ? Dollars(value) : value;
+    private decimal ReturnWages => WageLine(Income("wages"));
+
     // Only emit evidence after the ordinary completion checks. The client
     // independently recomputes the return and never treats prose as authorization.
     private void WriteOfficialTransfer(StringBuilder output, bool originals)
@@ -22,6 +27,7 @@ internal sealed partial class ReturnFile
             return FormattableString.Invariant($"{b.Wages:0.00},{b.Withheld:0.00},{b.States[0].Wages:0.00},{b.States[0].Withheld:0.00}");
         }
         WriteOfflineSteps(output);
+        WriteBankEvidence(output);
         if (ItemizationReview is { } review)
         {
             output.AppendLine(DeductionComparison());
@@ -73,19 +79,21 @@ internal sealed partial class ReturnFile
                 x.Boxes.Withheld + x.Boxes.States[0].Withheld > x.Boxes.Wages))
             return "Confirm each original W-2 and reconcile California wages and withholding. Different state wages require additional review.";
         decimal wage = Amounts["wages"];
-        if ((!activities && Dollars(wage) is < 40000 or >= 100000) || Flags.Any(x => x is not ("none" or "children")) ||
+        if (BankIssue() is { } problem) return problem;
+        if (Income("interest") != 0 && ReviewedBankInterest == null)
+            return "Review taxable interest by payer with “bankinterest” before generating forms.";
+        var threshold = Filing == "joint" ? Edition.Payroll.JointThreshold : Edition.Payroll.Threshold;
+        if (wage > threshold || !activities && (ReturnWages < Edition.Bank.MinimumWages || FederalIncome(null).AGI >= threshold))
+            return "Review wages, investment income, actual Medicare wages and additional taxes.";
+        if (Flags.Any(x => x is not ("none" or "children")) ||
             Medicare != null || Investment != null || Amounts.Any(p => p.Value != 0 && !HasOwnerPay(p.Key)) ||
             !PaymentsReconcile(state))
-            return "Check wages, verified deductions and payments. Use “payments W2 0 0 ESTIMATED EXTENSION” for verified federal totals and “state CA payments ESTIMATES APPLIED EXTENSION” for California amounts beyond box 17. Other withholding, adjustments or credits need separate review.";
+            return "Check wages, verified deductions and payments. Use “payments W2 INFORMATION 0 ESTIMATED EXTENSION” for verified federal totals including confirmed box 4 withholding and “state CA payments ESTIMATES APPLIED EXTENSION” for California amounts beyond box 17. Other withholding, adjustments or credits need separate review.";
         if (count != (Family?.Children ?? 0) || count > 2 ||
-            Family != null && (Family is not { Confirmed: true, Others: 0, Limit: null } || Family.Earned != ReviewedEarnedIncome(wage)) ||
-            (activities ? EarnedAmount != 0 : WageCredit2025(Dollars(wage), Filing == "joint", count) != EarnedAmount) ||
+            Family != null && (Family is not { Confirmed: true, Others: 0, Limit: null } || Family.Earned == null || WageLine(Family.Earned.Value) != ReviewedEarnedIncome(ReturnWages)) ||
+            (activities ? EarnedAmount != 0 : ExpectedEic(ReturnWages, count) != EarnedAmount) ||
             EarnedAmount != 0 && EarnedCreditChildren != count)
             return "Check Schedule 8812 and EIC eligibility independently. Only matching qualifying child and California exemption counts from zero to two are supported.";
-        if (activities) return null;
-        decimal taxable = Math.Max(0, wage - Math.Max(Edition.Ordinary(Filing).Standard, Income("itemized")));
-        if (TableTax2025(taxable, Filing) != TableTax2025(Dollars(taxable), Filing))
-            return "Rounding wages changes the tax table interval. Review the exact amounts separately.";
         return null;
     }
 }

@@ -110,6 +110,7 @@ internal sealed partial class ReturnFile
             key = PossibleDuplicate ? "distinct w2" : "confirm w2";
             prompt = "Proposal only. " + Describe(PendingW2.Boxes) + "\n" + Confirmation;
         }
+        if (Year == 2025 && !Business && key == "interest") prompt += " " + BankHelp;
         if (Year == 2025 && !Business && key == "itemized") prompt += " " + ScheduleAHelp;
         if (ItemizationReview != null && key is "state CA base" or "state CA tax")
             prompt += " Use “resident CA compare COUNT” to choose the larger California deduction after review.";

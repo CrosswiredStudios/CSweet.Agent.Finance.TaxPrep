@@ -36,7 +36,7 @@ internal sealed partial class ReturnFile
         if (Year != 2025 || Business || Filing is not ("single" or "joint") || HasTrade || PendingW2 != null ||
             WageMismatch || ConfirmedW2.Count == 0 || Interview is not { } plan || plan.Jobs != ConfirmedW2.Count ||
             plan.Properties != PropertyCount || plan.Shares != Interests.Count || PropertyCount > 3 || Interests.Count > 4 ||
-            !Amounts.TryGetValue("wages", out decimal wages) || wages <= 0 || wages != Dollars(wages) ||
+            ReturnWages <= 0 ||
             Amounts.Any(x => !HasOwnerPay(x.Key) && x.Value != 0)) return null;
 
         var rentals = Activities.OrderBy(p => p.Key, StringComparer.Ordinal).ToArray();
@@ -59,7 +59,8 @@ internal sealed partial class ReturnFile
         decimal excess = Math.Max(0, losses.Sum(r => r.Loss) - gains);
         decimal rentalLoss = Math.Max(0, -rows.Where(r => r.IsRental).Sum(r => r.Current - r.Prior));
         var rules = Edition.Passive;
-        decimal modified = wages + active;
+        decimal wages = ReturnWages;
+        decimal modified = wages + Income("interest") + active;
         decimal cap = Math.Min(rules.Maximum, Dollars(Math.Max(0, rules.Ceiling - modified) * rules.Rate));
         // Part VI applies only to rental activities with overall losses.
         // Part VII allocates the remaining suspension across both types.
@@ -69,7 +70,7 @@ internal sealed partial class ReturnFile
         var suspended = Allocate(excess - special, remaining);
         var stamp = JsonSerializer.SerializeToUtf8Bytes(new
         {
-            Edition.Fingerprint, Filing, wages,
+            Edition.Fingerprint, Filing, wages, bankInterest = Income("interest"),
             prior = rows.Select(r => new { r.Key, r.Prior }),
             properties = rentals.Select(p => new { p.Key, lines = p.Value.Lines.OrderBy(x => x.Key, StringComparer.Ordinal),
                 costs = p.Value.Costs.OrderBy(x => x.Key, StringComparer.Ordinal), p.Value.BuildingBasis, p.Value.ServiceYear, p.Value.ServiceMonth, p.Value.Additions }),

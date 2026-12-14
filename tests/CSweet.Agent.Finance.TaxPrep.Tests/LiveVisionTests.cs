@@ -58,8 +58,10 @@ public partial class IntakeTests
 
     private async Task ConfirmImageToKit(Guid id, CommunicationAttachment image, string sample)
     {
-        await Enter("personal 2025", "filing joint");
+        await Enter("personal 2025", "interview", "filing joint", "jobs 1", "properties 0", "k1s 0");
         string answer = await Say("[personal 2025] read w2", Guid.NewGuid(), [image], messageId: id);
+        Assert.EndsWith("Next field · confirm w2", answer);
+        await TransferDraft("proposal-" + sample, answer);
         Assert.Contains("box 1 60,000.00", answer);
         Assert.Contains("box 2 6,000.00", answer);
         Assert.Contains("CA · box 16 60,000.00", answer);

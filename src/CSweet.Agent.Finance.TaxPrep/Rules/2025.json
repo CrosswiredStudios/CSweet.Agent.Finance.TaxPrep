@@ -1,7 +1,7 @@
 {
   "Schema": 1,
   "Year": 2025,
-  "Revision": 2,
+  "Revision": 3,
   "Stage": "review",
   "Sources": [
     "https://www.irs.gov/irb/2024-45_IRB",
@@ -13,6 +13,8 @@
     "https://www.irs.gov/pub/irs-prior/f1040se--2025.pdf",
     "https://www.irs.gov/pub/irs-prior/p527--2025.pdf",
     "https://www.irs.gov/pub/irs-prior/f1040sse--2025.pdf",
+    "https://www.irs.gov/pub/irs-prior/f8995--2025.pdf",
+    "https://www.irs.gov/pub/irs-prior/i8995--2025.pdf",
     "https://www.irs.gov/pub/irs-prior/f8959--2025.pdf",
     "https://www.irs.gov/pub/irs-prior/f8960--2025.pdf",
     "https://www.irs.gov/pub/irs-prior/i1065--2025.pdf",
@@ -251,6 +253,11 @@
     "SingleLimit": 252203,
     "JointLimit": 504411,
     "HeadLimit": 378310
+  },
+  "Qbi": {
+    "Threshold": 197300,
+    "JointThreshold": 394600,
+    "Rate": 0.20
   },
   "EarnedCredit": {
     "TableSha256": "1DF8AF37EE2FF069C58CAF06BEBBEB42E53C1E2A1ACEF07780437FC2E153DD14",

@@ -34,6 +34,7 @@ internal sealed partial class ReturnFile
         return text.ToString();
     }
 
+    private const int MaxWageStatements = 16;
     private bool PossibleDuplicate => PendingW2 is { } next && ConfirmedW2.Any(f =>
         f.Boxes.Wages == next.Boxes.Wages && f.Boxes.Withheld == next.Boxes.Withheld);
 
@@ -95,10 +96,10 @@ internal sealed partial class ReturnFile
                 if (sheet.Scope == "exempt") sheet.Scope = "review";
             }
             RecordsChecked = false;
-            return (true, $"Confirmed {ConfirmedW2.Count} W-2 form(s). Wages {Money(wages)} and withholding {Money(paid)}. Verify total payments, other boxes and state sourcing separately.\n" + Status());
+            return (true, $"Confirmed {ConfirmedW2.Count} W-2 form(s). Wages {Money(wages)} and withholding {Money(paid)}. Verify total payments, other boxes and state sourcing separately." + (Guided ? "" : "\n" + Status()));
         }
         if (command != "read w2" || !W2Request.Accepts(turn)) return (false, W2Help);
-        if (ConfirmedW2.Count >= 16) return (false, "Use reviewed combined totals for additional forms.");
+        if (ConfirmedW2.Count >= MaxWageStatements) return (false, "Use reviewed combined totals for additional forms.");
         string digest = turn.Attachments[0].Sha256.ToUpperInvariant();
         if (ConfirmedW2.Any(f => f.Digest == digest)) return (false, "Already confirmed this upload. No amounts changed.");
         const string manual = "I could not verify one clear W-2 for this year. Check the year, image and vision settings or enter wages and paid manually. No amounts changed.";

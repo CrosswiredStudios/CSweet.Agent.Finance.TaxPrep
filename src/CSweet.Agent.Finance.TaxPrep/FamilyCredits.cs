@@ -33,6 +33,7 @@ internal sealed partial class ReturnFile
 
     internal void InvalidateDependentReview()
     {
+        Qbi = null;
         EarnedCreditChildren = null;
         if (Family == null) return;
         Family.Confirmed = false;

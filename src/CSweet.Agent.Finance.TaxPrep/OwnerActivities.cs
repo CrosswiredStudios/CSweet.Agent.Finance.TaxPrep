@@ -30,6 +30,7 @@ internal sealed partial class ReturnFile
     }
 
     public Dictionary<string, OwnerActivity> Activities { get; set; } = [];
+    private const int MaxRentals = 8;
     private static bool Rental(string key) => key.StartsWith("rental ");
     private bool HasTrade => Activities.Keys.Any(k => !Rental(k));
     private decimal RentalIncome => Activities.Where(p => Rental(p.Key)).Sum(p => p.Value.Carry(true));
@@ -107,7 +108,7 @@ internal sealed partial class ReturnFile
             RecordsChecked = false;
             return null;
         }
-        if (!exists && (!rental && HasTrade || rental && Activities.Keys.Count(Rental) >= 8))
+        if (!exists && (!rental && HasTrade || rental && Activities.Keys.Count(Rental) >= MaxRentals))
             return "Use separate review for more than eight properties or multiple proprietorships.";
         sheet ??= new();
         if (words is [_, _, "confirm"])

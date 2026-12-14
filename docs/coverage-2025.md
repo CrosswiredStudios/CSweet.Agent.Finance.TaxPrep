@@ -1,6 +1,12 @@
 # Preparing a 2025 review packet
 
-Use TaxPrep 0.14.0 with a Finance client that supports the 2025 edition. The agent includes the reviewed tables and rules. Finance includes PDF templates. Neither needs a folder of public PDFs at runtime. A configured vision provider is required to read a photo. You can also enter amounts manually.
+Use TaxPrep 0.15.0 with a Finance client that supports the 2025 edition. The agent includes the reviewed tables and rules. Finance includes PDF templates. Neither needs a folder of public PDFs at runtime. A configured vision provider is required to read a photo. You can also enter amounts manually.
+
+## Pick up a guided case
+
+Use **Finance → Tax prep → Start or resume interview** or send `[personal 2025] interview`. Use `[business 2025 north] interview` for a separate business. In Finance, review each suggested message and press **Send**. Sent answers stay with the case. Unsent entries are local to the current view. To switch to regular chat, send `leave interview`. Use `interview` again after checking a worksheet. Weekly follow-ups have separate `pause` and `resume` controls.
+
+Enter the total images to verify (`jobs 1`, up to 16, or zero for manual totals only), directly held rentals (`properties 2`, up to eight), and partnership or S corporation K-1s (`k1s 2`, up to 24). Count each entity and recipient pair once. Use `members 2` for a two-member partnership. After entering an alias, finish that worksheet before starting the next. The counts include earlier entries. They cannot remove an existing worksheet. Use `questions` to inspect missing items and correct any differences before `records checked`.
 
 ## Start with a W-2
 
@@ -13,7 +19,7 @@ Use TaxPrep 0.14.0 with a Finance client that supports the 2025 edition. The age
 
 ## Original forms for a limited California wage case
 
-TaxPrep 0.14.0 checks the current case again when generating `form drafts`. The companion option needs 1–20 confirmed 2025 W-2s with matching federal and California wages and a California row per job. It supports single or joint adult full-year residents using the standard deductions with $40,000–$99,999 in rounded total wages. These are product limits. Enter the reviewed `payments` breakdown and use `resident CA standard COUNT` only if its conditions apply. Confirm EIC separately when prompted. The kit supports up to two qualifying children with the same verified federal and California counts. Check every assumption, including residency and health coverage. Keep the full interview and separate schedules for additional income, other states, retirement or disability exceptions, penalties, credits, elections or other complex situations. Review any rounding difference that changes a tax table interval.
+TaxPrep 0.15.0 checks the current case again when generating `form drafts`. The companion option needs 1–16 confirmed 2025 W-2s with matching federal and California wages and a California row per job. It supports single or joint adult full-year residents using the standard deductions with $40,000–$99,999 in rounded total wages. These are product limits. Enter the reviewed `payments` breakdown and use `resident CA standard COUNT` only if its conditions apply. Confirm EIC separately when prompted. The kit supports up to two qualifying children with the same verified federal and California counts. Check every assumption, including residency and health coverage. Keep the full interview and separate schedules for additional income, other states, retirement or disability exceptions, penalties, credits, elections or other complex situations. Review any rounding difference that changes a tax table interval.
 
 In Finance, choose **Download official forms kit (.zip)** on the newest reply, extract the private archive, and open **Start.html** offline. Use the unmodified [Form 1040](https://www.irs.gov/pub/irs-prior/f1040--2025.pdf) and [Form 540](https://www.ftb.ca.gov/forms/2025/2025-540.pdf). The kit includes [Schedule 8812](https://www.irs.gov/pub/irs-prior/f1040s8--2025.pdf) and [Schedule EIC](https://www.irs.gov/pub/irs-prior/f1040sei--2025.pdf) when indicated.
 
@@ -28,6 +34,14 @@ If you received an earlier 2025 estimate, regenerate the reply to correct the Ca
 Use a different alias per property, such as `rental birch` and `rental loft`. Record rent, mapped costs, use, ownership, improvements and depreciation separately. For an eligible residential building only, `rental birch building 110000 2024 5` uses depreciable building basis excluding land, in-service year and month. Verify the recovery method, service dates and prior depreciation. Review losses, basis, at-risk and passive activity restrictions before entering any allowed loss. Confirm each property. Mixed use, dispositions, separate assets and carryovers need additional review.
 
 For two partnership LLCs open `business 2025 north` and `business 2025 south` separately. Choose `entity partnership`, enter each entity's own books, reconcile deductions and partner allocations, and review each return independently. For California LLCs review nexus, classification, Schedule IW income, charges and payments before `llctax calculate`. In the personal interview enter only each recipient's verified K-1 items with `k1`. Check participation, self-employment income, allocations and ownership changes. Do not add the full partnership income again.
+
+## Form 8995 for eligible personal returns
+
+Check [the form](https://www.irs.gov/pub/irs-prior/f8995--2025.pdf) and [2025 IRS instructions](https://www.irs.gov/pub/irs-prior/i8995--2025.pdf). Review Section 199A statements, the treatment of each rental and the effect of allowable losses and attributable adjustments. Wages, guaranteed payments and an unadjusted Schedule E balance are insufficient to determine eligible business income.
+
+For the simplified worksheet enter zero in `extra`. After the income and deduction questions, use `qbi simplified 0 12000 8000` for an example with no prior qualified business loss and two businesses. The first amount is the prior loss magnitude. Enter one to five signed amounts in line 1 order. Check the proposed deduction before `qbi confirm`. Recheck dependent credits after a correction. Add business names and IDs offline. The worksheet assumes ordinary income only, no aggregation, no agricultural or horticultural cooperative patronage, no REIT or PTP items or carryovers and no qualified dividends or capital gains. It uses Form 1040 line 11a less lines 12e and 13b for the income test.
+
+If you instead completed the supporting forms separately, include the deduction once in `extra` and use `qbi external`. The external amount stays unallocated in the draft. Use `qbi none` only after confirming there are no qualified amounts or carryovers. Check Form 8995-A and the complete instructions for unsupported situations. California and other states need independent review.
 
 ## Coverage and limits
 

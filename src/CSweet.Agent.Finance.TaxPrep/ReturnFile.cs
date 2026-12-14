@@ -106,7 +106,9 @@ internal sealed partial class ReturnFile
                 yield return ("spousewages", "Spouse's own Schedule SE line 8d wages already subject to the cap?");
             yield return ("adjustments", "Reviewed income adjustments other than half of self-employment tax?");
             yield return ("itemized", "Allowable Schedule A total after limits?");
-            yield return ("extra", Year == 2026 ? "Other verified deductions after AGI, including applicable qualified business income. Exclude amounts modeled separately for Schedule 1-A and nonitemizer charity." : "Other verified deductions after AGI, including qualified business income if applicable?");
+            yield return ("extra", Year == 2026 ? "Other verified deductions after AGI, including applicable qualified business income. Exclude amounts modeled separately for Schedule 1-A and nonitemizer charity." : Interview != null && Year == 2025 && HasBusinessIncomeSources
+                ? "Other verified deductions after AGI? Enter zero for the built-in simplified QBI worksheet. If already calculated externally, include the reviewed QBI deduction here. Keep Schedule 1-A separate."
+                : "Other verified deductions after AGI, including qualified business income if applicable?");
             if (HasReturnEdition)
             {
                 if (Flags.Intersect(["tips", "overtime", "senior", "vehicle"]).Any())
@@ -138,9 +140,15 @@ internal sealed partial class ReturnFile
             "Where did you live, work or receive income? Use state codes like “states CA OR” or “states none”.");
         if (Business && Entity == "") yield return ("entity", "Which federal classification applies? Use sole proprietor, partnership, S corp or C corp. Confirm the election for an LLC.");
         if (!Business && Filing == "") yield return ("filing", "Filing status? Use single, joint, separate, head of household or surviving spouse.");
-        foreach (var q in ActivityQuestions()) yield return q;
-        foreach (var q in OwnershipQuestions()) yield return q;
-        foreach (var q in Fields()) if (!Amounts.ContainsKey(q.Field) && !(q.Field == "profit" && HasTrade)) yield return (q.Field, q.Question);
+        foreach (var q in InventoryQuestions()) yield return q;
+        foreach (var q in RemainingWorksheets()) yield return q;
+        foreach (var q in Fields())
+        {
+            if (q.Field == "paid" && Interview != null && !Business && Payments == null)
+                yield return ("payments", DetailHelp("payments"));
+            else if (!Amounts.ContainsKey(q.Field) && !(q.Field == "profit" && HasTrade))
+                yield return (q.Field, q.Question);
+        }
         if (Flags.Length == 0) yield return ("review", Business ?
             "Which topics need review? Use “review vehicle office assets payroll owners” or “review none”." :
             "Which topics need review? Use “review children education retirement health charity senior tips overtime vehicle investments dependent blind” or “review none”.");
@@ -150,6 +158,7 @@ internal sealed partial class ReturnFile
             if (!Comparison.ContainsKey("miles2")) yield return ("miles2", "Documented business miles from July through December?");
             if (!Comparison.ContainsKey("actual")) yield return ("actual", "Allowable business share of actual vehicle costs for comparison?");
         }
+        foreach (var q in QbiQuestions()) yield return q;
         foreach (var q in FamilyQuestions()) yield return q;
         if (AskEarned && EarnedCreditChildren == null) yield return ("eic", EarnedHelp);
         foreach (var (code, s) in States)
@@ -208,6 +217,9 @@ internal sealed partial class ReturnFile
 
     internal string? Answer(string text)
     {
+        var countParts = text.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        if (countParts.Length == 2 && CountKey(countParts[0])) return RecordCount(countParts[0], countParts[1]);
+        if (text.StartsWith("qbi ")) return AnswerQbi(text);
         if (text.StartsWith("medicare ") || text.StartsWith("niit ")) return AnswerSurtax(text);
         if (text.StartsWith("resident ") || text.StartsWith("llctax ")) return AnswerStateCalculation(text);
         if (text.StartsWith("payments ") || text.StartsWith("deductions ")) return AnswerDetail(text);
@@ -218,6 +230,8 @@ internal sealed partial class ReturnFile
         if (text.StartsWith("local ")) return RecordLocal(text);
         if (text == "records checked")
         {
+            if (Interview != null && Missing().FirstOrDefault() is { Key: not null and not "records" } open)
+                return "Finish the checklist before confirming the records. " + open.Prompt;
             ReviewedRules = TaxEdition.Years.Contains(Year) ? Edition.Fingerprint : null;
             RecordsChecked = true;
             return null;
@@ -230,6 +244,11 @@ internal sealed partial class ReturnFile
         field ??= Missing().FirstOrDefault().Key?.ToLowerInvariant();
         const string invalid = "I could not record that answer. Use “questions” for the expected fields. Enter nonnegative USD totals up to 99,999,999.99 with at most two decimals. Keep losses and complex items for separate review.";
         if (field == null) return invalid;
+        if (CountKey(field)) return RecordCount(field, value);
+        if (field is "qbi" or "qbi confirm") return QbiHelp;
+        if (field == "add rental" && ValidAlias(value) && !Activities.ContainsKey("rental " + value))
+            return ChangeActivity("rental " + value);
+        if (field.StartsWith("add ") || field == "upload") return Missing().First().Prompt;
         if (field.StartsWith("rental ") || field.StartsWith("trade "))
             return field.EndsWith(" confirm") ? "Use the full confirmation command shown in “questions”." : ChangeActivity(field + " " + value);
         if (field.StartsWith("family") || field.StartsWith("partner") || field.StartsWith("k1"))

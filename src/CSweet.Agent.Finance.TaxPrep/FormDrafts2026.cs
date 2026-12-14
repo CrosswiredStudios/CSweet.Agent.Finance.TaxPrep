@@ -107,7 +107,7 @@ internal sealed partial class ReturnFile
     }
 
     private void PersonalForms(ReviewForms forms, decimal total, decimal agi, decimal half, decimal passThrough,
-        decimal best, decimal gifts, decimal additional, decimal taxable, decimal regular,
+        decimal best, decimal gifts, decimal additional, decimal? qbi, decimal taxable, decimal regular,
         (decimal Nonrefundable, decimal Additional) credit, decimal se, Surtaxes taxes, decimal tax)
     {
         decimal N(string field) => Amounts.GetValueOrDefault(field);
@@ -119,7 +119,7 @@ internal sealed partial class ReturnFile
         var other = N("other");
         var scheduleE = RentalIncome + passThrough;
         var income = N("profit") + scheduleE;
-        var deductions = Cents(additional) + N("extra");
+        var deductions = Cents(additional) + N("extra") + qbi.GetValueOrDefault();
         forms.Notes.AppendLine($"Form 1040 · {Filing}. Check age, blindness, dependents, income classifications, deduction eligibility, credit limits, AMT, NIIT and Additional Medicare Tax.")
             .AppendLine($"Reconcile {Money(N("paid"))} of payments before the additional child credit.");
         if (Payments == null) forms.Notes.AppendLine("Only confirmed W-2 withholding is assigned to 25a. Use “payments” to allocate the total across lines 25 and 26.");
@@ -135,7 +135,7 @@ internal sealed partial class ReturnFile
         forms.Add("1040", ("status", status), ("1a", N("wages")), ("1z", N("wages")), ("2b", N("interest")),
             ("8", other == 0 ? income : null), ("9", total), ("10", total - agi), ("11a", agi), ("11b", agi),
             ("12e", best - gifts), ("12f", Year == 2026 ? gifts : null),
-            ("13a", Year == 2026 ? additional : null), ("13b", Year == 2025 ? additional : null), ("14", best + deductions), ("15", taxable),
+            ("13a", Year == 2026 ? additional : qbi), ("13b", Year == 2025 ? additional : null), ("14", best + deductions), ("15", taxable),
             ("16", regular), ("18", regular), ("19", credit.Nonrefundable), ("21", N("credits") + credit.Nonrefundable),
             ("22", tax - se - taxes.Total), ("23", se + taxes.Total), ("24a", Year == 2026 ? tax : null), ("24c", Year == 2026 ? tax : null),
             ("24", Year == 2025 ? tax : null), ("25a", Payments?.Wages ?? wages),

@@ -172,11 +172,11 @@ internal sealed partial class ReturnFile
         Surtaxes taxes = HasReturnEdition ? CalculateSurtaxes(agi, Earnings(PrimaryProfit) + Earnings(SpouseProfit), output, forms) : default;
         output.AppendLine($"Total income {Money(total)} · adjustments including deductible half of SE tax {Money(half + N("adjustments"))}");
         output.AppendLine($"Estimated Schedule SE {Money(se)} · adjusted gross income {Money(agi)}");
-        var (standard, brackets) = Rules(Year, Filing);
+        var brackets = Rules(Year, Filing).Edges;
+        var standard = BasicDeduction();
         decimal additional = 0, gifts = 0;
         if (HasReturnEdition)
         {
-            standard += (N("aged") + N("blindcount")) * (Filing is "joint" or "surviving spouse" ? Edition.Deductions.ExtraMarried : Edition.Deductions.Extra);
             if (Year == 2026 && Flags.Contains("charity"))
             {
                 gifts = Math.Min(N("cashgifts"), Edition.Deductions.CashGifts * (Filing == "joint" ? 2 : 1));
@@ -186,7 +186,15 @@ internal sealed partial class ReturnFile
             if (Flags.Intersect(["tips", "overtime", "vehicle", "senior"]).Any())
                 additional = Cents(Schedule1A(output, agi, forms));
         }
-        decimal Base(decimal deduction) => Math.Max(0, agi - deduction - N("extra") - additional);
+        var simplified = Qbi is { Mode: "simplified", Confirmed: true } && Year == 2025;
+        if (QbiQuestions().Any())
+        {
+            output.AppendLine("Federal estimate withheld until the qualified business income review is complete.");
+            return;
+        }
+        decimal Qualified(decimal deduction, ReviewForms? target = null) =>
+            simplified ? QbiDeduction(Qbi!, agi - deduction - additional, target) : 0;
+        decimal Base(decimal deduction) => Math.Max(0, agi - deduction - N("extra") - additional - Qualified(deduction));
         decimal Available(decimal deduction) => Math.Max(0, RegularTax(Base(deduction), brackets) - N("credits"));
         decimal Projected(decimal deduction)
         {
@@ -196,12 +204,17 @@ internal sealed partial class ReturnFile
         }
         decimal itemized = N("itemized");
         var best = Math.Max(standard, itemized);
-        output.AppendLine($"Standard option {Money(standard)} vs allowable itemized {Money(itemized)}. Using {(standard >= itemized ? "standard" : "itemized")} reduces modeled tax by {Money(Math.Abs(Projected(standard) - Projected(itemized)))} versus the other option. Recheck income-dependent deductions and credit limits under both scenarios.");
+        decimal? qbi = simplified ? Qualified(best, forms) : null;
+        if (qbi.HasValue)
+            output.AppendLine($"Form 8995 line 15 · qualified business income deduction {Money(qbi.Value)} on Form 1040 line 13a. Verify loss carryovers and statements.");
+        if (simplified && (!InRange(agi - standard - additional) || !InRange(agi - itemized - additional)))
+            output.AppendLine("Compare the alternative deduction separately under the applicable QBI rules.");
+        else output.AppendLine($"Standard option {Money(standard)} vs allowable itemized {Money(itemized)}. Using {(standard >= itemized ? "standard" : "itemized")} reduces modeled tax by {Money(Math.Abs(Projected(standard) - Projected(itemized)))} versus the other option. Recheck income-dependent deductions and credit limits under both scenarios.");
         var credit = FamilyCredit(agi, Available(best), output, forms);
         var tax = Available(best) - credit.Nonrefundable + se + taxes.Total;
         if (forms != null)
             PersonalForms(forms, total, agi, half, passThrough, best, best == standard ? gifts : 0,
-                additional, Base(best), RegularTax(Base(best), brackets), credit, se, taxes, tax);
+                additional, qbi, Base(best), RegularTax(Base(best), brackets), credit, se, taxes, tax);
         output.AppendLine($"Taxable income {Money(Base(best))} · estimated federal tax including SE {Money(tax)}");
         if (HasReturnEdition)
             output.AppendLine($"Form 1040 cross-check · line 9 {Money(total)} · 11b {Money(agi)} · 15 {Money(Base(best))} · 16 {Money(RegularTax(Base(best), brackets))}.");

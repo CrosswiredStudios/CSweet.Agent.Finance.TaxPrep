@@ -20,8 +20,9 @@ internal sealed partial class ReturnFile
         public MemberCapital? Capital { get; init; }
     }
     public Dictionary<string, Allocation> Partners { get; set; } = [];
+    private const int MaxPartners = 32, MaxInterests = 24;
     private bool TrackPartners => HasReturnEdition && Business && Form == "1065" &&
-        (Alias != "" || Partners.Count > 0 || DeductionLines.Count > 0 || Amounts.ContainsKey("guaranteed"));
+        (Interview != null || Alias != "" || Partners.Count > 0 || DeductionLines.Count > 0 || Amounts.ContainsKey("guaranteed"));
     private decimal PartnershipResult => Amounts.GetValueOrDefault("receipts") - Amounts.GetValueOrDefault("returns") -
         Amounts.GetValueOrDefault("cogs") + Amounts.GetValueOrDefault("other") -
         Amounts.GetValueOrDefault("expenses") - Amounts.GetValueOrDefault("depreciation");
@@ -78,7 +79,7 @@ internal sealed partial class ReturnFile
                 PartnershipAmount(w[7], out var withdrawals))
                 Partners[w[1]] = member with { Capital = new(start, contributions, net, other, withdrawals) };
             else if (w.Length is 4 or 5 && PartnershipAmount(w[2], out var ordinary, true) &&
-                PartnershipAmount(w[3], out var guaranteed) && (Partners.Count < 32 || Partners.ContainsKey(w[1])))
+                PartnershipAmount(w[3], out var guaranteed) && (Partners.Count < MaxPartners || Partners.ContainsKey(w[1])))
             {
                 decimal capital = 0;
                 if (w.Length == 5 && !PartnershipAmount(w[4], out capital)) return PartnerHelp;
@@ -123,7 +124,7 @@ internal sealed partial class ReturnFile
             }
             else if (w.Length == 8 && w[3] is "1065" or "1120s" && Signed(w[4], out var ordinary)
                 && Signed(w[5], out var rental) && Amount(w[6], out var guaranteed) && Signed(w[7], out var se)
-                && (prior != null || Interests.Count < 24))
+                && (prior != null || Interests.Count < MaxInterests))
             {
                 if (w[3] == "1120s" && (guaranteed != 0 || se != 0)) return "S corporation shares require zero in both partnership-only fields.";
                 if (Interests.Any(x => x.Key != key && x.Key.StartsWith(w[1] + " ") && x.Value.Form != w[3]))
@@ -145,7 +146,7 @@ internal sealed partial class ReturnFile
             yield return ("deductions", "Itemized costs plus guaranteed payments must equal expenses. Reconcile the breakdown with “deductions” or use “deductions clear” to retain only the total.");
         if (TrackPartners)
         {
-            if (Partners.Count < 2) yield return ("partner", PartnerHelp);
+            if (Interview == null && Partners.Count < 2) yield return ("partner", PartnerHelp);
             if (Fields().All(x => Amounts.ContainsKey(x.Field)))
             {
                 if (Amounts["guaranteed"] > Amounts["expenses"]) yield return ("guaranteed", "Line 10 must already be included in expenses.");
@@ -162,6 +163,8 @@ internal sealed partial class ReturnFile
                 yield return ("k1 " + key, "Resolve the spouse entry after the filing status change. Review joint status or remove the entry.");
             else if (x.NeedsLimits)
                 yield return ("k1 " + key + " losses", $"Use “k1 {key} losses BOX1 BOX2” for allowed loss magnitudes after basis, at-risk and passive limitations. Include verified zeros. Review carryovers separately.");
+            else if (Interview != null && (x.OrdinaryTreatment == "" || x.RentalTreatment == ""))
+                yield return ("k1 " + key + " treatment", $"Review Schedule E Part II for {key}. Use “k1 {key} treatment nonpassive passive” only if those treatments apply to boxes 1 and 2 and all guaranteed payments belong in column k. Empty boxes have no effect.");
             else if (!x.Confirmed)
                 yield return ("k1 " + key + " confirm", $"Check {x.Form} boxes 1 and 2, separately stated items and SE treatment. Exclude duplicates. After review use “k1 {key} confirm”.");
         }

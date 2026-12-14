@@ -159,7 +159,7 @@ public partial class IntakeTests
         foreach (string alias in new[] { "north", "south" })
         {
             int ordinary = alias == "north" ? 12000 : 8000;
-            await Enter($"business 2025 {alias}", "entity partnership", "states CA", "state CA nexus",
+            await Enter($"business 2025 {alias}", "interview", "entity partnership", "members 2", "states CA", "state CA nexus",
                 "state CA activity llc", "state CA revenue 30000", "llctax calculate", "state CA paid 800",
                 "receipts 30000", "returns 0", "cogs 0", "expenses 10000", "other 0", "depreciation 0",
                 "guaranteed 0", "deductions 13=10000", "review owners", $"partner alpha {ordinary} 0 0",
@@ -171,20 +171,27 @@ public partial class IntakeTests
             await TransferDraft(alias+"25", business);
         }
         await Photo2025(120000, 16500);
+        await Enter("interview", "jobs 1", "properties 2", "k1s 2");
         foreach (var name in new[] { "birch", "loft" })
         {
+            Assert.EndsWith("Next field · add rental", await Say("[personal 2025] interview"));
             await Property(name);
             await Enter($"rental {name} improvements 0", $"rental {name} building 110000 2024 5",
                 $"rental {name} costs 9=600 16=1200 17=200", $"rental {name} confirm");
         }
         foreach (var (alias,person) in new[] { ("north","primary"), ("south","spouse") })
         {
+            Assert.EndsWith("Next field · add k1", await Say("[personal 2025] interview"));
             string actual = await Say($"[business 2025 {alias}] form drafts");
             var item = actual.Split('\n').First(x => x.StartsWith("K1 1=")).Split(' ')[1].Split('=')[1];
             await Enter($"[personal 2025] k1 {alias} {person} 1065 {item} 0 0 0",
                 $"k1 {alias} {person} treatment passive passive", $"k1 {alias} {person} confirm");
         }
         Assert.Contains("wage-only", await Say("eic eligible 2"));
+        var qbi = await Say("interview");
+        Assert.EndsWith("Next field · qbi", qbi);
+        await TransferDraft("qbi-question25", qbi);
+        await Say("qbi none");
         await Enter("family 2 0", "family earned 120000", "family confirm", "resident CA standard 2",
             "state CA paid 1800", "records checked");
         string result = await Say("form drafts");
@@ -198,9 +205,22 @@ public partial class IntakeTests
         Assert.DoesNotContain("CA-W2/1 ", result);
         Assert.Contains("Reconcile each activity", result);
         await TransferDraft("household25", result);
+        // Only the two pass-through statements have verified eligible income in this scenario.
+        var proposal = await Say("qbi simplified 0 12000 8000");
+        Assert.Contains("Proposed deduction 4,000.00 USD", proposal);
+        Assert.EndsWith("Next field · qbi confirm", proposal);
+        Assert.DoesNotContain("CSWEET-2025", await Say("form drafts"));
+        await Enter("qbi confirm", "family earned 120000", "family confirm", "records checked");
+        var revised = await Say("form drafts");
+        Assert.Contains("8995 B1=12000 B2=8000 2=20000", revised);
+        Assert.Contains("13a=4000 13b=0 14=35500 15=132500", revised);
+        Assert.Contains("basis=156588", revised);
+        Assert.DoesNotContain("CA-W2/1", revised);
+        await TransferDraft("qbi25", revised);
         await Enter("rental loft repairs 1500");
         Assert.DoesNotContain("CSWEET-2025", await Say("form drafts"));
         Assert.Contains("rental loft confirm", await Say("questions"));
+        Assert.Contains("qbi simplified", await Say("questions"));
     }
 
     [Fact]

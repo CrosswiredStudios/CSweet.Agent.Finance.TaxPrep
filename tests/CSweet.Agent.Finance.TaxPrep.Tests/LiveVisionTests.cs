@@ -89,6 +89,21 @@ public partial class IntakeTests
         Assert.Single(Case("personal-2025").GetProperty("confirmedW2").EnumerateArray());
         Assert.Single(Calls(PlatformCapabilities.LlmChatStream));
         await TransferDraft("ocr-activity25", activity);
+
+        // One W-2, two children, two rentals and two actual K-1 transfers.
+        // Assume the released spouse loss reduces reviewed QBI by $3,000.
+        await Enter("passive prior rental birch 6000 6000", "passive prior k1 south spouse 3000 3000");
+        await Enter(ConfirmPlan(await Say("passive")), "rental birch confirm",
+            "qbi simplified 0 12000 5000", "qbi confirm", "family earned 60000", "family confirm",
+            "resident CA standard 2", "state CA paid 1800", "records checked");
+        var prior = await Say("official forms");
+        Assert.Contains("A21=14000 A22=6000", prior);
+        Assert.Contains("PBg=3000 PBh=8000", prior);
+        Assert.Contains("26=22000 32=17000 41=39000", prior);
+        Assert.Contains("9=99000", prior);
+        Assert.Contains("13a=3400", prior);
+        await TransferDraft("ocr-prior-official25", prior);
+        await Enter("passive prior rental birch 0 0", "passive prior k1 south spouse 0 0");
         await CheckMemberSchedules("ocr-earnings25", 60000);
         Assert.Single(Calls(PlatformCapabilities.LlmChatStream));
     }

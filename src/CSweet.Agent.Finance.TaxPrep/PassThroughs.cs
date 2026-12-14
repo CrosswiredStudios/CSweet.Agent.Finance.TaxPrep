@@ -38,6 +38,8 @@ internal sealed partial class ReturnFile
         public decimal Rental { get; init; }
         public decimal Guaranteed { get; init; }
         public decimal Earnings { get; init; }
+        public PriorPassive? Prior { get; set; }
+        public decimal? Released { get; set; }
         public decimal? AllowedOrdinary { get; set; }
         public decimal? AllowedRental { get; set; }
         public string OrdinaryTreatment { get; set; } = "";
@@ -45,7 +47,7 @@ internal sealed partial class ReturnFile
         public bool Confirmed { get; set; }
         internal bool NeedsLimits => Ordinary < 0 && AllowedOrdinary == null || Rental < 0 && AllowedRental == null;
         internal decimal Net => (Ordinary < 0 ? -AllowedOrdinary.GetValueOrDefault() : Ordinary) +
-            (Rental < 0 ? -AllowedRental.GetValueOrDefault() : Rental) + Guaranteed;
+            (Rental < 0 ? -AllowedRental.GetValueOrDefault() : Rental) + Guaranteed - Released.GetValueOrDefault();
     }
     public Dictionary<string, Interest> Interests { get; set; } = [];
     private decimal EarningsFor(string person) => Interests.Where(x => x.Key.EndsWith(" " + person, StringComparison.Ordinal))
@@ -139,7 +141,7 @@ internal sealed partial class ReturnFile
                 if (w[3] == "1120s" && (guaranteed != 0 || se != 0)) return "S corporation shares require zero in both partnership-only fields.";
                 if (Interests.Any(x => x.Key != key && x.Key.StartsWith(w[1] + " ") && x.Value.Form != w[3]))
                     return "Use the same classification for both recipients of one entity.";
-                Interests[key] = new() { Form = w[3], Ordinary = ordinary, Rental = rental, Guaranteed = guaranteed, Earnings = se };
+                Interests[key] = new() { Form = w[3], Ordinary = ordinary, Rental = rental, Guaranteed = guaranteed, Earnings = se, Prior = prior?.Prior };
             }
             else return usage;
             if (PrimaryProfit <= 0) Amounts.Remove("sswages");
@@ -210,7 +212,9 @@ internal sealed partial class ReturnFile
         foreach (var (key, x) in Interests)
         {
             output.AppendLine($"- {key} · {x.Form} box 1 {Money(x.Ordinary)} · box 2 {Money(x.Rental)} · guaranteed {Money(x.Guaranteed)} · SE input {Money(x.Earnings)}");
-            if (x.Confirmed && !x.NeedsLimits) output.AppendLine($"  Reviewed net {Money(x.Net)} · loss excluded {Money(Math.Max(0, -x.Ordinary) - (x.AllowedOrdinary ?? 0) + Math.Max(0, -x.Rental) - (x.AllowedRental ?? 0))}.");
+            if (x.Prior is { } prior)
+                output.AppendLine($"  Prior passive loss · federal {Money(prior.Federal)} · California {Money(prior.California)} · released {Money(x.Released ?? 0)}.");
+            if (x.Confirmed && !x.NeedsLimits) output.AppendLine($"  Reviewed net {Money(x.Net)} · loss excluded {Money(Math.Max(0, -x.Ordinary) - (x.AllowedOrdinary ?? 0) + Math.Max(0, -x.Rental) - (x.AllowedRental ?? 0) + (x.Prior?.Federal ?? 0) - (x.Released ?? 0))}.");
             else output.AppendLine("  Pending individual K-1 review.");
         }
         output.AppendLine("Check all other boxes, state K-1 adjustments and qualified business income on Form 8995 or 8995-A. Keep distributions and basis separate from income.");

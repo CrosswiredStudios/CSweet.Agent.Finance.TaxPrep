@@ -175,7 +175,7 @@ internal sealed partial class ReturnFile
     private sealed record IncomeColumns(string Name, decimal G, decimal H, decimal I, decimal K);
     private static IncomeColumns Columns(string alias, Interest interest)
     {
-        decimal g = 0, h = 0, i = 0, k = interest.Guaranteed;
+        decimal g = interest.Released.GetValueOrDefault(), h = 0, i = 0, k = interest.Guaranteed;
         void Allocate(decimal amount, decimal? loss, string treatment)
         {
             if (amount < 0)
@@ -227,7 +227,7 @@ internal sealed partial class ReturnFile
                     forms.Notes.AppendLine($"Split {Money(a.Value("expenses"))} already included in line 20 using rental costs.");
                 Add("20", a.Value("rent") - a.Net(true));
                 Add("21", a.Net(true));
-                if (a.Net(true) < 0) Add("22", -a.Carry(true));
+                if (a.Loss > 0) Add("22", a.AllowedLoss.GetValueOrDefault());
             }
             foreach (var (index, row) in rows.Skip(copy * 4).Take(4).Index())
             {
@@ -241,7 +241,7 @@ internal sealed partial class ReturnFile
                 if (rentals.Length > 0)
                     fields.AddRange([("23a", Sum(x => x.Value("rent"))), ("23c", Sum(x => x.Value("interest"))),
                         ("23d", Sum(x => x.Value("depreciation"))), ("23e", Sum(x => x.Value("rent") - x.Net(true))),
-                        ("24", Sum(x => Math.Max(0, x.Carry(true)))), ("25", Sum(x => Math.Max(0, -x.Carry(true)))),
+                        ("24", Sum(x => Math.Max(0, x.Net(true)))), ("25", Sum(x => x.AllowedLoss.GetValueOrDefault())),
                         ("26", RentalIncome)]);
                 if (Interests.Count > 0) fields.AddRange([("32", passThrough), ("41", RentalIncome + passThrough)]);
                 if (rows.Length > 0)

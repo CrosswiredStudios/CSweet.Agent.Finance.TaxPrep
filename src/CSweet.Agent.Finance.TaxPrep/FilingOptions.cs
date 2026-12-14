@@ -4,7 +4,7 @@ namespace CSweet.Agent.Finance.TaxPrep;
 
 internal sealed partial class ReturnFile
 {
-    private bool LossReviewPending => !RecordsChecked && (Activities.Values.Any(x => x.AllowedLoss.HasValue) ||
+    private bool LossReviewPending => !RecordsChecked && (HasPriorPassive || Activities.Values.Any(x => x.AllowedLoss.HasValue) ||
         Interests.Values.Any(x => x.Ordinary < 0 || x.Rental < 0 || x.Earnings < 0));
 
     internal string FilingPacket(DateTimeOffset now)

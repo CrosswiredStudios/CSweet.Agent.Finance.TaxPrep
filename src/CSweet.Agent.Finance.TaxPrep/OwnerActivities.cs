@@ -10,6 +10,7 @@ internal sealed partial class ReturnFile
     {
         public Dictionary<string, decimal> Lines { get; set; } = [];
         public Dictionary<string, decimal> Costs { get; set; } = [];
+        public PriorPassive? Prior { get; set; }
         public decimal? AllowedLoss { get; set; }
         public decimal? BuildingBasis { get; set; }
         public int ServiceYear { get; set; }
@@ -24,9 +25,11 @@ internal sealed partial class ReturnFile
             - Value("expenses") - Value("depreciation");
 
         internal bool Complete(bool rental) => Inputs(rental).All(x => Lines.ContainsKey(x.Key));
-        internal decimal Carry(bool rental) => Net(rental) >= 0 ? Net(rental) : -AllowedLoss.GetValueOrDefault();
+        internal decimal Loss => Math.Max(0, -Net(true)) + (Prior?.Federal ?? 0);
+        internal decimal Carry(bool rental) => rental ? Math.Max(0, Net(true)) - AllowedLoss.GetValueOrDefault() :
+            Net(false) >= 0 ? Net(false) : 0;
         internal bool Eligible(bool rental) => Complete(rental) && Net(rental) <= 99999999.99m &&
-            (Net(rental) >= 0 || rental && AllowedLoss >= 0 && AllowedLoss <= -Net(true)) &&
+            (rental ? Loss == 0 || AllowedLoss >= 0 && AllowedLoss <= Loss : Net(false) >= 0) &&
             (!rental || (Value("rented") > 0 && Value("personal") == 0));
     }
 
@@ -72,17 +75,20 @@ internal sealed partial class ReturnFile
 
     private IEnumerable<(string Key, string Prompt)> ActivityQuestions()
     {
+        if (PriorIssue() is { } issue) yield return ("prior review", issue + " " + PriorHelp);
         var plan = PlanLosses();
         bool propose = plan != null && !Applied(plan) &&
-            (PassiveReview != null || plan.Rentals.Any(r => Activities[r.Key].AllowedLoss == null));
+            (HasPriorPassive || PassiveReview != null || plan.Rows.Any(r => Activities[r.Key].AllowedLoss == null));
         if (propose)
             yield return ("passive confirm " + plan!.Stamp[..12].ToLowerInvariant(), LossSummary(plan));
+        else if (HasPriorPassive && plan == null && PriorIssue() == null)
+            yield return ("prior review", "Finish the W-2, rental and K-1 reviews for the 2025 calculation. Check up to three overall loss activities. " + PriorHelp);
         else if (PassiveReview != null && plan == null)
             yield return ("passive manual", "The earlier loss calculation no longer applies. Correct the inputs or clear it with “passive manual” and review each property again.");
         foreach (var (key, sheet) in Activities)
         {
             bool rental = Rental(key);
-            if (propose && rental && sheet.Net(true) < 0) continue;
+            if (propose && rental && sheet.Loss > 0) continue;
             foreach (var field in Inputs(rental))
                 if (!sheet.Lines.ContainsKey(field.Key)) yield return ($"{key} {field.Key}", field.Prompt);
             if (Year == 2025 && rental && sheet.Complete(true) && !CheckBuilding(sheet))
@@ -93,6 +99,7 @@ internal sealed partial class ReturnFile
                     yield return (key + " depreciation", $"Recheck the service month and whole-dollar basis for {key}. The separate 2025 structural bases must total the improvement line. Recalculate the building or enter reviewed depreciation manually.");
                 continue;
             }
+            if (sheet.Prior != null && sheet.AllowedLoss == null) continue;
             if (rental && HasReturnEdition && sheet.Complete(true) && sheet.Net(true) < 0 &&
                 sheet.Value("personal") == 0 && sheet.Value("rented") > 0 && sheet.AllowedLoss == null)
                 yield return (key + " allowed", (Year == 2025 ? "For a guided 2025 calculation use “passive”. " : "") + $"Use “{key} allowed AMOUNT” for the reviewed Schedule E line 22 loss magnitude after at-risk and passive limits. Do not include prior-year losses.");
@@ -145,6 +152,7 @@ internal sealed partial class ReturnFile
         }
         else if (HasReturnEdition && rental && words is [_, _, "allowed", var loss])
         {
+            if (HasPriorPassive) return "Use the combined passive calculation for prior losses. " + PriorHelp;
             if (!sheet.Complete(true) || sheet.Value("personal") != 0 || sheet.Value("rented") == 0 ||
                 sheet.Net(true) >= 0 || !Amount(loss, out var allowed) || allowed > -sheet.Net(true))
                 return "Enter an allowed loss from zero through the current property loss after completing a rental-only worksheet. Mixed use and carryovers need separate review.";
@@ -213,8 +221,10 @@ internal sealed partial class ReturnFile
                 if (sheet.Complete(true))
                 {
                     output.AppendLine($"Line 3 {Money(sheet.Value("rent"))} · line 20 {Money(sheet.Value("rent") - sheet.Net(true))} · line 21 {Money(sheet.Net(true))}.");
+                    if (sheet.Prior is { } prior)
+                        output.AppendLine($"Prior unallowed loss · federal {Money(prior.Federal)} · California {Money(prior.California)}.");
                     if (sheet.AllowedLoss is decimal allowed)
-                        output.AppendLine($"Reviewed line 22 loss {Money(allowed)} · excluded {Money(-sheet.Net(true) - allowed)}. Track any carryover separately.");
+                        output.AppendLine($"Reviewed line 22 loss {Money(allowed)} · excluded {Money(sheet.Loss - allowed)}. Track any carryover separately.");
                     if (sheet.Costs.Count == 0 && sheet.Value("expenses") > 0)
                         output.AppendLine("Split combined expenses into Schedule E lines before filing. Use “" + key + " costs” for instructions.");
                 }

@@ -83,7 +83,7 @@ internal sealed partial class ReturnFile
     {
         var questions = ActivityQuestions().ToArray();
         bool Defer(string key) => Year == 2025 && Interview != null &&
-            (key.EndsWith(" allowed", StringComparison.Ordinal) || key == "passive manual");
+            (key.EndsWith(" allowed", StringComparison.Ordinal) || key is "passive manual" or "prior review");
         foreach (var q in questions.Where(q => !Defer(q.Key))) yield return q;
         if (!Business && Interview?.Properties > PropertyCount)
             yield return ("add rental", $"Choose a new alias for rental {PropertyCount + 1} of {Interview.Properties}, such as “rental cabin”. Keep addresses and names offline.");
@@ -102,6 +102,9 @@ internal sealed partial class ReturnFile
             : $"W-2s {Tally(ConfirmedW2.Count, plan.Jobs)} · Rentals {Tally(PropertyCount, plan.Properties)} · K-1s {Tally(Interests.Count, plan.Shares)}";
         var pending = Missing().ToList();
         var (key, prompt) = pending.FirstOrDefault();
+        if (Year == 2025 && !Business && key != null && key.EndsWith(" confirm") &&
+            (key.StartsWith("rental ") || key.StartsWith("k1 ")))
+            prompt += " Check last year’s suspended passive losses before finishing this return. " + PriorHelp;
         if (PendingW2 != null)
         {
             key = PossibleDuplicate ? "distinct w2" : "confirm w2";

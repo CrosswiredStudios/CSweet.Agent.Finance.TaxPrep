@@ -13,7 +13,7 @@ internal sealed partial class ReturnFile
             return "Complete the guided interview, including expected document counts and the section 199A decision. External deductions need separate forms.";
         if (HasTrade || PropertyCount > 3 || Interests.Count > 4)
             return "The current transfer supports one Schedule E with up to three direct rentals and four ordinary partnership interests. Check trades, carryovers and losses separately.";
-        if (Activities.Values.Any(a => a.Net(true) < 0) && (PlanLosses() is not { } plan || !Applied(plan)))
+        if ((HasPriorPassive || Activities.Values.Any(a => a.Net(true) < 0)) && (PlanLosses() is not { } plan || !Applied(plan)))
             return "Review the active-participation worksheet using “passive”. Separately reviewed losses require separate preparation.";
         foreach (var (key, a) in Activities)
         {
@@ -63,8 +63,8 @@ internal sealed partial class ReturnFile
         if (PlanLosses() is { } plan && Applied(plan))
         {
             output.AppendLine("Keep the suspended losses with next year's records. Check Form 8582 and California 3801 attachment exceptions separately.");
-            foreach (var row in plan.Rentals)
-                output.AppendLine($"{row.Key} · allowed {Money(row.Allowed)} · suspended {Money(row.Loss - row.Allowed)}");
+            foreach (var row in plan.Rows)
+                output.AppendLine($"{row.Key} · prior {Money(row.Prior)} · allowed {Money(row.Allowed)} · suspended {Money(row.Loss - row.Allowed)}");
         }
         foreach (var (key, a) in Activities.Where(p => Needs4562(p.Value)).OrderBy(p => p.Key, StringComparer.Ordinal))
         {

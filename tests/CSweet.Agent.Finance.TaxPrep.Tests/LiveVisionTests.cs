@@ -121,6 +121,15 @@ public partial class IntakeTests
         Assert.Contains("Reconcile Schedule E. Direct rentals 2 · recipient K-1s 3", limited);
         Assert.Contains("This download does not file a return", limited);
         await TransferDraft("ocr-basis25", limited);
+
+        await Enter("payments 6000 0 0 1250 250", "state CA payments 450 100 25", "records checked");
+        var paid = await Say("official forms");
+        Assert.Contains("CA-E/2 2 1250.00,450.00,100.00,25.00,250.00 ", paid);
+        Assert.Contains("S3 10=250 15=250", paid);
+        Assert.Contains("26=22000 32=10000 41=32000", paid);
+        Assert.Contains("withheld=1800 estimates=450 applied=100 extension=25", paid);
+        await TransferDraft("ocr-estimates25", paid);
+        await Enter("payments 6000 0 0 0", "state CA paid 1800");
         await Enter("k1 west primary remove", "k1s 2");
         await Enter("passive prior rental birch 0 0", "passive prior k1 south spouse 0 0");
         await CheckMemberSchedules("ocr-earnings25", 60000);
@@ -140,8 +149,12 @@ public partial class IntakeTests
         Assert.Empty(Case("personal-2025").GetProperty("amounts").EnumerateObject());
         await Enter("confirm w2", "states CA", "state CA resident", "interest 0", "other 0", "profit 0",
             "adjustments 0", "itemized 0", "extra 0", "credits 0", "payments 6000 0 0 0", "review none",
-            "family 2 0", "family earned 60000", "family confirm", "eic eligible 2", "resident CA standard 2",
-            "state CA paid 1800", "records checked");
+            "family 2 0", "family earned 60000", "family confirm", "eic eligible 2");
+        var statePayment = await Say("resident CA standard 2");
+        Assert.EndsWith("Next field · state CA paid", statePayment);
+        Assert.Contains("state CA payments ESTIMATES APPLIED EXTENSION", statePayment);
+        await TransferDraft("state-payments-" + sample, statePayment);
+        await Enter("state CA paid 1800", "records checked");
         var result = await Say("form drafts");
         Assert.Contains("33=8382 34=8382", result);
         Assert.Contains("CA resident california STATE", result);

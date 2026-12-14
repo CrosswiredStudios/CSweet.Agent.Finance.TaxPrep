@@ -123,6 +123,7 @@ internal sealed partial class ReturnFile
         (decimal Nonrefundable, decimal Additional) credit, decimal se, Surtaxes taxes, decimal tax)
     {
         decimal N(string field) => Amounts.GetValueOrDefault(field);
+        decimal extension = Year == 2025 ? Payments?.Extension ?? 0 : 0;
         decimal? paid = Year == 2025 ? N("paid") + credit.Additional + EarnedAmount : credit.Additional == 0 ? N("paid") : null;
         if (EarnedAmount > 0 && EarnedCreditChildren > 0)
             forms.Notes.AppendLine("Complete Schedule EIC for the verified qualifying children before filing. Check any Form 8862 requirement.");
@@ -154,7 +155,13 @@ internal sealed partial class ReturnFile
             ("24", Year == 2025 ? tax : null), ("25a", Payments?.Wages ?? wages),
             ("25b", Payments?.Information), ("25c", Payments?.Other), ("25d", Payments?.Withheld ?? (Year == 2025 && wages == N("paid") ? wages : null)),
             ("26", Payments?.Estimated), ("28", credit.Additional),
-            ("27a", Year == 2025 ? EarnedAmount : null), ("32", Year == 2025 ? credit.Additional + EarnedAmount : null), ("33", paid), ("34", paid > tax ? paid - tax : null), ("37", tax > paid ? tax - paid : null));
+            ("27a", Year == 2025 ? EarnedAmount : null), ("31", extension > 0 ? extension : null),
+            ("32", Year == 2025 ? credit.Additional + EarnedAmount + extension : null), ("33", paid), ("34", paid > tax ? paid - tax : null), ("37", tax > paid ? tax - paid : null));
+        if (extension > 0)
+        {
+            forms.Add("S3", ("10", extension), ("15", extension));
+            forms.Notes.AppendLine("Attach Schedule 3. Check the federal extension payment against IRS records. Exclude fees and payments already claimed on line 26. Review any allocation with a former spouse separately.");
+        }
         bool hasE = Activities.Keys.Any(Rental) || Interests.Count > 0;
         if (hasE || N("profit") != 0 || agi != total)
             forms.Add("S1", ("3", N("profit")), ("5", scheduleE), ("10", other == 0 ? income : null),

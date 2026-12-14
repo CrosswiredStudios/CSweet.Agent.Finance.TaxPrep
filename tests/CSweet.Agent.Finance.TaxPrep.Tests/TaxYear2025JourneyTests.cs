@@ -272,6 +272,61 @@ public partial class IntakeTests
         Assert.Contains("CA-W2/1 0 60000.00,6000.00,60000.00,1800.00", result);
         await TransferDraft("wages25", result);
         await Enter("payments 6000 0 0 100", "records checked");
-        Assert.DoesNotContain("CA-W2/1 ", await Say("form drafts"));
+        var updated = await Say("form drafts");
+        Assert.DoesNotContain("CA-W2/1 ", updated);
+        Assert.Contains("CA-W2/2 0 100.00,0.00,0.00,0.00,0.00 ", updated);
+        Assert.Contains("33=6100 34=3154", updated);
+    }
+
+    [Fact]
+    public async Task Photo2025SeparatesExtensionFromEstimatedPaymentsAndReopensOnCorrection()
+    {
+        await Photo2025(60000, 6000);
+        await Enter("eic none", "resident CA standard 0", "state CA paid 1800", "payments 6000 0 0 0 405", "records checked");
+        var result = await Say("official forms");
+        Assert.Contains("CA-W2/2 0 0.00,0.00,0.00,0.00,405.00 ", result);
+        Assert.Contains("S3 10=405 15=405", result);
+        Assert.Contains("26=0 28=0 27a=0 31=405 32=405 33=6405 34=3459", result);
+        await TransferDraft("extension25", result);
+        await Enter("payments 6000 0 0 0");
+        Assert.DoesNotContain("CSWEET-2025", await Say("official forms"));
+        await Enter("records checked");
+        var corrected = await Say("official forms");
+        Assert.DoesNotContain("S3 ", corrected);
+        Assert.Contains("CA-W2/1 ", corrected);
+        Assert.Contains("33=6000 34=3054", corrected);
+        await Enter("personal 2026");
+        Assert.Contains("2025 only", await Say("payments 6000 0 0 0 405"));
+        Assert.False(Case("personal-2026").GetProperty("amounts").TryGetProperty("paid", out _));
+    }
+
+    [Fact]
+    public async Task Photo2025ReconcilesEstimatesAndAppliedAmountsBeforeExport()
+    {
+        await Photo2025(60000, 6000);
+        await Enter("eic none", "resident CA standard 0", "state CA paid 2600", "records checked");
+        Assert.Contains("state CA payments", await Say("official forms"));
+        Assert.Contains("No change", await Say("state CA payments 99999999 0 0"));
+        Assert.Contains("ESTIMATES APPLIED EXTENSION", await Say("state CA payments 300 -5 10"));
+        await Enter("payments 6000 0 0 500.50", "state CA payments 300.25 200 299.25");
+        Assert.DoesNotContain("CA-W2/2", await Say("official forms"));
+        await Enter("records checked");
+        var result = await Say("official forms");
+        Assert.Contains("CA-W2/2 0 500.50,300.25,200.00,299.25,0.00 ", result);
+        Assert.Contains("33=6500.5 34=3554.5", result);
+        Assert.Contains("paid=2599.5 over=2155.5", result);
+        Assert.Contains("withheld=1800 estimates=300.25 applied=200 extension=299.25", result);
+        Assert.Equal(result, await Say("official forms"));
+        await TransferDraft("estimates25", result);
+
+        // Corrections replace the aggregate. Never infer categories from an excess payment.
+        await Enter("state CA paid 2600", "records checked");
+        var changed = await Say("official forms");
+        Assert.DoesNotContain("CA-W2/2", changed);
+        Assert.DoesNotContain("estimates=", changed);
+        await Enter("state CA payments 0 50 0", "payments 6000 0 0 0", "records checked");
+        Assert.Contains("CA-W2/2 0 0.00,0.00,50.00,0.00,0.00 ", await Say("official forms"));
+        await Enter("payments 6000 40 0 0", "records checked");
+        Assert.Contains("Official form transfer unavailable", await Say("official forms"));
     }
 }

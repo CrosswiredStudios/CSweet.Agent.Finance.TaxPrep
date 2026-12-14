@@ -23,8 +23,10 @@ internal sealed partial class ReturnFile
         }
         WriteOfflineSteps(output);
         if (activities) WriteActivityOrder(output);
-        output.Append(activities ? "CA-E/1 " : "CA-W2/1 ").Append((Family?.Children ?? 0).ToString(CultureInfo.InvariantCulture))
-            .Append(' ').AppendLine(string.Join(' ', ConfirmedW2.Select(Line)));
+        var payments = PaymentEvidence(output);
+        output.Append(activities ? "CA-E/" : "CA-W2/").Append(payments.Length == 0 ? "1 " : "2 ")
+            .Append((Family?.Children ?? 0).ToString(CultureInfo.InvariantCulture))
+            .Append(' ').Append(payments).AppendLine(string.Join(' ', ConfirmedW2.Select(Line)));
     }
 
     // Only offer downloads after all case and transfer checks have passed.
@@ -64,11 +66,8 @@ internal sealed partial class ReturnFile
         decimal wage = Amounts["wages"];
         if ((!activities && Dollars(wage) is < 40000 or >= 100000) || Flags.Any(x => x is not ("none" or "children")) ||
             Medicare != null || Investment != null || Amounts.Any(p => p.Value != 0 && !(activities ? HasOwnerPay(p.Key) : p.Key is "wages" or "paid")) ||
-            Payments is not { Information: 0, Other: 0, Estimated: 0 } ||
-            Amounts["paid"] != ConfirmedW2.Sum(w => w.Boxes.Withheld) ||
-            Dollars(state.Lines["paid"]) != Dollars(ConfirmedW2.Sum(w => w.Boxes.States[0].Withheld!.Value)))
-            return activities ? "Verify W-2-only payments and standard deductions. Separate taxes, other income, adjustments or credits need additional review." :
-                "The kit requires $40,000–$99,999 of rounded wage-only income, verified payments by line and only W-2 withholding.";
+            !PaymentsReconcile(state))
+            return "Check wages, standard deductions and payments. Use “payments W2 0 0 ESTIMATED EXTENSION” for verified federal totals and “state CA payments ESTIMATES APPLIED EXTENSION” for California amounts beyond box 17. Other withholding, adjustments or credits need separate review.";
         if (count != (Family?.Children ?? 0) || count > 2 ||
             Family != null && (Family is not { Confirmed: true, Others: 0, Limit: null } || Family.Earned != ReviewedEarnedIncome(wage)) ||
             (activities ? EarnedAmount != 0 : WageCredit2025(Dollars(wage), Filing == "joint", count) != EarnedAmount) ||

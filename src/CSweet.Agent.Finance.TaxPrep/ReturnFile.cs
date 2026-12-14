@@ -44,6 +44,7 @@ internal sealed partial class ReturnFile
         public string TaxCode { get; set; } = "";
         public Dictionary<string, decimal> Lines { get; set; } = [];
         public RateRow? Row { get; set; }
+        public CaliforniaPayments? Payments540 { get; set; }
         public bool WageReviewPending { get; set; }
         public bool WageLiabilityPending { get; set; }
         public bool CaliforniaReviewPending { get; set; }
@@ -223,6 +224,7 @@ internal sealed partial class ReturnFile
         if (text.StartsWith("qbi ")) return AnswerQbi(text);
         if (text.StartsWith("medicare ") || text.StartsWith("niit ")) return AnswerSurtax(text);
         if (text.StartsWith("resident ") || text.StartsWith("llctax ")) return AnswerStateCalculation(text);
+        if (text == "state ca payments" || text.StartsWith("state ca payments ")) return RecordCaliforniaPayments(text);
         if (text.StartsWith("payments ") || text.StartsWith("deductions ")) return AnswerDetail(text);
         if (Regex.IsMatch(text, @"^(rental|trade)( |$)")) return ChangeActivity(text);
         if (text == "eic" || text.StartsWith("eic ")) return AnswerEarned(text);
@@ -338,6 +340,11 @@ internal sealed partial class ReturnFile
             {
                 if (value is not ("review" or "exempt") && (Business ? value != "nexus" : value is not ("resident" or "part-year" or "nonresident"))) return invalid;
                 if (state.Scope != value) state.Row = null;
+                if (value != state.Scope && state.Payments540 != null)
+                {
+                    state.Payments540 = null;
+                    state.Lines.Remove("paid");
+                }
                 state.Scope = value;
             }
             else if (parts[2] == "code")
@@ -400,6 +407,7 @@ internal sealed partial class ReturnFile
                 if (parts[2] == "tax") state.WageLiabilityPending = state.CaliforniaReviewPending = false;
                 if (parts[2] == "paid")
                 {
+                    state.Payments540 = null;
                     state.WageReviewPending = false;
                     state.WageDifferenceChecked = verified;
                 }

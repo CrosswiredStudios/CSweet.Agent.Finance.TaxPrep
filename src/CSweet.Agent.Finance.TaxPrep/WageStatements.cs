@@ -167,6 +167,8 @@ internal sealed partial class ReturnFile
 
     private string? PaymentCheck(string code, StateSheet sheet)
     {
+        if (sheet.WageReviewPending && sheet.Payments540 != null)
+            return "Recheck California payments after the wage change. " + CaliforniaPaymentHelp;
         if (sheet.WageReviewPending) return $"Recheck {code} payments after the wage change. Re-enter “state {code} paid AMOUNT” after review.";
         if (sheet.WageDifferenceChecked) return null;
         var rows = WageRows(code);

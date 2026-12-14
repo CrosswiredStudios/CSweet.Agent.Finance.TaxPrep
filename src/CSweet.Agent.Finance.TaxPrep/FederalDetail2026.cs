@@ -6,10 +6,10 @@ namespace CSweet.Agent.Finance.TaxPrep;
 
 internal sealed partial class ReturnFile
 {
-    public sealed record PaymentLines(decimal Wages, decimal Information, decimal Other, decimal Estimated)
+    public sealed record PaymentLines(decimal Wages, decimal Information, decimal Other, decimal Estimated, decimal Extension = 0)
     {
         internal decimal Withheld => Wages + Information + Other;
-        internal decimal Total => Withheld + Estimated;
+        internal decimal Total => Withheld + Estimated + Extension;
     }
     public PaymentLines? Payments { get; set; }
     public bool PaymentReviewPending { get; set; }
@@ -33,7 +33,7 @@ internal sealed partial class ReturnFile
         Amounts.TryGetValue("guaranteed", out var guaranteed) && DeductionLines.Values.Sum() + guaranteed != expenses;
 
     internal static string DetailHelp(string command) => command == "payments"
-        ? "For a personal 2025 or 2026 case use “payments W2 FORM1099 OTHER ESTIMATED” for verified Form 1040 lines 25a, 25b, 25c and 26. Include applied prior-year overpayments on 26. Replaces paid. Exclude credits and state payments. Use “paid AMOUNT” to replace the breakdown with a total."
+        ? "For a personal 2025 or 2026 case use “payments W2 FORM1099 OTHER ESTIMATED” for verified Form 1040 lines 25a, 25b, 25c and 26. Include applied prior-year overpayments on 26. For 2025 only, append an optional fifth amount for a federal extension payment on Schedule 3 line 10. Exclude processing fees. Replaces paid. Exclude credits and state payments. Use “paid AMOUNT” to replace the breakdown with a total."
         : "For a 2025 or 2026 partnership use “deductions 9=1000 13=300 bank=40 legal=60”. Replace all operating lines together. Use lines 9, 11–15, 17–20 and supported line 21 categories " +
             string.Join(", ", OtherCosts.Keys) + ". Omitted lines are zero. Exclude guaranteed payments and depreciation. Reconcile against expenses including line 10. Use “deductions clear” to drop the breakdown.";
 
@@ -57,9 +57,12 @@ internal sealed partial class ReturnFile
         if (!HasReturnEdition || words.Length < 2) return DetailHelp(words[0]);
         if (words[0] == "payments")
         {
-            if (Business || words.Length != 5 || !Amount(words[1], out var w2) || !Amount(words[2], out var info) ||
+            decimal extension = 0;
+            if (Business || words.Length is not (5 or 6) ||
+                words.Length == 6 && (Year != 2025 || !Amount(words[5], out extension)) ||
+                !Amount(words[1], out var w2) || !Amount(words[2], out var info) ||
                 !Amount(words[3], out var other) || !Amount(words[4], out var estimated)) return DetailHelp("payments");
-            var next = new PaymentLines(w2, info, other, estimated);
+            var next = new PaymentLines(w2, info, other, estimated, extension);
             if (next.Total > 99_999_999.99m) return "Payment total exceeds the supported range. No change.";
             if (ConfirmedW2.Count > 0 && w2 != ConfirmedW2.Sum(x => x.Boxes.Withheld))
                 return "Line 25a differs from confirmed W-2s. Review the originals with “review w2s” first. No change.";
@@ -89,7 +92,8 @@ internal sealed partial class ReturnFile
     private void DetailDraft(StringBuilder output)
     {
         if (Payments is { } p && !PaymentReviewPending)
-            output.AppendLine($"Federal payments · 25a {Money(p.Wages)} · 25b {Money(p.Information)} · 25c {Money(p.Other)} · 25d {Money(p.Withheld)} · 26 {Money(p.Estimated)}.");
+            output.AppendLine($"Federal payments · 25a {Money(p.Wages)} · 25b {Money(p.Information)} · 25c {Money(p.Other)} · 25d {Money(p.Withheld)} · 26 {Money(p.Estimated)}." +
+                (p.Extension > 0 ? $" Schedule 3 line 10 and Form 1040 line 31 · extension {Money(p.Extension)}." : ""));
         if (DeductionLines.Count > 0)
         {
             foreach (var line in OperatingLines)

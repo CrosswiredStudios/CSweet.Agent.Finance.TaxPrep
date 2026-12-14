@@ -216,6 +216,12 @@ internal sealed partial class ReturnFile
                 values.Add(("wages", Dollars(rows.Sum(row => row.Wages!.Value))));
             if (rows.Length > 0 && rows.All(row => row.Withheld.HasValue) && Dollars(rows.Sum(row => row.Withheld!.Value)) <= Dollars(paid))
                 values.Add(("withheld", Dollars(rows.Sum(row => row.Withheld!.Value))));
+            if (sheet.Payments540 is { Total: > 0 } payments)
+            {
+                values.Add(("estimates", payments.Estimates));
+                values.Add(("applied", payments.Applied));
+                values.Add(("extension", payments.Extension));
+            }
             if (sheet.Calculation!.StandardDependents is int n)
             {
                 values.Add(("dependents", n));

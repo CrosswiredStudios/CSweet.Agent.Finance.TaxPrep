@@ -84,8 +84,9 @@ internal sealed partial class ReturnFile
         var total = calculation.Businesses.Sum();
         var net = total - calculation.PriorLoss;
         var eligible = Math.Max(0, net);
-        var component = Cents(eligible * Edition.Qbi.Rate);
-        var limit = Cents(Math.Max(0, before) * Edition.Qbi.Rate);
+        decimal Rounded(decimal value) => WholeMemberTax && FederalIncome(null).SE > 0 ? Dollars(value) : Cents(value);
+        var component = Rounded(eligible * Edition.Qbi.Rate);
+        var limit = Rounded(Math.Max(0, before) * Edition.Qbi.Rate);
         var deduction = Math.Min(component, limit);
         if (forms != null)
         {

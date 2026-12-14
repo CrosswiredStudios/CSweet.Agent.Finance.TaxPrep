@@ -63,12 +63,50 @@ internal sealed partial class ReturnFile
         return null;
     }
 
+    public sealed record MemberEarnings(decimal Net, decimal Gross);
+
+    private const string MemberEarningsHelp = "Use “partner alpha se NET GROSS” for the independently verified box 14 A and C amounts or “partner alpha se clear”. Only whole-dollar nonfarm operating partnerships with no guaranteed payments or other adjustments. Never infer SE status from LLC membership.";
+
+    private string? SetMemberEarnings(string[] w)
+    {
+        if (Year != 2025 || !Partners.TryGetValue(w[1], out var member)) return MemberEarningsHelp;
+        MemberEarnings? next = null;
+        if (w is not [_, _, _, "clear"])
+        {
+            if (w is not [_, _, _, var a, var c] || !Amount(a, out var net) || !Amount(c, out var gross) ||
+                Dollars(net) != net || Dollars(gross) != gross || net > gross || (net != 0 && net != member.Ordinary))
+                return MemberEarningsHelp;
+            next = new(net, gross);
+        }
+        Partners[w[1]] = member with { SelfEmployment = next };
+        RecordsChecked = false;
+        return null;
+    }
+
+    private string? MemberEarningsIssue()
+    {
+        if (Year != 2025 || !Partners.Values.Any(p => p.SelfEmployment != null)) return null;
+        foreach (var (alias, member) in Partners.OrderBy(p => p.Key, StringComparer.Ordinal))
+        {
+            if (member.SelfEmployment == null) return $"Check box 14 for {alias}. " + MemberEarningsHelp;
+            if (member.Guaranteed != 0 || member.Ordinary <= 0) return MemberEarningsHelp;
+        }
+        if (Amounts.ContainsKey("receipts") && Amounts.ContainsKey("returns") &&
+            (Income("cogs") != 0 || Income("other") != 0 ||
+            Partners.Values.Sum(p => p.SelfEmployment!.Gross) != Income("receipts") - Income("returns")))
+            return "Reconcile box 14 code C across all members with nonfarm gross income. Check returns and allowances. Other income or inventory needs separate preparation.";
+        return null;
+    }
+
     private void WriteRoster(StringBuilder output)
     {
         var members = Partners.OrderBy(p => p.Key, StringComparer.Ordinal).ToArray();
         output.Append("CA-LLC/1 ").Append(string.Join(',', members.Select(p => p.Key)));
         foreach (var (_, member) in members)
             if (member.Terms is { } t) output.Append('|').Append(t.Transfer());
+        if (members.All(p => p.Value.SelfEmployment != null))
+            output.Append("|se=").Append(string.Join(',', members.Select(p =>
+                FormattableString.Invariant($"{p.Value.SelfEmployment!.Net:0}:{p.Value.SelfEmployment.Gross:0}"))));
         output.AppendLine();
     }
 }

@@ -34,7 +34,7 @@ public partial class IntakeTests
     {
         await Photo2025(125000, 12500);
         await Property("bay");
-        await Enter("rental bay building 330000 2025 7", "rental bay rent 10000");
+        await Enter("rental bay building 330000 2025 7", "rental bay rented 180", "rental bay rent 10000");
         Assert.Contains("allowed", await Say("questions"));
         await Enter("rental bay allowed 900", "rental bay confirm", "resident CA standard 0",
             "state CA paid 1800", "records checked");

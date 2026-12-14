@@ -17,16 +17,17 @@ internal sealed partial class ReturnFile
             return "Review the active-participation worksheet using “passive”. Separately reviewed losses require separate preparation.";
         foreach (var (key, a) in Activities)
         {
-            if (!a.Confirmed || !a.Eligible(true) || a.BuildingBasis != null && a.ServiceYear == Year || a.Value("improvements") != 0 ||
+            if (!a.Confirmed || !a.Eligible(true) || !CheckBuilding(a) || a.Value("improvements") != 0 ||
                 a.Costs.Values.Sum() != a.Value("expenses") || a.Costs.GetValueOrDefault("19") != 0 ||
                 a.Lines.Values.Concat(a.Costs.Values).Any(n => n != Dollars(n)))
-                return $"Review {key}. Use “{key} costs” to itemize other expenses. This transfer requires whole-dollar entries, no personal use, improvements, line 19 statements or newly placed buildings.";
+                return $"Review {key}. Use “{key} costs” to itemize other expenses. This transfer requires whole-dollar entries, verified service dates, no personal use, improvements or line 19 statements.";
         }
         foreach (var (key, k) in Interests)
         {
             if (!OrdinaryShare(k))
-                return $"Review K-1 {key}. Transfer requires verified positive whole-dollar box 1 income only, no SE earnings, rental share or guaranteed payments. Keep other situations in separate review.";
+                return $"Review K-1 {key}. Transfer requires verified positive whole-dollar box 1 income, no rental share or guaranteed payments. Nonzero box 14 code A must match a nonpassive ordinary share. Keep other situations in separate review.";
         }
+        if (EmploymentTransferIssue() is { } problem) return problem;
         var agi = FederalIncome(null).AGI;
         var ceiling = Filing == "joint" ? Edition.Payroll.JointThreshold : Edition.Payroll.Threshold;
         if (agi < Edition.EarnedCredit.Joint.Max() || agi >= ceiling || Amounts["wages"] != Dollars(Amounts["wages"]) ||
@@ -54,7 +55,7 @@ internal sealed partial class ReturnFile
             return "Check member allocations and “deductions”. Transfer covers positive whole-dollar operating income, ordinary allocations, and itemized federal operating lines without inventory, depreciation, guaranteed payments or additional statements.";
         if (ca.Lines["revenue"] != Amounts["receipts"] - Amounts["returns"] || ca.Lines["paid"] != Dollars(ca.Lines["paid"]))
             return "California Schedule IW must reconcile with wholly California net receipts. Verify payments separately.";
-        return TermsTransferIssue();
+        return MemberEarningsIssue() ?? TermsTransferIssue();
     }
 
     private void WriteActivityOrder(StringBuilder output)
@@ -65,9 +66,14 @@ internal sealed partial class ReturnFile
             foreach (var row in plan.Rentals)
                 output.AppendLine($"{row.Key} · allowed {Money(row.Allowed)} · suspended {Money(row.Loss - row.Allowed)}");
         }
+        foreach (var (key, a) in Activities.Where(p => CurrentBuilding(p.Value)).OrderBy(p => p.Key, StringComparer.Ordinal))
+            output.AppendLine($"Form 4562 · {key} · placed in service {a.ServiceMonth:00}/{Year} · basis {Money(a.BuildingBasis!.Value)} · line 19i {Money(a.Value("depreciation"))}.");
+        if (WholeMemberTax)
+            output.AppendLine("Verify each filer’s Schedule SE line 8a, box 14 code A amount, deductible half and adjustments to qualified business income. No optional methods or additional payroll taxes.");
         var properties = Activities.Keys.Order(StringComparer.Ordinal).Select(k => k.Split(' ')[1]);
         var owners = Interests.Keys.Order(StringComparer.Ordinal).Select(k => k.Replace(' ', ':'));
         output.Append("CA-ROWS/1 ").Append(string.Join(',', properties)).Append('|').Append(string.Join(',', owners))
-            .Append('|').Append(Qbi!.Businesses.Length.ToString(CultureInfo.InvariantCulture)).AppendLine(PassiveReview == null ? "" : "|pal");
+            .Append('|').Append(Qbi!.Businesses.Length.ToString(CultureInfo.InvariantCulture)).Append(PassiveReview == null ? "" : "|pal");
+        WriteScheduleInputs(output);
     }
 }

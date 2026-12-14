@@ -89,6 +89,8 @@ public partial class IntakeTests
         Assert.Single(Case("personal-2025").GetProperty("confirmedW2").EnumerateArray());
         Assert.Single(Calls(PlatformCapabilities.LlmChatStream));
         await TransferDraft("ocr-activity25", activity);
+        await CheckMemberSchedules("ocr-earnings25", 60000);
+        Assert.Single(Calls(PlatformCapabilities.LlmChatStream));
     }
 
     private async Task ConfirmImageToKit(Guid id, CommunicationAttachment image, string sample)

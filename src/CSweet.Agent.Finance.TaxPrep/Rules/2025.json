@@ -1,7 +1,7 @@
 {
   "Schema": 1,
   "Year": 2025,
-  "Revision": 4,
+  "Revision": 5,
   "Stage": "review",
   "Sources": [
     "https://www.irs.gov/irb/2024-45_IRB",
@@ -17,6 +17,11 @@
     "https://www.ftb.ca.gov/forms/2025/2025-3801-instructions.html",
     "https://www.ftb.ca.gov/forms/2025/2025-3801.pdf",
     "https://www.irs.gov/pub/irs-prior/f1040sse--2025.pdf",
+    "https://www.irs.gov/pub/irs-prior/i1040sse--2025.pdf",
+    "https://www.irs.gov/pub/irs-prior/i1040s8--2025.pdf",
+    "https://www.irs.gov/pub/irs-prior/f4562--2025.pdf",
+    "https://www.irs.gov/pub/irs-prior/i4562--2025.pdf",
+    "https://www.ftb.ca.gov/forms/2025/2025-3885a-instructions.html",
     "https://www.irs.gov/pub/irs-prior/f8995--2025.pdf",
     "https://www.irs.gov/pub/irs-prior/i8995--2025.pdf",
     "https://www.irs.gov/pub/irs-prior/f8959--2025.pdf",
@@ -257,6 +262,9 @@
     "SingleLimit": 252203,
     "JointLimit": 504411,
     "HeadLimit": 378310
+  },
+  "Residential": {
+    "RecoveryMonths": 330
   },
   "Passive": {
     "Ceiling": 150000,

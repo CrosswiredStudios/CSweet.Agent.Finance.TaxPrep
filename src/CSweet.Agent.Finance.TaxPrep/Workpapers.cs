@@ -119,7 +119,7 @@ internal sealed partial class ReturnFile
 
     private decimal Earnings(decimal profit)
     {
-        decimal earnings = Cents(profit * Edition.Payroll.EarningsFactor);
+        decimal earnings = EmploymentAmount(profit * Edition.Payroll.EarningsFactor);
         return earnings >= Edition.Payroll.Minimum ? earnings : 0;
     }
     private decimal Employment(string person, decimal profit, decimal wages, ReviewForms? forms)
@@ -128,12 +128,12 @@ internal sealed partial class ReturnFile
         var earnings = Earnings(profit);
         if (earnings == 0) return 0;
         var room = Math.Max(0, cap - wages);
-        var social = Cents(Edition.Payroll.Social * Math.Min(earnings, room));
-        var medicare = Cents(Edition.Payroll.Medicare * earnings);
+        var social = EmploymentAmount(Edition.Payroll.Social * Math.Min(earnings, room));
+        var medicare = EmploymentAmount(Edition.Payroll.Medicare * earnings);
         var amount = social + medicare;
         forms?.Add("SE-" + person, ("2", profit), ("3", profit), ("4a", earnings), ("4c", earnings),
             ("6", earnings), ("8d", wages), ("9", room), ("10", social), ("11", medicare),
-            ("12", amount), ("13", Cents(amount / 2)));
+            ("12", amount), ("13", EmploymentAmount(amount / 2)));
         return amount;
     }
 
@@ -141,7 +141,7 @@ internal sealed partial class ReturnFile
     {
         decimal primary = Employment("primary", PrimaryProfit, Income("sswages"), forms);
         decimal spouse = Employment("spouse", SpouseProfit, Income("spousewages"), forms);
-        decimal half = Cents(primary / 2) + Cents(spouse / 2);
+        decimal half = EmploymentAmount(primary / 2) + EmploymentAmount(spouse / 2);
         decimal total = Income("wages") + Income("interest") + Income("other") + Income("profit") + RentalIncome + Shares;
         return (total, half, primary + spouse, total - half - Income("adjustments"), primary, spouse);
     }

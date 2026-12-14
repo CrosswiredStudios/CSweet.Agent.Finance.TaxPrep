@@ -42,14 +42,14 @@ internal sealed partial class ReturnFile
             return "Confirm each original W-2 and reconcile California wages and withholding. Different state wages require additional review.";
         decimal wage = Amounts["wages"];
         if ((!activities && Dollars(wage) is < 40000 or >= 100000) || Flags.Any(x => x is not ("none" or "children")) ||
-            Medicare != null || Investment != null || Amounts.Any(p => p.Key is not ("wages" or "paid") && p.Value != 0) ||
+            Medicare != null || Investment != null || Amounts.Any(p => p.Value != 0 && !(activities ? HasOwnerPay(p.Key) : p.Key is "wages" or "paid")) ||
             Payments is not { Information: 0, Other: 0, Estimated: 0 } ||
             Amounts["paid"] != ConfirmedW2.Sum(w => w.Boxes.Withheld) ||
             Dollars(state.Lines["paid"]) != Dollars(ConfirmedW2.Sum(w => w.Boxes.States[0].Withheld!.Value)))
             return activities ? "Verify W-2-only payments and standard deductions. Separate taxes, other income, adjustments or credits need additional review." :
                 "The kit requires $40,000–$99,999 of rounded wage-only income, verified payments by line and only W-2 withholding.";
         if (count != (Family?.Children ?? 0) || count > 2 ||
-            Family != null && (Family is not { Confirmed: true, Others: 0, Limit: null } || Family.Earned != wage) ||
+            Family != null && (Family is not { Confirmed: true, Others: 0, Limit: null } || Family.Earned != ReviewedEarnedIncome(wage)) ||
             (activities ? EarnedAmount != 0 : WageCredit2025(Dollars(wage), Filing == "joint", count) != EarnedAmount) ||
             EarnedAmount != 0 && EarnedCreditChildren != count)
             return "Check Schedule 8812 and EIC eligibility independently. Only matching qualifying child and California exemption counts from zero to two are supported.";

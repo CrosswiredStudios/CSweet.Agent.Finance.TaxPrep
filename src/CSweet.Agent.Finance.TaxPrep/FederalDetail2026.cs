@@ -103,6 +103,8 @@ internal sealed partial class ReturnFile
         {
             if (partner.Services is decimal services)
                 output.AppendLine($"- {alias} · 4a services {Money(services)} · 4b capital {Money(partner.Guaranteed - services)}");
+            if (partner.SelfEmployment is { } employment)
+                output.AppendLine($"- {alias} · K-1 box 14 · code A {Money(employment.Net)} · code C {Money(employment.Gross)}. Compare with the partnership SE worksheet.");
             if (partner.Terms is { } terms)
                 output.AppendLine($"- {alias} · Fixed profit {terms.Profit}%, loss {terms.Loss}%, capital {terms.Capital}% · nonrecourse {Money(terms.NonrecourseStart)} to {Money(terms.NonrecourseEnd)} · qualified {Money(terms.QualifiedStart)} to {Money(terms.QualifiedEnd)} · recourse {Money(terms.RecourseStart)} to {Money(terms.RecourseEnd)}.");
             if (partner.Capital is { } capital)

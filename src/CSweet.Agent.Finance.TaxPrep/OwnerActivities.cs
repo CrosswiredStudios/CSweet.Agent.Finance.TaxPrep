@@ -84,6 +84,14 @@ internal sealed partial class ReturnFile
             if (propose && rental && sheet.Net(true) < 0) continue;
             foreach (var field in Inputs(rental))
                 if (!sheet.Lines.ContainsKey(field.Key)) yield return ($"{key} {field.Key}", field.Prompt);
+            if (Year == 2025 && rental && sheet.Complete(true) && !CheckBuilding(sheet))
+            {
+                if (sheet.ServiceMonth is >= 1 and <= 12 && sheet.Value("rented") > AvailableRentalDays(sheet.ServiceMonth))
+                    yield return (key + " rented", $"Check the service date for {key}. At most {AvailableRentalDays(sheet.ServiceMonth)} days were available from the start of that month. Correct the date or the fair rental days.");
+                else
+                    yield return (key + " depreciation", $"Recheck the service month and whole-dollar basis for {key}. Recalculate the building before confirmation.");
+                continue;
+            }
             if (rental && HasReturnEdition && sheet.Complete(true) && sheet.Net(true) < 0 &&
                 sheet.Value("personal") == 0 && sheet.Value("rented") > 0 && sheet.AllowedLoss == null)
                 yield return (key + " allowed", (Year == 2025 ? "For a guided 2025 calculation use “passive”. " : "") + $"Use “{key} allowed AMOUNT” for the reviewed Schedule E line 22 loss magnitude after at-risk and passive limits. Do not include prior-year losses.");
@@ -122,6 +130,8 @@ internal sealed partial class ReturnFile
         if (words is [_, _, "confirm"])
         {
             if (!sheet.Complete(rental)) return "Complete the worksheet first. Use “questions”.";
+            if (Year == 2025 && rental && !CheckBuilding(sheet))
+                return "Review the building basis, service month, rental days and depreciation. Enter whole-dollar basis and no more rental days than were available from the service month through year-end.";
             if (!sheet.Eligible(rental)) return Hold;
             if (!rental) Amounts["profit"] = sheet.Net(false);
             sheet.Confirmed = true;
@@ -132,13 +142,14 @@ internal sealed partial class ReturnFile
             if (words is not [_, _, _, var raw, var y, var m] || !Amount(raw, out var basis) || basis == 0 ||
                 !int.TryParse(y, out int start) || !int.TryParse(m, out int month) || month is < 1 or > 12 ||
                 start < 1987 || start > Year || sheet.Value("personal") != 0) return help;
+            if (Year == 2025 && start == Year && Dollars(basis) != basis)
+                return "Use a reviewed whole-dollar building basis for Form 4562.";
             int elapsed = (Year - start) * 12 - month;
-            if (elapsed >= 318) return "Review the final recovery year and accumulated depreciation before entering the amount.";
-            decimal months = Year == start ? 12.5m - month : 12;
+            if (elapsed >= Edition.ResidentialMonths - 12) return "Review the final recovery year and accumulated depreciation before entering the amount.";
             sheet.BuildingBasis = basis;
             sheet.ServiceMonth = month;
             sheet.ServiceYear = start;
-            sheet.Lines["depreciation"] = Cents(basis * months / 330);
+            sheet.Lines["depreciation"] = ResidentialExpense(basis, start, month);
             sheet.Confirmed = false;
             sheet.AllowedLoss = null;
         }
@@ -179,7 +190,11 @@ internal sealed partial class ReturnFile
             }
             if (!rental && sheet.Confirmed) Amounts.Remove("profit");
             if (field == "expenses") sheet.Costs.Clear();
-            if (field == "depreciation") sheet.BuildingBasis = null;
+            if (field == "depreciation")
+            {
+                sheet.BuildingBasis = null;
+                sheet.ServiceYear = sheet.ServiceMonth = 0;
+            }
             if (sheet.BuildingBasis != null && field == "personal" && n > 0)
             {
                 sheet.BuildingBasis = null;

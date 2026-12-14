@@ -14,7 +14,7 @@ public partial class IntakeTests
         var before = await Say("form drafts");
         var count = Saved.Count();
         var answer = await Say("rule years");
-        Assert.Contains("2025 revision 4", answer);
+        Assert.Contains("2025 revision 5", answer);
         Assert.Contains("2026 revision 1", answer);
         Assert.DoesNotContain("2027 revision", answer);
         Assert.Contains($"Tax rules · 2026 revision 1 · {TaxEdition.For(2026).Fingerprint}", before);

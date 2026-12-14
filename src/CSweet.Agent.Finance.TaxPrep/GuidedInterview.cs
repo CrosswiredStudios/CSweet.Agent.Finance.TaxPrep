@@ -114,8 +114,18 @@ internal sealed partial class ReturnFile
         if (key != null && key.EndsWith(" confirm") && prompt == Hold) key = "activity review";
         if (Year == 2025 && key != null && key.StartsWith("rental ") && key.EndsWith(" expenses"))
             prompt += " For original forms, itemize the other costs by Schedule E line. Use zero only if none apply.";
+        if (Year == 2025 && key != null && key.StartsWith("rental ") && key.EndsWith(" depreciation"))
+            prompt += " To calculate a single qualifying residential building, enter the depreciable building basis excluding land, service year and month with the building worksheet. For 2025 service this supplies Form 4562.";
+        if (Year == 2025 && Business && Form == "1065" && key == "add partner")
+            prompt += " Check Schedule K line 14 separately. For nonfarm income, use the box 14 worksheet for every member after entering ordinary shares.";
         if (Year == 2025 && Business && Form == "1065" && key == "expenses")
             prompt += " For original forms, also itemize operating costs with the deductions worksheet.";
+        if (Year == 2025 && key is "sswages" or "spousewages")
+            prompt += " For the official transfer use only that person's W-2 boxes 3 and 7. Check Form 4137, Form 8919 and railroad pay separately.";
+        if (WholeMemberTax && key == "family earned")
+            prompt += $" Check the proposed earned income of {Money(ReviewedEarnedIncome(Income("wages")))} from wages and adjusted box 14 code A earnings less the Schedule SE deduction.";
+        if (WholeMemberTax && key == "qbi")
+            prompt += $" Verify the section 199A statement for each activity and account for the deductible half of self-employment tax ({Money(FederalIncome(null).Half)}) where attributable.";
         if (key == "payments" && ConfirmedW2.Count > 0)
             prompt += $" Confirmed W-2 withholding totals {Money(ConfirmedW2.Sum(x => x.Boxes.Withheld!.Value))}.";
         var lead = string.IsNullOrEmpty(note) ? "" : note + "\n\n";

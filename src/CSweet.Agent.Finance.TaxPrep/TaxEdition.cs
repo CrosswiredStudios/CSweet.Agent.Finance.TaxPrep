@@ -60,6 +60,7 @@ internal sealed record DeductionRules(decimal Extra, decimal ExtraMarried, decim
     decimal SeniorThreshold, decimal Step, decimal WorkReduction, decimal VehicleReduction, decimal SeniorRate);
 internal sealed record StateFees(decimal AnnualTax, ImmutableArray<decimal> Floors, ImmutableArray<decimal> Fees,
     decimal HealthThreshold, decimal HealthRate, string TableSha256, ImmutableArray<ImmutableArray<decimal>> FixedTax);
+internal sealed record ResidentialRules(int RecoveryMonths);
 internal sealed record PassiveRules(decimal Ceiling, decimal Maximum, decimal Rate);
 internal sealed record QbiRules(decimal Threshold, decimal JointThreshold, decimal Rate);
 internal sealed record EarnedCreditRules(string TableSha256, ImmutableArray<int> Single, ImmutableArray<int> Joint);
@@ -68,7 +69,7 @@ internal sealed record CaliforniaDefaults(decimal Single, decimal Household, dec
 internal sealed record AnnualData(int Schema, int Year, int Revision, string Stage, string[] Sources,
     ImmutableArray<decimal> Rates, Dictionary<string, FederalStatus> Federal, PayrollRules Payroll,
     FamilyRules? Family, DeductionRules? Deductions, StateFees? California,
-    Dictionary<string, FilingBands> Resident, Dictionary<string, FilingBands> Corporate, string? FederalTableSha256 = null, CaliforniaDefaults? ResidentDefaults = null, EarnedCreditRules? EarnedCredit = null, QbiRules? Qbi = null, PassiveRules? Passive = null);
+    Dictionary<string, FilingBands> Resident, Dictionary<string, FilingBands> Corporate, string? FederalTableSha256 = null, CaliforniaDefaults? ResidentDefaults = null, EarnedCreditRules? EarnedCredit = null, QbiRules? Qbi = null, PassiveRules? Passive = null, ResidentialRules? Residential = null);
 
 internal sealed class TaxEdition
 {
@@ -96,6 +97,7 @@ internal sealed class TaxEdition
     internal PayrollRules Payroll { get; }
     internal FamilyRules Family => family ?? throw new InvalidOperationException("Unsupported family credit program.");
     internal DeductionRules Deductions => deductions ?? throw new InvalidOperationException("Unsupported deductions program.");
+    internal int ResidentialMonths { get; }
     private readonly PassiveRules? passive;
     internal PassiveRules Passive => passive ?? throw new InvalidOperationException("No passive loss rules for this year.");
     private readonly QbiRules? qbi;
@@ -132,6 +134,7 @@ internal sealed class TaxEdition
         FederalTableSha256 = data.FederalTableSha256;
         residentDefaults = data.ResidentDefaults;
         earnedCredit = data.EarnedCredit;
+        ResidentialMonths = data.Residential?.RecoveryMonths ?? 330;
         passive = data.Passive;
         qbi = data.Qbi;
         Rates = data.Rates;
@@ -176,6 +179,9 @@ internal sealed class TaxEdition
         var p = data.Payroll;
         RequirePositive(p.WageCap, p.Minimum, p.Threshold, p.JointThreshold);
         Fractions(p.EarningsFactor, p.Social, p.Medicare, p.Additional, p.RegularWithholding, p.InvestmentRate);
+        if ((year == 2025) != (data.Residential != null) ||
+            data.Residential is { RecoveryMonths: < 12 or > 600 })
+            throw new InvalidDataException("Invalid residential recovery period.");
         if ((year == 2025) != (data.Passive != null))
             throw new InvalidDataException("Unexpected passive loss edition.");
         if (data.Passive is { } pal)

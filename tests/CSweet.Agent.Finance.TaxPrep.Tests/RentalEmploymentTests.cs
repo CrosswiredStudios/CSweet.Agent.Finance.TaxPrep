@@ -75,6 +75,41 @@ public partial class IntakeTests
             entity = await Say("official forms");
             Assert.Contains($"|qbi={share}:0:9000,{20000-share}:0:6000", entity);
             if (alias == "north" && wages == 120000) await TransferDraft("statement-official25", entity);
+            if (alias == "north" && wages == 120000)
+            {
+                await Enter("partner alpha capital 6000 1200 12000 0 3600", "partner beta capital 4000 800 8000 0 2400",
+                    "partner alpha terms 60 60 60 0 0 0 0 600 480", "partner beta terms 40 40 40 0 0 0 0 400 320",
+                    "partner alpha closing f 120 active");
+                string step = await Say("interview");
+                Assert.EndsWith("Next field · partner closing", step);
+                await TransferDraft("closing-question25", step);
+                Assert.Contains("Recheck code D", await Say("partner beta closing a 0 passive"));
+                Assert.Contains("box 19 cash", await Say("partner beta closing none 80 passive"));
+                await Enter("partner beta closing a 80 passive");
+                step = await Say("interview");
+                Assert.EndsWith("Next field · balance", step);
+                await TransferDraft("balance-question25", step);
+                await Enter("balance cash 11000 26800 19999 400 300 600 500");
+                Assert.Contains("Statement A reports qualified property", await Say("records checked"));
+                Assert.DoesNotContain("CA-LLC/1", await Say("official forms"));
+                await Enter("partner alpha statement ordinary 0 0");
+                Assert.Contains("Review beta", await Say("records checked"));
+                await Enter("partner beta statement ordinary 0 0");
+                Assert.Contains("Book income", await Say("records checked"));
+                await Enter("balance cash 11000 26800 20000 400 300 600 501");
+                Assert.Contains("both debt balances", await Say("records checked"));
+                await Enter("balance cash 11000 26801 20000 400 300 600 500");
+                Assert.Contains("out of balance", await Say("records checked"));
+                Assert.DoesNotContain("CA-LLC/1", await Say("official forms"));
+                await Enter("balance cash 11000 26800 20000 400 300 600 500", "records checked");
+                entity = await Say("official forms");
+                Assert.Contains("|close=f:3600:120:active,a:2400:80:passive|books=11000:26800:20000:400:300:600:500", entity);
+                Assert.Contains("Schedule K line 19a 6,200.00", entity);
+                Assert.Contains("Schedule B questions 16a and 16b", entity);
+                Assert.Contains("|qbi=12000:0:0,8000:0:0|close=", entity);
+                Assert.Contains("cash distributions 6,000.00", entity);
+                await TransferDraft("books-official25", entity);
+            }
             string header = entity.Split('\n').Single(x => x.StartsWith("CA-LLC/1"));
             string firstShare = header.Split("|qbi=")[1].Split(':')[0];
             var amount = entity.Split('\n').First(x => x.StartsWith("K1 1=")).Split(' ')[1].Split('=')[1];
@@ -82,7 +117,8 @@ public partial class IntakeTests
             var net = header.Split("|se=")[1].Split(':')[0];
             await Enter("partner alpha statement clear");
             Assert.DoesNotContain("CA-LLC/1", await Say("official forms"));
-            await Enter("partner alpha statement ordinary 0 9000", "records checked");
+            await Enter(entity.Contains("|books=") ? "partner alpha statement ordinary 0 0" :
+                "partner alpha statement ordinary 0 9000", "records checked");
             Assert.Equal(entity, await Say("official forms"));
             await Enter($"[personal 2025] k1 {alias} {person} 1065 {amount} 0 0 {net}",
                 $"k1 {alias} {person} treatment nonpassive passive", $"k1 {alias} {person} confirm");
@@ -104,13 +140,16 @@ public partial class IntakeTests
             " addition 33000 8 addition 33000 9", " addition 65999.99 10", " addition 66000" })
             Assert.Contains("structural improvement", await Say("rental birch building 330000 2025 7" + invalid));
         Assert.DoesNotContain("CA-ROWS/1", await Say("official forms"));
-        await Enter("rental birch building 330000 2025 7 addition 66000 12", "rental birch confirm",
+        await Enter("rental birch costs 9=600 16=1200 19=200", "rental birch building 330000 2025 7 addition 66000 12", "rental birch confirm",
             "rental loft improvements 46200", "rental loft building 132000 2021 10 addition 33000 7 addition 13200 10",
             "rental loft confirm", "qbi simplified 0 11152 7435", "qbi confirm", $"family earned {wages+18587}",
             "family confirm", "resident CA standard 2", "state CA paid 1800", "records checked");
         string additions = await Say("official forms");
         Assert.Contains("|build=7:330000:12:66000,2021:10:132000:7:33000:10:13200|earn=12000,8000", additions);
         Assert.Contains("A18=5600", additions);
+        Assert.Contains("A19=200", additions);
+        Assert.Contains("Describe Schedule E line 19 offline", additions);
+        Assert.Contains("Schedule E questions A and B", additions);
         Assert.Contains("B18=5450", additions);
         Assert.Contains($"9={wages+44950} 10=1413 11a={wages+43537}", additions);
         await TransferDraft(wages == 120000 ? "improvements25" : "ocr-improvements25", additions);

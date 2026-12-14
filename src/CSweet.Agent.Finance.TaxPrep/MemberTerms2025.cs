@@ -29,7 +29,7 @@ internal sealed partial class ReturnFile
                     return TermsHelp;
             terms = new(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8]);
         }
-        Partners[words[1]] = partner with { Terms = terms };
+        Partners[words[1]] = partner with { Terms = terms, Closing = null };
         RecordsChecked = false;
         return null;
     }
@@ -57,8 +57,8 @@ internal sealed partial class ReturnFile
             var c = member.Capital!;
             if (Math.Abs(PartnershipResult * t.Profit / 100 - member.Ordinary) > 0.5m ||
                 (c.Start <= 0 || c.End <= 0) && t.Capital != 0 || c.Income != member.Ordinary ||
-                c.Other != 0 || c.Withdrawals != 0 || c.Start != Dollars(c.Start) || c.Contributions != Dollars(c.Contributions))
-                return $"Review the agreement, tax capital and ordinary share for {alias}. Separate preparation is needed for distributions, other changes, additional income items or special allocations.";
+                c.Other != 0 || c.Withdrawals != 0 && member.Closing == null || c.Start != Dollars(c.Start) || c.Contributions != Dollars(c.Contributions))
+                return $"Review the agreement, tax capital and ordinary share for {alias}. Separate preparation is needed for unreviewed distributions, other changes, additional income items or special allocations.";
         }
         return null;
     }
@@ -131,6 +131,7 @@ internal sealed partial class ReturnFile
     private void WriteRoster(StringBuilder output)
     {
         var members = Partners.OrderBy(p => p.Key, StringComparer.Ordinal).ToArray();
+        output.AppendLine("Review Form 1065 Schedule B questions 16a and 16b for this partnership in the private guide. Verify any Forms 1099 separately.");
         output.Append("CA-LLC/1 ").Append(string.Join(',', members.Select(p => p.Key)));
         foreach (var (_, member) in members)
             if (member.Terms is { } t) output.Append('|').Append(t.Transfer());
@@ -140,6 +141,7 @@ internal sealed partial class ReturnFile
         if (members.All(p => p.Value.Statement != null))
             output.Append("|qbi=").Append(string.Join(',', members.Select(p =>
                 FormattableString.Invariant($"{p.Value.Ordinary:0}:{p.Value.Statement!.Wages:0}:{p.Value.Statement.Ubia:0}"))));
+        WriteBookRows(output, members);
         output.AppendLine();
     }
 }

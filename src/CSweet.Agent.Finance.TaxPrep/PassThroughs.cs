@@ -18,6 +18,7 @@ internal sealed partial class ReturnFile
     {
         public decimal? Services { get; init; }
         public MemberCapital? Capital { get; init; }
+        public MemberClosing? Closing { get; init; }
         public MemberTerms? Terms { get; init; }
         public Section199A? Statement { get; init; }
         public MemberEarnings? SelfEmployment { get; init; }
@@ -74,6 +75,7 @@ internal sealed partial class ReturnFile
         if (w[0] == "partner")
         {
             if (!Business || Form != "1065") return PartnerHelp;
+            if (w[2] == "closing") return AnswerClosing(w);
             if (w[2] == "statement") return SetStatement(w);
             if (w[2] == "se") return SetMemberEarnings(w);
             if (w[2] == "terms") return SetTerms(w);
@@ -85,7 +87,7 @@ internal sealed partial class ReturnFile
                 PartnershipAmount(w[3], out var start, true) && PartnershipAmount(w[4], out var contributions) &&
                 PartnershipAmount(w[5], out var net, true) && PartnershipAmount(w[6], out var other, true) &&
                 PartnershipAmount(w[7], out var withdrawals))
-                Partners[w[1]] = member with { Capital = new(start, contributions, net, other, withdrawals) };
+                Partners[w[1]] = member with { Closing = null, Capital = new(start, contributions, net, other, withdrawals) };
             else if (w.Length is 4 or 5 && PartnershipAmount(w[2], out var ordinary, true) &&
                 PartnershipAmount(w[3], out var guaranteed) && (Partners.Count < MaxPartners || Partners.ContainsKey(w[1])))
             {
@@ -96,7 +98,7 @@ internal sealed partial class ReturnFile
                 {
                     if (old.Ordinary != next.Ordinary || old.Guaranteed != next.Guaranteed)
                         return "Remove this member first to clear item L and member terms, then enter the revised allocation and recheck capital and any box 14 and 20 amounts.";
-                    next = next with { Capital = old.Capital, Terms = old.Terms, SelfEmployment = old.SelfEmployment, Statement = old.Statement };
+                    next = next with { Capital = old.Capital, Terms = old.Terms, SelfEmployment = old.SelfEmployment, Statement = old.Statement, Closing = old.Closing };
                 }
                 Partners[w[1]] = next;
             }
@@ -164,6 +166,7 @@ internal sealed partial class ReturnFile
                     .FirstOrDefault(p => p.Value.Terms == null || p.Value.Capital == null).Value?.Terms != null;
                 yield return (needsCapital ? "partner capital" : "partner terms", terms);
             }
+            if (BooksQuestion() is { } books) yield return books;
             if (Interview == null && Partners.Count < 2) yield return ("partner", PartnerHelp);
             if (Fields().All(x => Amounts.ContainsKey(x.Field)))
             {

@@ -113,11 +113,11 @@ internal sealed partial class ReturnFile
             prompt += " Review “llctax” before using the regular LLC calculation.";
         if (key != null && key.EndsWith(" confirm") && prompt == Hold) key = "activity review";
         if (Year == 2025 && key != null && key.StartsWith("rental ") && key.EndsWith(" expenses"))
-            prompt += " For original forms, itemize the other costs by Schedule E line. Use zero only if none apply.";
+            prompt += " For original forms, itemize the other costs by Schedule E line. Use line 19 only for ordinary expenses outside lines 5–18. Give one shared description offline and verify any rental 1099 reporting. Use zero only if none apply.";
         if (Year == 2025 && key != null && key.StartsWith("rental ") && key.EndsWith(" depreciation"))
             prompt += " To calculate a single qualifying residential building, enter the depreciable building basis excluding land, service year and month with the building worksheet. For 2025 service this supplies Form 4562. For each qualifying structural improvement include “addition BASIS MONTH” after the building. Use the same 27.5-year method, with at most two new assets per property and separate bases matching the improvement total.";
         if (Year == 2025 && Business && Form == "1065" && key == "add partner")
-            prompt += " Check Schedule K line 14 separately. For nonfarm income, use the box 14 worksheet for every member after entering ordinary shares. Check section 199A separately. For one eligible ordinary business review the Statement A worksheet for every partner.";
+            prompt += " Check Schedule K line 14 separately. For nonfarm income, use the box 14 worksheet for every member after entering ordinary shares. Check section 199A separately. For one eligible ordinary business review the Statement A worksheet for every partner. For cash-only books with third-party recourse notes or no debt, use “balance cash” to review closing schedules and distributions.";
         if (Year == 2025 && Business && Form == "1065" && key == "expenses")
             prompt += " For original forms, also itemize operating costs with the deductions worksheet.";
         if (Year == 2025 && key is "sswages" or "spousewages")

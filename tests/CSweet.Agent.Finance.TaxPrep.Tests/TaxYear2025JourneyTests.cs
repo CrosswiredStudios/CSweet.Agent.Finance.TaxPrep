@@ -183,7 +183,11 @@ public partial class IntakeTests
                 await Enter("partner beta terms 39 40 40 0 0 0 0 400 320");
                 Assert.Contains("each total 100%", await Say("records checked"));
                 await Enter("partner beta terms 40 40 40 0 0 0 0 400 320", "records checked");
+                Assert.Contains("Review K-1 box 19", await Say("official forms"));
+                await Enter("balance cash 11000 30800 20000 1000 800 0 0",
+                    "partner alpha closing none 120 passive", "partner beta closing none 80 passive", "records checked");
                 string members = await Say("official forms");
+                Assert.Contains("|close=none:0:120:passive,none:0:80:passive|books=11000:30800:20000:1000:800:0:0", members);
                 Assert.Contains("CA-LLC/1 alpha,beta|60,60,60,0,0,0,0,600,480|40,40,40,0,0,0,0,400,320", members);
                 Assert.Contains("L6=18000", members);
                 await TransferDraft("members-official25", members);

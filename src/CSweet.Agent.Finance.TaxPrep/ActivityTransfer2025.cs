@@ -18,9 +18,9 @@ internal sealed partial class ReturnFile
         foreach (var (key, a) in Activities)
         {
             if (!a.Confirmed || !a.Eligible(true) || !CheckBuilding(a) || UnallocatedImprovements(a) ||
-                a.Costs.Values.Sum() != a.Value("expenses") || a.Costs.GetValueOrDefault("19") != 0 ||
+                a.Costs.Values.Sum() != a.Value("expenses") ||
                 a.Lines.Values.Concat(a.Costs.Values).Any(n => n != Dollars(n)))
-                return $"Review {key}. Use “{key} costs” to itemize other expenses. This transfer requires whole-dollar entries, verified service dates, separate structural bases for improvements, no personal use or line 19 statements.";
+                return $"Review {key}. Use “{key} costs” to itemize other expenses. This transfer requires whole-dollar entries, verified service dates, separate structural bases for improvements, no personal use and a shared description for any line 19 amounts.";
         }
         foreach (var (key, k) in Interests)
         {
@@ -55,7 +55,7 @@ internal sealed partial class ReturnFile
             return "Check member allocations and “deductions”. Transfer covers positive whole-dollar operating income, ordinary allocations, and itemized federal operating lines without inventory, depreciation, guaranteed payments or additional statements.";
         if (ca.Lines["revenue"] != Amounts["receipts"] - Amounts["returns"] || ca.Lines["paid"] != Dollars(ca.Lines["paid"]))
             return "California Schedule IW must reconcile with wholly California net receipts. Verify payments separately.";
-        return MemberEarningsIssue() ?? StatementIssue() ?? TermsTransferIssue();
+        return MemberEarningsIssue() ?? StatementIssue() ?? BooksTransferIssue() ?? TermsTransferIssue();
     }
 
     private void WriteActivityOrder(StringBuilder output)
@@ -72,6 +72,10 @@ internal sealed partial class ReturnFile
             foreach (var asset in a.Additions)
                 output.AppendLine($"Line 19i · structural improvement {asset.Month:00}/{Year} · basis {Money(asset.Basis)} · depreciation {Money(ResidentialExpense(asset.Basis, Year, asset.Month))}.");
         }
+        if (Activities.Count > 0)
+            output.AppendLine("Answer Schedule E questions A and B in the private guide. Check rental payments and required information returns separately. The guide cannot file Forms 1099.");
+        if (Activities.Values.Any(a => a.Costs.GetValueOrDefault("19") > 0))
+            output.AppendLine("Describe Schedule E line 19 offline. Use one expense type across all nonzero rows. Itemize multiple categories separately before filing.");
         if (WholeMemberTax)
             output.AppendLine("Verify each filer’s Schedule SE line 8a, box 14 code A amount, deductible half and adjustments to qualified business income. No optional methods or additional payroll taxes.");
         var properties = Activities.Keys.Order(StringComparer.Ordinal).Select(k => k.Split(' ')[1]);

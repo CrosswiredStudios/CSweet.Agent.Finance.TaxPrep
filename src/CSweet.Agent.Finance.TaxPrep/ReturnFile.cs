@@ -227,6 +227,7 @@ internal sealed partial class ReturnFile
         if (Regex.IsMatch(text, @"^(rental|trade)( |$)")) return ChangeActivity(text);
         if (text == "eic" || text.StartsWith("eic ")) return AnswerEarned(text);
         if (text.StartsWith("family ")) return AnswerFamily(text);
+        if (text == "balance" || text.StartsWith("balance ")) return AnswerBalance(text);
         if (text.StartsWith("k1 ") || text.StartsWith("partner ")) return AnswerOwnership(text);
         if (text.StartsWith("local ")) return RecordLocal(text);
         if (text == "records checked")
@@ -300,7 +301,7 @@ internal sealed partial class ReturnFile
                 _ => ""
             };
             if (kind == "") return "Confirm the tax election. An LLC name alone does not establish its classification.";
-            if (Entity != "" && Entity != kind && (Partners.Count > 0 || DeductionLines.Count > 0 || Amounts.Count > 0 ||
+            if (Entity != "" && Entity != kind && (Books != null || Partners.Count > 0 || DeductionLines.Count > 0 || Amounts.Count > 0 ||
                 Locals.Count > 0 || States.Values.Any(x => x.Lines.Count > 0 || x.Row != null || x.TaxCode != "")))
                 return "Entity change would mix tax treatments. Save your existing draft, then use “forget this case” and reopen it before changing classification.";
             Entity = kind;

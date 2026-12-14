@@ -103,6 +103,7 @@ internal sealed partial class ReturnFile
         else forms.Notes.AppendLine("Verify each member’s services and capital split to populate Schedule K lines 4a and 4b.");
         forms.Add("1065", entries.ToArray());
         DetailDraft(forms.Notes);
+        BooksDraft(forms.Notes);
         forms.Notes.AppendLine("Verify line 7 and depreciation. Complete Schedule B, other K-1 items, capital, liabilities, ownership, book reconciliation, any required K-2/K-3 and state schedules.");
         int index = 0;
         foreach (var (alias, share) in Partners.OrderBy(x => x.Key, StringComparer.Ordinal))
@@ -134,6 +135,7 @@ internal sealed partial class ReturnFile
             .AppendLine($"Reconcile {Money(N("paid"))} of payments before the additional child credit.");
         if (Payments == null) forms.Notes.AppendLine("Only confirmed W-2 withholding is assigned to 25a. Use “payments” to allocate the total across lines 25 and 26.");
         DetailDraft(forms.Notes);
+        BooksDraft(forms.Notes);
         if (other != 0) forms.Notes.AppendLine($"Classify other ordinary income {Money(other)} included in total income before completing line 8.");
         if (N("extra") != 0) forms.Notes.AppendLine($"Verify {Money(N("extra"))} of other deductions included in line 14 against their supporting forms.");
         if (N("adjustments") != 0) forms.Notes.AppendLine($"Allocate {Money(N("adjustments"))} of other adjustments within Schedule 1.");

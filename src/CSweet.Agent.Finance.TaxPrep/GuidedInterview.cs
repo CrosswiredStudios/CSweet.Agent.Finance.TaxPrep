@@ -81,12 +81,16 @@ internal sealed partial class ReturnFile
 
     private IEnumerable<(string Key, string Prompt)> RemainingWorksheets()
     {
-        foreach (var q in ActivityQuestions()) yield return q;
+        var questions = ActivityQuestions().ToArray();
+        bool Defer(string key) => Year == 2025 && Interview != null &&
+            (key.EndsWith(" allowed", StringComparison.Ordinal) || key == "passive manual");
+        foreach (var q in questions.Where(q => !Defer(q.Key))) yield return q;
         if (!Business && Interview?.Properties > PropertyCount)
             yield return ("add rental", $"Choose a new alias for rental {PropertyCount + 1} of {Interview.Properties}, such as “rental cabin”. Keep addresses and names offline.");
         foreach (var q in OwnershipQuestions()) yield return q;
         if (!Business && Interview?.Shares > Interests.Count)
             yield return ("add k1", $"Enter final K-1 {Interests.Count + 1} of {Interview.Shares}. Use one alias per entity and a separate entry per recipient. Use “k1” for instructions. Keep the partnership's own return separate.");
+        foreach (var q in questions.Where(q => Defer(q.Key))) yield return q;
     }
 
     internal string InterviewStep(string? note = null)

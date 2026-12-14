@@ -103,6 +103,8 @@ internal sealed partial class ReturnFile
         {
             if (partner.Services is decimal services)
                 output.AppendLine($"- {alias} · 4a services {Money(services)} · 4b capital {Money(partner.Guaranteed - services)}");
+            if (partner.Terms is { } terms)
+                output.AppendLine($"- {alias} · Fixed profit {terms.Profit}%, loss {terms.Loss}%, capital {terms.Capital}% · nonrecourse {Money(terms.NonrecourseStart)} to {Money(terms.NonrecourseEnd)} · qualified {Money(terms.QualifiedStart)} to {Money(terms.QualifiedEnd)} · recourse {Money(terms.RecourseStart)} to {Money(terms.RecourseEnd)}.");
             if (partner.Capital is { } capital)
                 output.AppendLine($"- {alias} · Item L · beginning {Money(capital.Start)} · contributed {Money(capital.Contributions)} · current net {Money(capital.Income)} · other {Money(capital.Other)} · withdrawals {Money(capital.Withdrawals)} · ending {Money(capital.End)}. Check tax capital against Schedule M-2. Review outside basis separately.");
         }

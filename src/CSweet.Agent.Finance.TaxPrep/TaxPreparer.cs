@@ -7,7 +7,7 @@ namespace CSweet.Agent.Finance.TaxPrep;
 public sealed partial class TaxPreparer : CSweetAgentBase
 {
     public override string AgentId => "com.csweet.finance.tax-prep";
-    public override string Version => "0.16.0";
+    public override string Version => "0.17.0";
     private const string Help = "For a prior return start with “personal 2025” or “business 2025”. Start with “personal 2026” or “business 2026”. Include the tax year. Use “status”, “questions”, “savings”, “draft”, “sources” or “help”. Keep SSNs, EINs, credentials, addresses and bank numbers out of chat.";
     private const string Commands = """
         Answer one question at a time or use the field names from “questions”. Repeat a field to correct it. Enter 0 only when verified.
@@ -227,6 +227,7 @@ public sealed partial class TaxPreparer : CSweetAgentBase
         else if (text == "filing packet") return file.FilingPacket(now);
         else if (text == "official forms" && file.Year == 2025) return file.FormDrafts(originals: true);
         else if (text == "form drafts") return file.FormDrafts();
+        else if (text == "passive") return file.PassivePreview();
         else if (text == "qbi") return ReturnFile.QbiHelp;
         else if (text is "deductions" or "payments") return ReturnFile.DetailHelp(text);
         else if (text is "medicare" or "niit" or "surtaxes") return ReturnFile.SurtaxHelp;

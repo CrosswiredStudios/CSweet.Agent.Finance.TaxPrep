@@ -18,6 +18,7 @@ internal sealed partial class ReturnFile
     {
         public decimal? Services { get; init; }
         public MemberCapital? Capital { get; init; }
+        public MemberTerms? Terms { get; init; }
     }
     public Dictionary<string, Allocation> Partners { get; set; } = [];
     private const int MaxPartners = 32, MaxInterests = 24;
@@ -50,6 +51,7 @@ internal sealed partial class ReturnFile
     private decimal SpouseProfit => EarningsFor("spouse");
 
     private const string PartnerHelp = """
+        For 2025 fixed shares, add a terms worksheet per member for percentages and liabilities. Enter “partner alpha terms” for details.
         To split guaranteed payments, use “partner west 12000 300 200” for box 1, services (4a) and use of capital (4b). To enter item L use “partner west capital OPEN CONTRIBUTIONS NET OTHER WITHDRAWALS”. Use signed net income and other changes. Check tax basis separately.
         On a 2025 or 2026 partnership case, enter “partner west 12000 500” for one member's reviewed K-1 box 1 and total box 4c. Repeat with a different alias for every member. Use a leading minus for a loss. Use “partner west remove” to correct the roster.
         Enter “guaranteed AMOUNT” for partnership line 10, already included in expenses. Verify actual allocations, separately stated items, distributions and capital accounts. Never use an ownership percentage as a substitute for the partner agreement.
@@ -69,6 +71,7 @@ internal sealed partial class ReturnFile
         if (w[0] == "partner")
         {
             if (!Business || Form != "1065") return PartnerHelp;
+            if (w[2] == "terms") return SetTerms(w);
             if (w is [_, _, "remove"])
             {
                 if (!Partners.Remove(w[1])) return PartnerHelp;
@@ -84,11 +87,11 @@ internal sealed partial class ReturnFile
                 decimal capital = 0;
                 if (w.Length == 5 && !PartnershipAmount(w[4], out capital)) return PartnerHelp;
                 var next = new Allocation(ordinary, guaranteed + capital) { Services = w.Length == 5 ? guaranteed : null };
-                if (Partners.TryGetValue(w[1], out var old) && old.Capital != null)
+                if (Partners.TryGetValue(w[1], out var old) && (old.Capital != null || old.Terms != null))
                 {
                     if (old.Ordinary != next.Ordinary || old.Guaranteed != next.Guaranteed)
-                        return "Remove this member first to clear item L, then enter the revised allocation and recheck capital.";
-                    next = next with { Capital = old.Capital };
+                        return "Remove this member first to clear item L and member terms, then enter the revised allocation and recheck capital.";
+                    next = next with { Capital = old.Capital, Terms = old.Terms };
                 }
                 Partners[w[1]] = next;
             }
@@ -146,6 +149,12 @@ internal sealed partial class ReturnFile
             yield return ("deductions", "Itemized costs plus guaranteed payments must equal expenses. Reconcile the breakdown with “deductions” or use “deductions clear” to retain only the total.");
         if (TrackPartners)
         {
+            if (TermsIssue() is { } terms)
+            {
+                bool needsCapital = Partners.OrderBy(p => p.Key, StringComparer.Ordinal)
+                    .FirstOrDefault(p => p.Value.Terms == null || p.Value.Capital == null).Value?.Terms != null;
+                yield return (needsCapital ? "partner capital" : "partner terms", terms);
+            }
             if (Interview == null && Partners.Count < 2) yield return ("partner", PartnerHelp);
             if (Fields().All(x => Amounts.ContainsKey(x.Field)))
             {

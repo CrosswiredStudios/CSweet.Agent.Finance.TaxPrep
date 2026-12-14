@@ -172,6 +172,22 @@ public partial class IntakeTests
             var originals = await Say("official forms");
             Assert.Contains("CA-LLC/1 alpha,beta", originals);
             await TransferDraft(alias + "-official25", originals);
+            if (alias == "north")
+            {
+                await Enter("partner alpha capital 6000 0 12000 0 0", "partner beta capital 4000 0 8000 0 0",
+                    "partner alpha terms 60 60 60 0 0 0 0 600 480");
+                var nextMember = await Say("interview");
+                Assert.Contains("terms for beta", nextMember);
+                await TransferDraft("terms-question25", nextMember);
+                Assert.DoesNotContain("CA-LLC/1", await Say("official forms"));
+                await Enter("partner beta terms 39 40 40 0 0 0 0 400 320");
+                Assert.Contains("each total 100%", await Say("records checked"));
+                await Enter("partner beta terms 40 40 40 0 0 0 0 400 320", "records checked");
+                string members = await Say("official forms");
+                Assert.Contains("CA-LLC/1 alpha,beta|60,60,60,0,0,0,0,600,480|40,40,40,0,0,0,0,400,320", members);
+                Assert.Contains("L6=18000", members);
+                await TransferDraft("members-official25", members);
+            }
             await Enter("members 3");
             Assert.DoesNotContain("CA-LLC/1", await Say("official forms"));
             await Enter("members 2", "records checked");

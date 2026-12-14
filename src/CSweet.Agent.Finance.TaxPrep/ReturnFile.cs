@@ -219,6 +219,7 @@ internal sealed partial class ReturnFile
     {
         var countParts = text.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
         if (countParts.Length == 2 && CountKey(countParts[0])) return RecordCount(countParts[0], countParts[1]);
+        if (text.StartsWith("passive ")) return AnswerPassive(text);
         if (text.StartsWith("qbi ")) return AnswerQbi(text);
         if (text.StartsWith("medicare ") || text.StartsWith("niit ")) return AnswerSurtax(text);
         if (text.StartsWith("resident ") || text.StartsWith("llctax ")) return AnswerStateCalculation(text);

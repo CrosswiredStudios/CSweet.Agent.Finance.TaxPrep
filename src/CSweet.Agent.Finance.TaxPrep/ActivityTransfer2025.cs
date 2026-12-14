@@ -13,17 +13,18 @@ internal sealed partial class ReturnFile
             return "Complete the guided interview, including expected document counts and the section 199A decision. External deductions need separate forms.";
         if (HasTrade || PropertyCount > 3 || Interests.Count > 4)
             return "The current transfer supports one Schedule E with up to three direct rentals and four ordinary partnership interests. Check trades, carryovers and losses separately.";
+        if (Activities.Values.Any(a => a.Net(true) < 0) && (PlanLosses() is not { } plan || !Applied(plan)))
+            return "Review the active-participation worksheet using “passive”. Separately reviewed losses require separate preparation.";
         foreach (var (key, a) in Activities)
         {
-            if (!a.Confirmed || !a.Eligible(true) || a.Net(true) < 0 || a.Value("improvements") != 0 ||
+            if (!a.Confirmed || !a.Eligible(true) || a.BuildingBasis != null && a.ServiceYear == Year || a.Value("improvements") != 0 ||
                 a.Costs.Values.Sum() != a.Value("expenses") || a.Costs.GetValueOrDefault("19") != 0 ||
                 a.Lines.Values.Concat(a.Costs.Values).Any(n => n != Dollars(n)))
-                return $"Review {key}. Use “{key} costs” to itemize other expenses. This transfer requires whole-dollar entries, no personal use, improvements, line 19 statements or losses.";
+                return $"Review {key}. Use “{key} costs” to itemize other expenses. This transfer requires whole-dollar entries, no personal use, improvements, line 19 statements or newly placed buildings.";
         }
         foreach (var (key, k) in Interests)
         {
-            if (k.Form != "1065" || !k.Confirmed || k.Ordinary <= 0 || k.Ordinary != Dollars(k.Ordinary) ||
-                k.Rental != 0 || k.Earnings != 0 || k.Guaranteed != 0 || k.OrdinaryTreatment is not ("passive" or "nonpassive"))
+            if (!OrdinaryShare(k))
                 return $"Review K-1 {key}. Transfer requires verified positive whole-dollar box 1 income only, no SE earnings, rental share or guaranteed payments. Keep other situations in separate review.";
         }
         var agi = FederalIncome(null).AGI;
@@ -53,14 +54,20 @@ internal sealed partial class ReturnFile
             return "Check member allocations and “deductions”. Transfer covers positive whole-dollar operating income, ordinary allocations, and itemized federal operating lines without inventory, depreciation, guaranteed payments or additional statements.";
         if (ca.Lines["revenue"] != Amounts["receipts"] - Amounts["returns"] || ca.Lines["paid"] != Dollars(ca.Lines["paid"]))
             return "California Schedule IW must reconcile with wholly California net receipts. Verify payments separately.";
-        return null;
+        return TermsTransferIssue();
     }
 
     private void WriteActivityOrder(StringBuilder output)
     {
+        if (PlanLosses() is { } plan && Applied(plan))
+        {
+            output.AppendLine("Keep the suspended losses with next year's records. Check Form 8582 and California 3801 attachment exceptions separately.");
+            foreach (var row in plan.Rentals)
+                output.AppendLine($"{row.Key} · allowed {Money(row.Allowed)} · suspended {Money(row.Loss - row.Allowed)}");
+        }
         var properties = Activities.Keys.Order(StringComparer.Ordinal).Select(k => k.Split(' ')[1]);
         var owners = Interests.Keys.Order(StringComparer.Ordinal).Select(k => k.Replace(' ', ':'));
         output.Append("CA-ROWS/1 ").Append(string.Join(',', properties)).Append('|').Append(string.Join(',', owners))
-            .Append('|').AppendLine(Qbi!.Businesses.Length.ToString(CultureInfo.InvariantCulture));
+            .Append('|').Append(Qbi!.Businesses.Length.ToString(CultureInfo.InvariantCulture)).AppendLine(PassiveReview == null ? "" : "|pal");
     }
 }

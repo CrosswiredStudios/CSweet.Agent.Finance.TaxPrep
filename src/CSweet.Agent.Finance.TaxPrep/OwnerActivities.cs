@@ -71,14 +71,22 @@ internal sealed partial class ReturnFile
 
     private IEnumerable<(string Key, string Prompt)> ActivityQuestions()
     {
+        var plan = PlanLosses();
+        bool propose = plan != null && !Applied(plan) &&
+            (PassiveReview != null || plan.Rentals.Any(r => Activities[r.Key].AllowedLoss == null));
+        if (propose)
+            yield return ("passive confirm " + plan!.Stamp[..12].ToLowerInvariant(), LossSummary(plan));
+        else if (PassiveReview != null && plan == null)
+            yield return ("passive manual", "The earlier loss calculation no longer applies. Correct the inputs or clear it with “passive manual” and review each property again.");
         foreach (var (key, sheet) in Activities)
         {
             bool rental = Rental(key);
+            if (propose && rental && sheet.Net(true) < 0) continue;
             foreach (var field in Inputs(rental))
                 if (!sheet.Lines.ContainsKey(field.Key)) yield return ($"{key} {field.Key}", field.Prompt);
             if (rental && HasReturnEdition && sheet.Complete(true) && sheet.Net(true) < 0 &&
                 sheet.Value("personal") == 0 && sheet.Value("rented") > 0 && sheet.AllowedLoss == null)
-                yield return (key + " allowed", $"Use “{key} allowed AMOUNT” for the reviewed Schedule E line 22 loss magnitude after at-risk and passive limits. Do not include prior-year losses.");
+                yield return (key + " allowed", (Year == 2025 ? "For a guided 2025 calculation use “passive”. " : "") + $"Use “{key} allowed AMOUNT” for the reviewed Schedule E line 22 loss magnitude after at-risk and passive limits. Do not include prior-year losses.");
             else if (sheet.Complete(rental) && (!sheet.Confirmed || !sheet.Eligible(rental)))
                 yield return (key + " confirm", Review(key, sheet));
         }
@@ -139,6 +147,7 @@ internal sealed partial class ReturnFile
             if (!sheet.Complete(true) || sheet.Value("personal") != 0 || sheet.Value("rented") == 0 ||
                 sheet.Net(true) >= 0 || !Amount(loss, out var allowed) || allowed > -sheet.Net(true))
                 return "Enter an allowed loss from zero through the current property loss after completing a rental-only worksheet. Mixed use and carryovers need separate review.";
+            if (PassiveReview != null) return "Clear the computed losses with “passive manual” before entering individual amounts.";
             sheet.AllowedLoss = allowed;
             sheet.Confirmed = false;
         }

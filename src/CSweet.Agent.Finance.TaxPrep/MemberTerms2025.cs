@@ -1,0 +1,74 @@
+using System.Globalization;
+using System.Text;
+
+namespace CSweet.Agent.Finance.TaxPrep;
+
+internal sealed partial class ReturnFile
+{
+    // Separate the three agreement percentages from the six actual liability balances.
+    // The current transfer covers a fixed interest, held all year.
+    public sealed record MemberTerms(decimal Profit, decimal Loss, decimal Capital, decimal NonrecourseStart,
+        decimal NonrecourseEnd, decimal QualifiedStart, decimal QualifiedEnd, decimal RecourseStart, decimal RecourseEnd)
+    {
+        internal string Transfer() => string.Join(',', new[] { Profit, Loss, Capital, NonrecourseStart, NonrecourseEnd,
+            QualifiedStart, QualifiedEnd, RecourseStart, RecourseEnd }.Select(n => n.ToString("0.##", CultureInfo.InvariantCulture)));
+    }
+
+    private const string TermsHelp = "For a fixed interest held all year use “partner alpha terms PROFIT LOSS CAPITAL NR_START NR_END QUALIFIED_START QUALIFIED_END RECOURSE_START RECOURSE_END”. Enter percentages from the agreement, then whole-dollar beginning and ending shares of nonrecourse, qualified nonrecourse and recourse debt. Verify identical California treatment. Use “partner alpha terms clear” to remove that worksheet.";
+
+    private string? SetTerms(string[] words)
+    {
+        if (Year != 2025 || !Partners.TryGetValue(words[1], out var partner)) return TermsHelp;
+        MemberTerms? terms = null;
+        if (words is not [_, _, _, "clear"])
+        {
+            if (words.Length != 12) return TermsHelp;
+            var v = new decimal[9];
+            for (int i = 0; i < v.Length; i++)
+                if (!Amount(words[i + 3], out v[i]) || (i < 3 ? v[i] > 100 : v[i] != Dollars(v[i])))
+                    return TermsHelp;
+            terms = new(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8]);
+        }
+        Partners[words[1]] = partner with { Terms = terms };
+        RecordsChecked = false;
+        return null;
+    }
+
+    private string? TermsIssue()
+    {
+        if (Year != 2025 || !Partners.Values.Any(p => p.Terms != null)) return null;
+        foreach (var (alias, member) in Partners.OrderBy(p => p.Key, StringComparer.Ordinal))
+        {
+            if (member.Terms == null) return $"Enter the terms for {alias} or clear the other terms. " + TermsHelp;
+            if (member.Capital == null) return $"Check beginning and ending tax capital for {alias}. Use “partner {alias} capital OPEN CONTRIBUTIONS NET OTHER WITHDRAWALS”.";
+        }
+        if (Partners.Values.Sum(p => p.Terms!.Profit) != 100 || Partners.Values.Sum(p => p.Terms!.Loss) != 100 ||
+            Partners.Values.Sum(p => p.Terms!.Capital) != 100)
+            return "Reconcile the agreement. Profit, loss and capital percentages must each total 100% across all members.";
+        return null;
+    }
+
+    private string? TermsTransferIssue()
+    {
+        if (TermsIssue() is { } issue) return issue;
+        foreach (var (alias, member) in Partners)
+        {
+            if (member.Terms is not { } t) continue;
+            var c = member.Capital!;
+            if (Math.Abs(PartnershipResult * t.Profit / 100 - member.Ordinary) > 0.5m ||
+                (c.Start <= 0 || c.End <= 0) && t.Capital != 0 || c.Income != member.Ordinary ||
+                c.Other != 0 || c.Withdrawals != 0 || c.Start != Dollars(c.Start) || c.Contributions != Dollars(c.Contributions))
+                return $"Review the agreement, tax capital and ordinary share for {alias}. Separate preparation is needed for distributions, other changes, additional income items or special allocations.";
+        }
+        return null;
+    }
+
+    private void WriteRoster(StringBuilder output)
+    {
+        var members = Partners.OrderBy(p => p.Key, StringComparer.Ordinal).ToArray();
+        output.Append("CA-LLC/1 ").Append(string.Join(',', members.Select(p => p.Key)));
+        foreach (var (_, member) in members)
+            if (member.Terms is { } t) output.Append('|').Append(t.Transfer());
+        output.AppendLine();
+    }
+}

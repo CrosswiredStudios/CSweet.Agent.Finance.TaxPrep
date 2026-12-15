@@ -1,6 +1,6 @@
 # Preparing a 2025 review packet
 
-Use TaxPrep 0.30.2 with a Finance client that supports the 2025 edition. The agent includes the reviewed tables and rules. Finance includes PDF templates. Neither needs a folder of public PDFs at runtime. A configured vision provider is required to read a photo. You can also enter amounts manually.
+Use TaxPrep 0.30.3 with a Finance client that supports the 2025 edition. The agent includes the reviewed tables and rules. Finance includes PDF templates. Neither needs a folder of public PDFs at runtime. A configured vision provider is required to read a photo. You can also enter amounts manually.
 
 ## Pick up a guided case
 
@@ -19,7 +19,7 @@ Enter the total images to verify (`jobs 1`, up to 16, or zero for manual totals 
 
 ## Original forms for a limited California wage case
 
-TaxPrep 0.30.2 checks the current case again when generating `form drafts`. The companion option needs 1–16 confirmed 2025 W-2s with matching federal and California wages and a California row per job. It supports single or joint adult full-year residents using standard deductions or the reviewed Schedule A comparison with rounded wages of at least $40,000 and AGI below $200,000 single or $250,000 joint. Check actual Medicare wages, withholding, AMT and any other taxes separately. It uses the ordinary tax computation worksheet starting at $100,000 taxable income. These are product limits. Enter the reviewed `payments` breakdown and use `resident CA standard COUNT` only if its conditions apply. Confirm EIC separately when prompted. The kit supports up to two qualifying children with the same verified federal and California counts. Check every assumption, including residency and health coverage. Keep the full interview and separate schedules for additional income, other states, retirement or disability exceptions, penalties, credits, elections or other complex situations. Check the combined wage amount after rounding once across all confirmed W-2s.
+TaxPrep 0.30.3 checks the current case again when generating `form drafts`. The companion option needs 1–16 confirmed 2025 W-2s with matching federal and California wages and a California row per job. It supports single or joint adult full-year residents using standard deductions or the reviewed Schedule A comparison with rounded wages of at least $40,000 and AGI below $200,000 single or $250,000 joint. Check actual Medicare wages, withholding, AMT and any other taxes separately. It uses the ordinary tax computation worksheet starting at $100,000 taxable income. These are product limits. Enter the reviewed `payments` breakdown and use `resident CA standard COUNT` only if its conditions apply. Confirm EIC separately when prompted. The kit supports up to two qualifying children with the same verified federal and California counts. Check every assumption, including residency and health coverage. Keep the full interview and separate schedules for additional income, other states, retirement or disability exceptions, penalties, credits, elections or other complex situations. Check the combined wage amount after rounding once across all confirmed W-2s.
 
 ### Employee tips and overtime
 
@@ -63,6 +63,12 @@ In Finance, choose **Download official forms kit (.zip)** on the newest reply, e
 3. Complete remaining personal information, dependent declarations, IP PINs, payment or refund instructions and required elections on the original forms. Check instructions for schedules, attachments, dates and signatures. Never submit the archive, guide, XFDF or watermarked drafts. The software does not verify signatures or submit the return.
 
 If you received an earlier 2025 estimate, regenerate the reply to correct the California line 31 description. The prior summary could quote the 2026 amount even when the 2025 calculation and exported amounts were correct.
+
+### Social Security withholding from multiple employers
+
+When the 2025 guide includes multiple W-2s, check each person’s forms separately. After confirming images and completing the agent interview, open the latest official forms kit and use **Social Security withholding**. The agent estimate excludes this credit. Enter boxes 3, 4 and 7 privately in source order. Use the same recipient for that W-2 throughout the guide and group repeated employers using their first statement. Do not send employer IDs to the agent.
+
+Check [Schedule 3](https://www.irs.gov/pub/irs-prior/f1040s3--2025.pdf) line 11 and the total on line 15. The credit changes the federal payment total. Keep extension payments on line 10 and income tax withholding on Form 1040 line 25. Correct a Schedule SE mismatch in the original case. Check [IRS Topic 608](https://www.irs.gov/taxtopics/tc608) for employer corrections and railroad tax. If the guide lacks this review, update Finance or complete the calculation separately.
 
 ### Personal payments and refunds
 

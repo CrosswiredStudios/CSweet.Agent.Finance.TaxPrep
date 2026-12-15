@@ -63,6 +63,8 @@ internal sealed partial class ReturnFile
             output.AppendLine($"Check Form 1040 and California Form 540 against the original W-2 records ({ConfirmedW2.Count} expected). Review the attachment instructions and compare every printed checkbox and repeated field.");
             if (Year == 2025)
                 output.AppendLine("Check the California home at filing section privately, including whether you filed a 2024 resident return. If you paid rent for your own principal home, review the California renter’s credit in Start.html before allocating a refund. This estimate excludes that credit. Keep landlord and address details out of chat.");
+            if (Year == 2025 && ConfirmedW2.Count > 1)
+                output.AppendLine("Check W-2 boxes 3, 4 and 7 separately for each spouse in the private Social Security review in Start.html. Check for excess withholding across employers on Schedule 3 line 11. This estimate excludes it. Do not add it to income tax withholding. Resolve any single-employer error with payroll first. Keep employer IDs and payroll details offline.");
             if (Year == 2025)
                 output.AppendLine("Check estimated tax in Start.html even if a refund appears. Have both prior returns and dated payment confirmations ready. Use the private installment review for Form 2210 and FTB 5805. Verify any waivers, special deadlines and required attachments separately. Keep prior-year figures offline.");
             if (Year == 2025 && Family is { Children: > 0 })

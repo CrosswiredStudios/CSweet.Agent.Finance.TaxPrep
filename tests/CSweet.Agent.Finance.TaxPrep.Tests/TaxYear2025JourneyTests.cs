@@ -377,6 +377,72 @@ public partial class IntakeTests
         Assert.Contains("33=6100 34=3154", updated);
     }
 
+    private async Task TwoEmployerPhotos(int extension)
+    {
+        await Enter("personal 2025", "filing joint");
+        foreach (var (digest, wages, withheld) in new[] { ('A', 110000, 13500), ('B', 80000, 10800) })
+        {
+            Vision(JsonSerializer.Serialize(new
+            {
+                form = "W-2", taxYear = 2025, wages, withheld,
+                states = new[] { new { code = "CA", wages, withheld = 3900 } }, unclear = false
+            }));
+            var turn = Guid.NewGuid();
+            Assert.Contains("Proposal only", await Say("read w2", turn, [Image(turn, digest)]));
+            var confirmation = Guid.NewGuid();
+            await Say("confirm w2", confirmation);
+            await Say("confirm w2", confirmation);
+        }
+        Assert.Equal(2, Case("personal-2025").GetProperty("confirmedW2").GetArrayLength());
+        await Enter("states CA", "state CA resident", "interest 0", "other 0", "profit 0",
+            "adjustments 0", "itemized 0", "extra 0", "credits 0", $"payments 24300 0 0 0 {extension}",
+            "review none", "eic none");
+    }
+
+    [Fact]
+    public async Task TwoEmployersRentalsAndPartnershipsRespectSeparateSpouseWageBases()
+    {
+        await TwoEmployerPhotos(0);
+        await Enter("interview", "jobs 2", "properties 2", "k1s 2");
+        foreach (var (name, basis, month, days) in new[] { ("birch",330000,7,180), ("loft",132000,10,80) })
+        {
+            await Property(name);
+            await Enter($"rental {name} improvements 0", $"rental {name} costs 9=600 16=1200 17=200",
+                $"rental {name} building {basis} 2025 {month}", $"rental {name} rented {days}", $"rental {name} confirm");
+        }
+        foreach (var (firm, owner, share) in new[] { ("north", "primary", 12000), ("south", "spouse", 8000) })
+            await Enter($"k1 {firm} {owner} 1065 {share} 0 0 {share}",
+                $"k1 {firm} {owner} treatment nonpassive passive", $"k1 {firm} {owner} confirm");
+        await Enter("sswages 190000", "spousewages 0", "qbi simplified 0 11839 7435", "qbi confirm",
+            "family 2 0", "family earned 209274", "family confirm", "resident CA standard 2",
+            "state CA paid 7800", "records checked");
+        var packet = await Say("official forms");
+        Assert.Contains("private Social Security review", packet);
+        Assert.Contains("CA-ROWS/1 birch,loft|north:primary,south:spouse|2|build=7:330000,10:132000|earn=12000,8000", packet);
+        Assert.Contains("8d=190000 9=0 10=0 11=321 12=321 13=161", packet);
+        Assert.Contains("8d=0 9=176100 10=916 11=214 12=1130 13=565", packet);
+        await TransferDraft("payroll-household25", packet);
+    }
+
+    [Theory]
+    [InlineData("payroll-credit25", 0)]
+    [InlineData("payroll-extension25", 100)]
+    public async Task Two2025EmployersHandOffPrivateSocialSecurityReview(string sample, int extension)
+    {
+        await TwoEmployerPhotos(extension);
+        await Enter("resident CA standard 0", "state CA paid 7800", "records checked");
+        var packet = await Say("official forms");
+        Assert.Contains("private Social Security review", packet);
+        Assert.Contains("Schedule 3 line 11", packet);
+        Assert.Contains("separately for each spouse", packet);
+        Assert.Contains("110000.00,13500.00,110000.00,3900.00 80000.00,10800.00,80000.00,3900.00", packet);
+        Assert.Contains($"33={24300 + extension} 37={398 - extension}", packet);
+        Assert.Equal(packet, await Say("official forms"));
+        await TransferDraft(sample, packet);
+        await Enter("payments 24300 0 0 1000");
+        Assert.DoesNotContain("CA-W2/", await Say("official forms"));
+    }
+
     [Fact]
     public async Task Photo2025RefundStillRequiresPrivateInstallmentReview()
     {

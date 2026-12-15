@@ -101,7 +101,10 @@ internal sealed partial class ReturnFile
         if (Family.Children >= 3 && Family.Line25 == null)
             yield return ("family payroll", "Use “family payroll LINE21 LINE22 LINE24” for the alternative additional credit test. Check taxes for both spouses and EITC.");
         if (!Family.Confirmed || !Flags.Contains("children"))
-            yield return ("family confirm", $"{Family.Children} qualifying children and {Family.Others} other dependents. " + FamilyHelp);
+            yield return ("family confirm", $"{Family.Children} qualifying children and {Family.Others} other dependents. " + FamilyHelp +
+                (Year == 2025 && Family.Children > 0 && States.ContainsKey("CA")
+                    ? " Check W-2 box 10 and work-related care for children under 13. Keep receipts and provider IDs for the private Form 2441 review in eligible California kits. Exclude credits calculated there from this estimate."
+                    : ""));
     }
 
     // Line 13 is an estimate only for the ordinary-tax case with no competing credits.

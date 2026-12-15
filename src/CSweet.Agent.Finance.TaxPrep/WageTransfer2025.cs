@@ -60,6 +60,8 @@ internal sealed partial class ReturnFile
         else
         {
             output.AppendLine($"Check Form 1040 and California Form 540 against the original W-2 records ({ConfirmedW2.Count} expected). Review the attachment instructions and compare every printed checkbox and repeated field.");
+            if (Year == 2025 && Family is { Children: > 0 })
+                output.AppendLine("Check each W-2 box 10 and work-related care receipts. Use the private child care review in the current Start.html for Form 2441 and California FTB 3506. Keep provider names, addresses and tax IDs offline. This estimate precedes care credits and minimum tax. If the review is missing, stop and check the agency instructions.");
             if (PropertyCount + Interests.Count > 0)
                 output.AppendLine($"Reconcile Schedule E. Direct rentals {PropertyCount} · recipient K-1s {Interests.Count}. Keep each partnership return separate.");
         }

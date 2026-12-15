@@ -1,6 +1,6 @@
 # Preparing a 2025 review packet
 
-Use TaxPrep 0.29.0 with a Finance client that supports the 2025 edition. The agent includes the reviewed tables and rules. Finance includes PDF templates. Neither needs a folder of public PDFs at runtime. A configured vision provider is required to read a photo. You can also enter amounts manually.
+Use TaxPrep 0.30.0 with a Finance client that supports the 2025 edition. The agent includes the reviewed tables and rules. Finance includes PDF templates. Neither needs a folder of public PDFs at runtime. A configured vision provider is required to read a photo. You can also enter amounts manually.
 
 ## Pick up a guided case
 
@@ -19,7 +19,7 @@ Enter the total images to verify (`jobs 1`, up to 16, or zero for manual totals 
 
 ## Original forms for a limited California wage case
 
-TaxPrep 0.29.0 checks the current case again when generating `form drafts`. The companion option needs 1–16 confirmed 2025 W-2s with matching federal and California wages and a California row per job. It supports single or joint adult full-year residents using standard deductions or the reviewed Schedule A comparison with rounded wages of at least $40,000 and AGI below $200,000 single or $250,000 joint. Check actual Medicare wages, withholding, AMT and any other taxes separately. It uses the ordinary tax computation worksheet starting at $100,000 taxable income. These are product limits. Enter the reviewed `payments` breakdown and use `resident CA standard COUNT` only if its conditions apply. Confirm EIC separately when prompted. The kit supports up to two qualifying children with the same verified federal and California counts. Check every assumption, including residency and health coverage. Keep the full interview and separate schedules for additional income, other states, retirement or disability exceptions, penalties, credits, elections or other complex situations. Check the combined wage amount after rounding once across all confirmed W-2s.
+TaxPrep 0.30.0 checks the current case again when generating `form drafts`. The companion option needs 1–16 confirmed 2025 W-2s with matching federal and California wages and a California row per job. It supports single or joint adult full-year residents using standard deductions or the reviewed Schedule A comparison with rounded wages of at least $40,000 and AGI below $200,000 single or $250,000 joint. Check actual Medicare wages, withholding, AMT and any other taxes separately. It uses the ordinary tax computation worksheet starting at $100,000 taxable income. These are product limits. Enter the reviewed `payments` breakdown and use `resident CA standard COUNT` only if its conditions apply. Confirm EIC separately when prompted. The kit supports up to two qualifying children with the same verified federal and California counts. Check every assumption, including residency and health coverage. Keep the full interview and separate schedules for additional income, other states, retirement or disability exceptions, penalties, credits, elections or other complex situations. Check the combined wage amount after rounding once across all confirmed W-2s.
 
 ### Employee tips and overtime
 
@@ -189,3 +189,9 @@ Make the question 33 decision for each partnership. To designate an authorized i
 ## Rental reporting in the 2025 guide
 
 Use `rental birch costs 9=600 16=1200 19=200` to replace all itemized rental expenses for that property. Give any [Schedule E line 19](https://www.irs.gov/pub/irs-prior/i1040se--2025.pdf) amounts a single short description offline covering every affected property. Verify that the costs belong outside lines 5 through 18. For example, check ordinary association dues separately from [capital assessments](https://www.irs.gov/pub/irs-prior/p527--2025.pdf). Prepare multiple categories separately. Answer Schedule E questions A and B for all properties. Check information returns separately. The guide neither prepares nor files Forms 1099.
+
+## Child care
+
+After confirming eligible children, review each W-2 box 10 and work-related care receipt. In the matching Finance client, open the extracted official kit and complete the private care review before choosing a refund. Assign each W-2 to the correct filer, reconcile care payments and eligible benefits, and enter any provider identities only on your private device. Do not include the same care credit in the agent's other credits. The offline amounts supersede the agent's estimate for the selected credits.
+
+Check [Form 2441](https://www.irs.gov/pub/irs-prior/i2441--2025.pdf), [FTB 3506](https://www.ftb.ca.gov/forms/2025/2025-3506-instructions.html) and [Schedule P (540)](https://www.ftb.ca.gov/forms/2025/2025-540-p-instructions.html). Stop for household employment, special earned income rules, taxable benefits, prior-year expenses or other exceptions. A guide without the private review needs a matching client update or separate preparation.

@@ -211,6 +211,42 @@ public partial class IntakeTests
         Assert.DoesNotContain("CSWEET-2025", await Say("[personal 2026] form drafts"));
     }
 
+    [Theory]
+    [InlineData("care25", 50000, 40000)]
+    [InlineData("care-low25", 35000, 25000)]
+    public async Task TwoWagePhotosHandOffCareWithoutCollectingProviderIds(string sample, int first, int second)
+    {
+        await Enter("personal 2025", "filing joint");
+        foreach (var (digest, wages) in new[] { ('A', first), ('B', second) })
+        {
+            Vision(JsonSerializer.Serialize(new
+            {
+                form = "W-2", taxYear = 2025, wages, withheld = 3000,
+                states = new[] { new { code = "CA", wages, withheld = 900 } }, unclear = false
+            }));
+            var id = Guid.NewGuid();
+            Assert.Contains("Proposal only", await Say("read w2", id, [Image(id, digest)]));
+            var confirmation = Guid.NewGuid();
+            await Say("confirm w2", confirmation);
+            await Say("confirm w2", confirmation);
+        }
+        Assert.Equal(2, Case("personal-2025").GetProperty("confirmedW2").GetArrayLength());
+        await Enter("states CA", "state CA resident", "interest 0", "other 0", "profit 0",
+            "adjustments 0", "itemized 0", "extra 0", "credits 0", "payments 6000 0 0 0",
+            "review none", "family 2 0", $"family earned {first + second}");
+        Assert.Contains("private Form 2441", await Say("questions"));
+        await Enter("family confirm");
+        if (first + second == 60000) await Enter("eic eligible 2");
+        await Enter("resident CA standard 2", "state CA paid 1800", "records checked");
+        var packet = await Say("official forms");
+        Assert.Contains("Form 2441 and California FTB 3506", packet);
+        Assert.Contains($"CA-W2/1 2 {first}.00,3000.00,{first}.00,900.00 {second}.00,3000.00,{second}.00,900.00", packet);
+        await TransferDraft(sample, packet);
+        Assert.Equal(packet, await Say("official forms"));
+        await Enter("family remove");
+        Assert.DoesNotContain("Form 2441 and California FTB 3506", await Say("official forms"));
+    }
+
     [Fact]
     public async Task Photo2025TwoRentalsAndTwoPartnershipsStaySeparate()
     {

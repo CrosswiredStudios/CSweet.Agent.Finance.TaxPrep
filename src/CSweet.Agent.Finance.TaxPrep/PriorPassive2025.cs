@@ -76,7 +76,7 @@ internal sealed partial class ReturnFile
 
     private void WritePriorRows(StringBuilder output)
     {
-        if (DifferentPrior || DifferentBasis)
+        if (DifferentPrior || DifferentBasis && (HasPartnerLoss || HasPriorPassive || Activities.Values.Any(a => a.Net(true) < 0)))
         {
             // A changed opening balance alone cannot stand in for reviewing both results.
             var plan = PlanLosses() ?? throw new InvalidDataException();

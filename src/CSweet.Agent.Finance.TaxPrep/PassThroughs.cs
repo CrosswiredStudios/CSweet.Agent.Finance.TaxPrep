@@ -44,7 +44,8 @@ internal sealed partial class ReturnFile
         public decimal? Released { get; set; }
         public CashBasis? Basis { get; set; }
         internal decimal PassiveCurrent => Basis is { Issue: null } b ? -b.Limit(-Ordinary).Admitted : Ordinary;
-        internal decimal StatePassiveCurrent => Basis is { Issue: null } b ? -b.Limit(-Ordinary, true).Admitted : Ordinary;
+        internal decimal StatePassiveCurrent => Basis is { Issue: null } b
+            ? b.CaliforniaCurrent(-Ordinary, AnnualTaxShare) : Ordinary + AnnualTaxShare;
         public decimal? AllowedOrdinary { get; set; }
         public decimal? AllowedRental { get; set; }
         public string OrdinaryTreatment { get; set; } = "";
@@ -120,9 +121,11 @@ internal sealed partial class ReturnFile
             else if (w[2] == "spouse" && Filing != "joint") return "Spouse entries require confirmed joint filing status.";
             else if (w.Length > 3 && w[3] == "caannual")
             {
-                if (Year != 2025 || prior is not { Form: "1065", Ordinary: > 0, Rental: 0 } ||
+                if (Year != 2025 || prior is not { Form: "1065", Rental: 0 } ||
+                    prior.Ordinary <= 0 && (!BasisCandidate(prior) || !CaliforniaBasisCase) ||
                     !States.ContainsKey("CA") || w.Length != 5 || !Amount(w[4], out var add) ||
                     add != Dollars(add) || add > California.AnnualTax) return AnnualMemberHelp;
+                if (PassiveReview != null && add != prior.AnnualTaxShare) ClearComputedLosses();
                 prior.AnnualTaxShare = add;
                 prior.Confirmed = prior.ServicesReviewed = false;
             }
@@ -221,7 +224,7 @@ internal sealed partial class ReturnFile
             else if (!x.Confirmed && Year == 2025 && ServiceCandidate(x))
                 yield return ($"k1 {key} confirm services", AnnualMemberHelp + " " + ServiceHelp + $" After review use “k1 {key} confirm services” or “k1 {key} confirm” for the broader draft.");
             else if (!x.Confirmed)
-                yield return ("k1 " + key + " confirm", (Year == 2025 && x.Form == "1065" && x.Ordinary > 0 && States.ContainsKey("CA")
+                yield return ("k1 " + key + " confirm", (Year == 2025 && x.Form == "1065" && (x.Ordinary > 0 || BasisReviewed(x)) && States.ContainsKey("CA")
                     ? AnnualMemberHelp + $" Current California addition {Money(x.AnnualTaxShare)}. " : "") +
                     (x.Basis == null ? "" : DescribeBasis(x) + " ") + $"Check {x.Form} boxes 1 and 2, separately stated items and SE treatment. Exclude duplicates. After review use “k1 {key} confirm”.");
         }

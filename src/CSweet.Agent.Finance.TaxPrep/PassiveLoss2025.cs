@@ -16,7 +16,7 @@ internal sealed partial class ReturnFile
         public decimal StateLoss => Math.Max(0, -StateCurrent) + StatePrior;
     }
     private sealed record LossPlan(string Stamp, decimal ModifiedIncome, decimal PassiveGains,
-        decimal Special, PassiveRow[] Rows, decimal Annual, decimal StateSpecial, decimal NetAddition);
+        decimal Special, PassiveRow[] Rows, decimal Annual, decimal IncomeChange, decimal StateSpecial, decimal NetAddition);
 
     private const string SeparateLossReview = "Check the 2025 Form 8582 calculation separately. This worksheet needs a single or joint guided return with confirmed W-2s, completed direct residential rentals and final ordinary partnership income or reviewed passive box 1 losses. Use whole dollars, classify each K-1 and exclude personal use, unsupported assets and unallocated improvements. Use continuing Schedule E carryovers. Check available rows on Parts VII and VIII of both loss forms before proceeding. Review differing balances for full-year California residents. Use “passive manual” to clear a previous calculation, then enter reviewed losses by property.";
 
@@ -56,13 +56,12 @@ internal sealed partial class ReturnFile
         // FTB 3801 line 6 uses federal modified income. Only passive interests
         // change the income pool. Nonpassive amounts belong on Side 2, Step 4.
         var annual = AnnualMemberTotal;
-        var stateRows = rows.Select(r => new PassiveAmount(r.IsRental, r.StateCurrent +
-            (r.IsRental ? 0 : Interests[r.Key[3..]].AnnualTaxShare), r.StatePrior)).ToArray();
+        var stateRows = rows.Select(r => new PassiveAmount(r.IsRental, r.StateCurrent, r.StatePrior)).ToArray();
         var ca = annual == 0 && !DifferentPrior && !DifferentBasis ? us : PassiveLoss.Calculate(limits, modified, stateRows);
         capacityIssue = AllocationIssue("Federal Form 8582", federal, us) ??
             AllocationIssue("California Form 3801", stateRows, ca);
         if (capacityIssue != null) return null;
-        var net = annual - (ca.Allowed - us.Allowed);
+        var net = AnnualIncomeChange - (ca.Allowed - us.Allowed);
         var stamp = JsonSerializer.SerializeToUtf8Bytes(new
         {
             Edition.Fingerprint, Filing, wages, bankInterest = Income("interest"),
@@ -83,7 +82,7 @@ internal sealed partial class ReturnFile
             Allowed = us.Allocations[i].Allowed, StateAllowed = ca.Allocations[i].Allowed
         }).Where(p => p.Loss > 0 || p.StateLoss > 0).ToArray();
         return new(Convert.ToHexString(SHA256.HashData(stamp)), modified, us.Gains, us.Special,
-            allocations, annual, ca.Special, net);
+            allocations, annual, AnnualIncomeChange, ca.Special, net);
     }
 
     // Parts VII and VIII need no rows when there is no suspension. If Part VI
@@ -123,7 +122,9 @@ internal sealed partial class ReturnFile
         if (plan.Annual > 0 || different || plan.Rows.Any(r => r.Current != r.StateCurrent))
         {
             var direction = plan.NetAddition < 0 ? "subtraction" : "addition";
-            var difference = plan.Annual - plan.NetAddition;
+            if (plan.Annual != plan.IncomeChange)
+                text.AppendLine($"California positive income change after adjusting loss shares {Money(plan.IncomeChange)}. Compare allowed losses separately.");
+            var difference = plan.IncomeChange - plan.NetAddition;
             var change = difference < 0 ? "fewer" : "additional";
             text.AppendLine($"California Form 3801 · K-1 additions {Money(plan.Annual)} · {change} allowed losses {Money(Math.Abs(difference))} · net Schedule CA {direction} {Money(Math.Abs(plan.NetAddition))} · special allowance {Money(plan.StateSpecial)}");
             foreach (var row in plan.Rows)

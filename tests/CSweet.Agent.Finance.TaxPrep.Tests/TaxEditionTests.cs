@@ -71,7 +71,7 @@ public sealed class TaxEditionTests
         static Stream Rules(string entries) => new MemoryStream(Encoding.UTF8.GetBytes("[" + entries + "]"));
         const string row = """{"Year":2025,"RulesRevision":7,"Projection":"ca-ordinary-1065","Qbi":null}""";
         Assert.Null(MemberWorkflow.For(2026));
-        Assert.Equal("single-business-per-filer", MemberWorkflow.For(2025)!.Qbi);
+        Assert.Equal("gross-income-by-filer", MemberWorkflow.For(2025)!.Qbi);
         Assert.Null(MemberWorkflow.Read(Rules(row))[2025].Qbi);
         foreach (var broken in new[] {row + "," + row, row.Replace("1065","1120"), row.Replace("null","\"unknown\""),
             row.Replace(":7",":6"), row.Replace("2025","2026").Replace(":7",":1")})

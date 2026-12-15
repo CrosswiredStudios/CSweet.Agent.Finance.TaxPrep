@@ -27,7 +27,7 @@ internal sealed record MemberWorkflow(int Year, int RulesRevision, string Projec
             if (row == null || !TaxEdition.Years.Contains(row.Year) ||
                 row.RulesRevision != TaxEdition.For(row.Year).Revision ||
                 !TaxEdition.For(row.Year).SupportsSimplifiedQbi ||
-                row.Projection != "ca-ordinary-1065" || row.Qbi is not (null or "single-business-per-filer") ||
+                row.Projection != "ca-ordinary-1065" || row.Qbi is not (null or "single-business-per-filer" or "gross-income-by-filer") ||
                 !result.TryAdd(row.Year, row))
                 throw new InvalidDataException("Check the approved member workflow and tax rule revision.");
         }

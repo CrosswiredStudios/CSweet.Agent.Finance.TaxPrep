@@ -11,8 +11,8 @@ internal sealed partial class ReturnFile
     internal bool CanImportMember => !Business && MemberWorkflow.For(Year) != null;
     internal const string ImportHelp = "For an LLC prepared in this private chat, use “k1 north primary preview alpha” with the company alias, primary or spouse, and member alias. Verify the recipient against the final K-1s before importing. Use “k1 cancel” to discard a preview.";
 
-    public sealed record MemberLink(string Member, string Digest, bool Stale = false, decimal? StatementOrdinary = null);
-    public sealed record MemberOffer(string Key, string Member, string Digest, string Code);
+    public sealed record MemberLink(string Member, string Digest, bool Stale = false, decimal? StatementOrdinary = null, int? CodeC = null);
+    public sealed record MemberOffer(string Key, string Member, string Digest, string Code, int? CodeC = null);
     public MemberOffer? PendingMember { get; set; }
 
     private sealed record MemberProjection(string Member, Allocation Allocation, decimal Addition, string Edition)
@@ -64,7 +64,8 @@ internal sealed partial class ReturnFile
                 return (false, "This LLC already has a manual entry or this member was assigned to the other filer. Check both recipients before continuing.");
         }
         var digest = current.Digest;
-        if (prior?.Link is { Stale: false } link && link.Digest == digest)
+        int gross = (int)current.Allocation.SelfEmployment!.Gross;
+        if (prior?.Link is { Stale: false } link && link.Digest == digest && link.CodeC == gross)
             return (false, $"The same K-1 for {key} is already imported. No amounts changed. Use “interview” to resume.");
         var allocation = current.Allocation;
         var net = allocation.SelfEmployment!.Net;
@@ -73,10 +74,10 @@ internal sealed partial class ReturnFile
             // A one-use review reference, scoped to the current owner's private
             // FileSet. The referenced numbers are re-read under current grants.
             var nonce = new string(turn.ToByteArray().Select(b => (char)('a' + (b & 15))).ToArray());
-            PendingMember = new(key, member, digest, nonce);
+            PendingMember = new(key, member, digest, nonce, gross);
             var action = $"k1 {key} import {member} {nonce}";
             var note = $"Preview only · {Year} · LLC {company} · member {member} → {recipient}\n" +
-                $"Form 1065 K-1 · box 1 {Money(allocation.Ordinary)} · box 2 zero · service payments 4a/4c {Money(allocation.Guaranteed)} · 14A {Money(net)}\n" +
+                $"Form 1065 K-1 · box 1 {Money(allocation.Ordinary)} · box 2 zero · service payments 4a/4c {Money(allocation.Guaranteed)} · 14A {Money(net)} · 14C {Money(gross)}\n" +
                 $"California K-1 · line 1(c) annual tax adjustment {Money(current.Addition)} · line 1(d) {Money(allocation.Ordinary + current.Addition)}\n" +
                 (allocation.Statement == null ? "Verify QBI separately. " : $"Statement A · ordinary {Money(allocation.Ordinary)} before partner adjustments. ") +
                 (prior == null ? "This creates one unconfirmed entry. " : "This replaces the earlier entry and resets its loss and activity review. ") +
@@ -84,14 +85,14 @@ internal sealed partial class ReturnFile
                 $"Send “{action}” to import or “k1 cancel” to discard.";
             return (true, Guided ? InterviewStep(note, action) : note);
         }
-        if (PendingMember != new MemberOffer(key, member, digest, code))
+        if (PendingMember != new MemberOffer(key, member, digest, code, gross))
             return (false, $"That review is missing or outdated. Request “k1 {key} preview {member}” again. No amounts changed.");
 
         PendingMember = null;
         Interests[key] = new Interest {
             Form = "1065", Ordinary = allocation.Ordinary, Guaranteed = allocation.Guaranteed,
             Earnings = net, AnnualTaxShare = current.Addition, Prior = prior?.Prior,
-            Link = new(member, digest, StatementOrdinary: allocation.Statement == null ? null : allocation.Ordinary)
+            Link = new(member, digest, StatementOrdinary: allocation.Statement == null ? null : allocation.Ordinary, CodeC: gross)
         };
         ResetMemberReview();
         var reply = $"Imported one unconfirmed K-1 for {key}. Verify treatment, basis, QBI and the final K-1s before confirming.";

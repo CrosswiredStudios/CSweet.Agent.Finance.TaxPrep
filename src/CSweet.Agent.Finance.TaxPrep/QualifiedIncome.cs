@@ -4,7 +4,7 @@ namespace CSweet.Agent.Finance.TaxPrep;
 
 internal sealed partial class ReturnFile
 {
-    public sealed record QbiReview(string Mode, decimal PriorLoss, decimal[] Businesses, bool Confirmed, string[]? MemberKeys = null);
+    public sealed record QbiReview(string Mode, decimal PriorLoss, decimal[] Businesses, bool Confirmed, string[]? MemberKeys = null, string? AllocationReview = null);
     public bool ReviewQbi { get; set; }
     public QbiReview? Qbi { get; set; }
     private bool HasBusinessIncomeSources => Interests.Count > 0 || Activities.Count > 0 || Income("profit") != 0;
@@ -47,17 +47,19 @@ internal sealed partial class ReturnFile
         {
             if (BeforeQbi() is not decimal before || !InRange(before))
                 return "Review all income, activity worksheets, other deductions and Form 8995 eligibility first. Check whether Form 8995-A is required. " + QbiHelp;
-            if (text == "qbi confirm" && Qbi is { Mode: "simplified", Confirmed: false } proposed)
+            if (text.StartsWith("qbi confirm", StringComparison.Ordinal) && Qbi is { Mode: "simplified", Confirmed: false } proposed)
             {
+                if (text != QbiConfirmation(proposed)) return "Review the current Form 8995 proposal and use the matching confirmation.";
                 if (!CurrentMemberAmounts(proposed)) return "Recheck the linked K-1s and request a new worksheet.";
                 next = proposed with { Confirmed = true };
             }
-            else if (words is [_, "linked", var prior])
+            else if (words is [_, "linked" or "allocate", var prior])
             {
-                if (!Amount(prior, out var carry) || carry != Dollars(carry) || MemberIncomes() is not { } rows)
+                if (!Amount(prior, out var carry) || carry != Dollars(carry) || MemberIncomes() is not { } rows ||
+                    SharedDeduction(rows) != (words[1] == "allocate"))
                     return "The imported Statements A cannot supply this worksheet. " + MemberQbiHelp;
                 next = new("simplified", carry, rows.Select(x => x.Qualified).ToArray(), false,
-                    rows.Select(x => x.Key).ToArray());
+                    rows.Select(x => x.Key).ToArray(), AllocationReview(rows, carry));
             }
             else if (words.Length is >= 4 and <= 8 && words[1] == "simplified" && Amount(words[2], out decimal loss))
             {
@@ -79,14 +81,19 @@ internal sealed partial class ReturnFile
     {
         if (Year != 2025 || Business || !HasBusinessIncomeSources) yield break;
         if (Qbi == null && (ReviewQbi || Interview != null))
-            yield return MemberIncomes() == null ? ("qbi", QbiHelp) : ("qbi linked", MemberQbiHelp + "\n" + QbiHelp);
+        {
+            var candidates = MemberIncomes();
+            if (candidates == null) yield return ("qbi", QbiHelp);
+            else if (SharedDeduction(candidates)) yield return ("qbi allocate", GrossReview + " " + MemberQbiHelp + "\n" + QbiHelp);
+            else yield return ("qbi linked", MemberQbiHelp + "\n" + QbiHelp);
+        }
         if (Qbi is not { Mode: "simplified" } proposed) yield break;
         if (!CurrentMemberAmounts(proposed) || BeforeQbi() is not decimal before || !InRange(before))
             yield return ("qbi", "The simplified worksheet needs another review. " + QbiHelp);
         else if (!proposed.Confirmed)
         {
             var rows = string.Join(", ", proposed.Businesses.Select(Money));
-            yield return ("qbi confirm", MemberBreakdown(proposed) + $"Form 8995 · reviewed activities in line 1 order {rows}. Prior loss {Money(proposed.PriorLoss)}. Income before QBI {Money(before)}. Proposed deduction {Money(QbiDeduction(proposed, before))}. Check eligibility and each input before “qbi confirm”.");
+            yield return (QbiConfirmation(proposed), MemberBreakdown(proposed) + $"Form 8995 · reviewed activities in line 1 order {rows}. Prior loss {Money(proposed.PriorLoss)}. Income before QBI {Money(before)}. Proposed deduction {Money(QbiDeduction(proposed, before))}. Check eligibility and each input before “{QbiConfirmation(proposed)}”.");
         }
     }
 

@@ -42,7 +42,11 @@ public partial class IntakeTests
             await TransferDraft("ocr-annual-north25", north.Entity);
             await TransferDraft("ocr-annual-south25", south.Entity);
         }
-        await Photo2025(120000, 16500, linkedOcr);
+        // Keep manual entry as the scripted control. Replay the actual OCR
+        // fixture for member corrections and allocations on Windows runs.
+        bool scan = linkedOcr || importMembers &&
+            !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(LinkedOcrVariable));
+        await Photo2025(120000, 16500, scan);
         await Enter("interview", "jobs 1", "properties 2", "k1s 2");
         foreach (var name in new[] { "birch", "loft" })
         {

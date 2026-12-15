@@ -150,6 +150,9 @@ internal sealed partial class ReturnFile
         if (AnnualMemberTotal > 0)
             output.Append("|annual=").Append(string.Join(',', Interests.OrderBy(p => p.Key, StringComparer.Ordinal)
                 .Select(p => p.Value.AnnualTaxShare.ToString("0", CultureInfo.InvariantCulture))));
+        if (Qbi is { AllocationReview: not null, MemberKeys: { } keys })
+            output.Append("|qbiGross=").Append(string.Join(',', keys.Select(key =>
+                key.Replace(' ', ':') + ":" + Interests[key].Link!.CodeC!.Value.ToString(CultureInfo.InvariantCulture))));
         output.AppendLine();
     }
 }

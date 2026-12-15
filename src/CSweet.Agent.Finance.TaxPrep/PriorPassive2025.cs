@@ -28,6 +28,8 @@ internal sealed partial class ReturnFile
         else if (words is [_, _, "k1", var name, var person, _, _] &&
             Interests.TryGetValue(name + " " + person, out var interest))
         {
+            if (next != null && interest.Basis?.Nonpassive == true)
+                return "Only continuing passive interests can use this worksheet. Review any change in participation separately.";
             interest.Prior = next;
             interest.Released = null;
         }
@@ -53,7 +55,7 @@ internal sealed partial class ReturnFile
             if (share.Prior is { } p)
             {
                 if (p.Federal != p.California && !Resident()) return DifferentBalances("k1 " + key, p);
-                if (!BasisReviewed(share) && (share.Form != "1065" || share.Ordinary <= 0 || share.Rental != 0 ||
+                if (share.Basis?.Nonpassive == true || !BasisReviewed(share) && (share.Form != "1065" || share.Ordinary <= 0 || share.Rental != 0 ||
                     share.Guaranteed != 0 || share.Earnings != 0 || share.OrdinaryTreatment == "nonpassive"))
                     return $"Check k1 {key}. Only continuing passive partnerships with positive box 1 income or a reviewed cash-basis loss and no other items can use this worksheet.";
             }

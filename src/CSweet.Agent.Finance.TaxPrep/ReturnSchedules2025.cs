@@ -95,7 +95,7 @@ internal sealed partial class ReturnFile
     private static bool UnallocatedImprovements(OwnerActivity a) =>
         a.Value("improvements") != a.Additions.Sum(x => x.Basis);
 
-    private bool WholeMemberTax => Year == 2025 && Interests.Values.Any(k => k.Earnings > 0) &&
+    private bool WholeMemberTax => Year == 2025 && Interests.Values.Any(k => k.Earnings > 0 || k.Basis?.Nonpassive == true && k.Earnings < 0) &&
         !HasTrade && Income("profit") == 0;
     private decimal EmploymentAmount(decimal amount) => WholeMemberTax ? Dollars(amount) : Cents(amount);
     private bool HasOwnerPay(string key) => key is "wages" or "paid" || key == "itemized" && ItemizationReview != null ||
@@ -106,12 +106,16 @@ internal sealed partial class ReturnFile
     private decimal ReviewedEarnedIncome(decimal wages) =>
         WholeMemberTax ? wages + PrimaryProfit + SpouseProfit - FederalIncome(null).Half : wages;
 
+    private bool HasNetLossShare(string person) => Year == 2025 && Interests.Any(x =>
+        x.Key.EndsWith(" " + person, StringComparison.Ordinal) && x.Value.Earnings < 0 &&
+        x.Value.Basis?.Nonpassive == true && BasisReviewed(x.Value));
+
     private string? EmploymentTransferIssue()
     {
         if (!WholeMemberTax) return null;
         foreach (var (person, profit, key) in new[] { ("primary", PrimaryProfit, "sswages"), ("spouse", SpouseProfit, "spousewages") })
         {
-            if (profit == 0) continue;
+            if (profit == 0 || HasNetLossShare(person) && Earnings(profit) == 0) continue;
             if (!Amounts.TryGetValue(key, out var wages) || wages != Dollars(wages) || Earnings(profit) == 0)
                 return $"Review {person} Schedule SE. Use whole-dollar Social Security wages. Earnings below the regular filing threshold need separate preparation.";
         }
@@ -135,7 +139,7 @@ internal sealed partial class ReturnFile
             output.Append("|build=").Append(string.Join(',', Activities.OrderBy(p => p.Key, StringComparer.Ordinal)
                 .Select(p => Building(p.Value))));
         }
-        if (WholeMemberTax)
+        if (WholeMemberTax || Interests.Values.Any(k => k.Basis?.Nonpassive == true))
             output.Append("|earn=").Append(string.Join(',', Interests.OrderBy(p => p.Key, StringComparer.Ordinal)
                 .Select(p => p.Value.Earnings.ToString("0", CultureInfo.InvariantCulture))));
         if (Interests.Values.Any(k => k.Guaranteed > 0))

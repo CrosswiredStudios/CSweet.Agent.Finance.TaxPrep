@@ -60,7 +60,7 @@ internal sealed partial class ReturnFile
     private decimal AnnualMemberTotal => Interests.Values.Sum(k => k.AnnualTaxShare);
     // A reclassification within a loss only increases income to the extent
     // that the California amount is positive. Loss releases are compared separately.
-    private decimal AnnualIncomeChange => Interests.Values.Sum(k => k.Ordinary < 0
+    private decimal AnnualIncomeChange => Interests.Values.Sum(k => k.Ordinary < 0 && k.Basis?.Nonpassive != true
         ? Math.Max(0, k.Ordinary + k.AnnualTaxShare) : k.AnnualTaxShare);
     private string? MemberAdditionIssue() => MemberAdditionIssue(out _);
 

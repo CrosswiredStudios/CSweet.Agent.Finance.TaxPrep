@@ -27,7 +27,7 @@ internal sealed partial class ReturnFile
         foreach (var (key, k) in Interests)
         {
             if (!OrdinaryShare(k))
-                return $"Review K-1 {key}. Transfer requires verified positive whole-dollar box 1 income or a reviewed passive box 1 loss using the outside basis worksheet, no rental share and a verified service split for any guaranteed payment. Use “k1 {key} confirm services” only after checking box 4a equals 4c. Nonzero box 14 code A must match the nonpassive share plus service payments. Keep other situations in separate review.";
+                return $"Review K-1 {key}. Transfer requires verified positive whole-dollar box 1 income or a reviewed passive or fully covered nonpassive box 1 loss using the outside basis worksheet, no rental share and a verified service split for any guaranteed payment. Use “k1 {key} confirm services” only after checking box 4a equals 4c. Nonzero box 14 code A must match the signed nonpassive share plus service payments. Keep other situations in separate review.";
         }
         if (MemberAdditionIssue() is { } annualIssue) return annualIssue;
         if (EmploymentTransferIssue() is { } problem) return problem;
@@ -92,7 +92,7 @@ internal sealed partial class ReturnFile
         if (Activities.Values.Any(a => a.Costs.GetValueOrDefault("19") > 0))
             output.AppendLine("Describe Schedule E line 19 offline. Use one expense type across all nonzero rows. Itemize multiple categories separately before filing.");
         if (WholeMemberTax)
-            output.AppendLine("Verify each filer’s Schedule SE line 8a, box 14 code A amount, deductible half and adjustments to qualified business income. Review Form 8959 for Additional Medicare Tax. Complete optional methods and other payroll taxes separately.");
+            output.AppendLine("Verify each filer’s signed box 14 code A amount and Schedule SE. For a return stopping at line 4c check the signed amount and earned income. Otherwise verify line 8a, the deductible half and adjustments to qualified business income. Review Form 8959 for Additional Medicare Tax. Complete optional methods and other payroll taxes separately.");
         var properties = Activities.Keys.Order(StringComparer.Ordinal).Select(k => k.Split(' ')[1]);
         var owners = Interests.Keys.Order(StringComparer.Ordinal).Select(k => k.Replace(' ', ':'));
         output.Append("CA-ROWS/1 ").Append(string.Join(',', properties)).Append('|').Append(string.Join(',', owners))

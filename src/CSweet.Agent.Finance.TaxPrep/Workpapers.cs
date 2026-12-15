@@ -126,7 +126,17 @@ internal sealed partial class ReturnFile
     {
         decimal cap = Edition.Payroll.WageCap;
         var earnings = Earnings(profit);
-        if (earnings == 0) return 0;
+        if (earnings == 0)
+        {
+            // Preserve the signed amount for the earned-income worksheet.
+            // Regular nonfarm method only. Schedule SE stops at line 4c.
+            if (forms != null && WholeMemberTax && HasNetLossShare(person))
+            {
+                var adjusted = profit > 0 ? EmploymentAmount(profit * Edition.Payroll.EarningsFactor) : profit;
+                forms.Add("SE-" + person, ("2", profit), ("3", profit), ("4a", adjusted), ("4c", adjusted));
+            }
+            return 0;
+        }
         var room = Math.Max(0, cap - wages);
         var social = EmploymentAmount(Edition.Payroll.Social * Math.Min(earnings, room));
         var medicare = EmploymentAmount(Edition.Payroll.Medicare * earnings);

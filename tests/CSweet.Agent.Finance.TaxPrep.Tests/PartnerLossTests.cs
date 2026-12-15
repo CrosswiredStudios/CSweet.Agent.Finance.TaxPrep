@@ -73,6 +73,51 @@ public partial class IntakeTests
         Assert.DoesNotContain("save editable review PDFs", await Say("official forms"));
         Assert.DoesNotContain("CA-E/1", await Say("official forms"));
         Assert.Contains("basis differ", await Say("k1 south spouse confirm"));
+
+        // Reuse the actual member's loss from the LLC. $2k CA basis plus $1k
+        // prior PAL enters the pool. $5k remains suspended in the ratio 17:3.
+        await Enter("k1 south spouse basis 7000 2000 0 0 passive separate", "k1 south spouse confirm");
+        Assert.Contains("Review the current amounts", await Say(ConfirmPlan(preview)));
+        var separate = await Say("passive");
+        Assert.Contains("California rental birch · allowed 27,750.00 USD · suspended 4,250.00", separate);
+        Assert.Contains("California k1 south spouse · allowed 2,250.00 USD · suspended 750.00", separate);
+        await Enter(ConfirmPlan(separate), "rental birch confirm", "qbi none",
+            "resident CA standard 0", "state CA paid 1800", "records checked");
+        var mixed = await Say("official forms");
+        Assert.Contains("California k1 south spouse · prior 1,000.00 USD · allowed 2,250.00 USD · suspended 750.00", mixed);
+        Assert.Contains("|caLoss=birch:27750:4250,south:spouse:2250:750|prior=", mixed);
+        Assert.Contains("federal=105000 sub=0 add=0 agi=105000", mixed);
+        await TransferDraft("split-mixed25", mixed);
+    }
+
+    [Theory]
+    [InlineData(0, 2000, "split-state25")]
+    [InlineData(3000, 0, "split-us25")]
+    [InlineData(2000, 6000, "split-higher25")]
+    [InlineData(8000, 7000, "split-closing25")]
+    public async Task CaliforniaBasis2025SeparateOpeningLimitsAreReviewedBeforeEachPassiveRelease(int federal, int ca, string sample)
+    {
+        await LossCase(100000, 0, 2);
+        const string key = "k1 north primary ";
+        await Enter(key + "1065 -5000 0 0 0", "k1 south spouse 1065 8000 0 0 0",
+            "k1 south spouse treatment passive passive", "k1 south spouse confirm");
+        await Enter(key + $"basis {federal} {ca} 1000 1000 passive");
+        Assert.Contains("basis differ", await Say(key + "confirm"));
+        Assert.DoesNotContain("CA-E/1", await Say("official forms"));
+        var proposal = await Say(key + $"basis {federal} {ca} 1000 1000 passive separate");
+        Assert.Contains("California available outside basis", proposal);
+        await Enter(key + "confirm");
+        var review = ConfirmPlan(await Say("passive"));
+        await Enter(review, "qbi none", "resident CA standard 0", "state CA paid 1800", "records checked");
+        var reply = await Say("official forms");
+        int us = Math.Min(5000, federal), state = Math.Min(5000, ca);
+        Assert.Contains($"|pal|caLoss=north:primary:{state}:0|basis=north:primary:5000:{federal}:{ca}:1000:1000:{state}:{5000-state}:{ca-state},0", reply);
+        Assert.Contains($"PAg={us} PAh=0", reply);
+        Assert.Contains($"federal={108000-us} sub={Math.Max(0,state-us)} add={Math.Max(0,us-state)} agi={108000-state}", reply);
+        await TransferDraft(sample, reply);
+        await Enter(key + $"basis {federal} {ca+1} 1000 1000 passive separate", key + "confirm");
+        Assert.Contains("Review the current amounts", await Say(review));
+        Assert.DoesNotContain("CA-E/1", await Say("official forms"));
     }
 
     [Theory]
@@ -104,6 +149,10 @@ public partial class IntakeTests
         await Enter(prefix + "basis 1000 1000 100 1200 passive");
         Assert.Contains("distribution gain", await Say(prefix + "confirm"));
         Assert.Contains("basis clear", await Say(prefix + "losses 5000 0"));
+        await Enter(prefix + "basis 5000 1000 100 1200 passive separate");
+        Assert.Contains("distribution gain", await Say(prefix + "confirm"));
+        await Enter(prefix + "basis 1000 5000 100 1200 passive separate");
+        Assert.Contains("distribution gain", await Say(prefix + "confirm"));
         await Enter(prefix + "basis 5000 5000 0 0 passive", prefix + "confirm");
         var plan = await Say("passive");
         Assert.Contains("allowed 0.00 USD · suspended 5,000.00", plan);

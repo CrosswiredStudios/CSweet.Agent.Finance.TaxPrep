@@ -40,6 +40,8 @@ internal sealed partial class ReturnFile
 
     private string? PriorIssue()
     {
+        if (DifferentBasis && !CaliforniaBasisCase)
+            return "Different outside basis requires a full-year California-only resident return. Review other jurisdictions separately.";
         foreach (var (key, sheet) in Activities)
             if (sheet.Prior is { } p)
             {
@@ -74,15 +76,14 @@ internal sealed partial class ReturnFile
 
     private void WritePriorRows(StringBuilder output)
     {
-        if (!HasPriorPassive) return;
-        if (DifferentPrior)
+        if (DifferentPrior || DifferentBasis)
         {
-            // Bind the two balances to a reviewed result. Older packets rejected
-            // unequal balances, so a changed prior alone must never enable them.
+            // A changed opening balance alone cannot stand in for reviewing both results.
             var plan = PlanLosses() ?? throw new InvalidDataException();
             output.Append("|caLoss=").Append(string.Join(',', plan.Rows.Select(p =>
                 FormattableString.Invariant($"{p.Key.Replace("k1 ", "").Replace("rental ", "").Replace(' ', ':')}:{p.StateAllowed:0}:{p.StateLoss - p.StateAllowed:0}"))));
         }
+        if (!HasPriorPassive) return;
         var rows = Activities.OrderBy(p => p.Key, StringComparer.Ordinal)
             .Select(p => (Alias: p.Key.Split(' ')[1], p.Value.Prior))
             .Concat(Interests.OrderBy(p => p.Key, StringComparer.Ordinal)

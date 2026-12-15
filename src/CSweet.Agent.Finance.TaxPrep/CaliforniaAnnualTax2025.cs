@@ -60,7 +60,7 @@ internal sealed partial class ReturnFile
     private string? MemberAdditionIssue(out decimal addition)
     {
         addition = AnnualMemberTotal;
-        if (addition == 0 && !DifferentPrior) return null;
+        if (addition == 0 && !DifferentPrior && !DifferentBasis) return null;
         if (Interests.GroupBy(p => p.Key.Split(' ')[0]).Any(group => group.Sum(p => p.Value.AnnualTaxShare) > California.AnnualTax))
             return "The household’s combined shares for one LLC exceed its annual tax. Check both recipients and remove duplicate additions.";
         if (Interests.Values.Any(k => k.AnnualTaxShare > 0 &&

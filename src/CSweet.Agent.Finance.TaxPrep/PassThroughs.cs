@@ -43,7 +43,8 @@ internal sealed partial class ReturnFile
         public PriorPassive? Prior { get; set; }
         public decimal? Released { get; set; }
         public CashBasis? Basis { get; set; }
-        internal decimal PassiveCurrent => Basis is { Issue: null } b ? -b.Admitted(-Ordinary) : Ordinary;
+        internal decimal PassiveCurrent => Basis is { Issue: null } b ? -b.Limit(-Ordinary).Admitted : Ordinary;
+        internal decimal StatePassiveCurrent => Basis is { Issue: null } b ? -b.Limit(-Ordinary, true).Admitted : Ordinary;
         public decimal? AllowedOrdinary { get; set; }
         public decimal? AllowedRental { get; set; }
         public string OrdinaryTreatment { get; set; } = "";

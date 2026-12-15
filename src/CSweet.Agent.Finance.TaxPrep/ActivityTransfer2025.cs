@@ -71,7 +71,11 @@ internal sealed partial class ReturnFile
         {
             output.AppendLine("Keep the suspended losses with next year's records. Check Form 8582 and California 3801 attachment exceptions separately.");
             foreach (var row in plan.Rows)
+            {
                 output.AppendLine($"{row.Key} · prior {Money(row.Prior)} · allowed {Money(row.Allowed)} · suspended {Money(row.Loss - row.Allowed)}");
+                if (DifferentBasis || DifferentPrior || plan.Annual > 0)
+                    output.AppendLine($"California {row.Key} · prior {Money(row.StatePrior)} · allowed {Money(row.StateAllowed)} · suspended {Money(row.StateLoss - row.StateAllowed)}");
+            }
         }
         foreach (var (key, k) in Interests.Where(x => x.Value.Basis != null).OrderBy(x => x.Key, StringComparer.Ordinal))
             output.AppendLine($"K-1 {key} · {DescribeBasis(k)} Keep basis and passive suspensions separate for next year.");

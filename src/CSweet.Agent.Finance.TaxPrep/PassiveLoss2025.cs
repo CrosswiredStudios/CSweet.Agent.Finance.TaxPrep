@@ -9,11 +9,11 @@ internal sealed partial class ReturnFile
 {
     // A confirmation is bound to the actual activities, classification and reviewed edition.
     public string? PassiveReview { get; set; }
-    private sealed record PassiveRow(string Key, decimal Current, decimal Prior, decimal StatePrior, decimal Allowed = 0, decimal StateAllowed = 0)
+    private sealed record PassiveRow(string Key, decimal Current, decimal Prior, decimal StatePrior, decimal StateCurrent, decimal Allowed = 0, decimal StateAllowed = 0)
     {
         public bool IsRental => Rental(Key);
         public decimal Loss => Math.Max(0, -Current) + Prior;
-        public decimal StateLoss => Math.Max(0, -Current) + StatePrior;
+        public decimal StateLoss => Math.Max(0, -StateCurrent) + StatePrior;
         public decimal OverallLoss => Math.Max(0, Prior - Current);
     }
     private sealed record LossPlan(string Stamp, decimal ModifiedIncome, decimal PassiveGains,
@@ -37,9 +37,9 @@ internal sealed partial class ReturnFile
                 p.Value.Lines.Values.Concat(p.Value.Costs.Values).Any(x => x != Dollars(x))) ||
             shares.Any(p => !OrdinaryShare(p.Value))) return null;
         if (PriorIssue() != null) return null;
-        var rows = rentals.Select(p => new PassiveRow(p.Key, p.Value.Net(true), p.Value.Prior?.Federal ?? 0, p.Value.Prior?.California ?? 0))
+        var rows = rentals.Select(p => new PassiveRow(p.Key, p.Value.Net(true), p.Value.Prior?.Federal ?? 0, p.Value.Prior?.California ?? 0, p.Value.Net(true)))
             .Concat(shares.Where(p => p.Value.OrdinaryTreatment == "passive")
-                .Select(p => new PassiveRow("k1 " + p.Key, p.Value.PassiveCurrent, p.Value.Prior?.Federal ?? 0, p.Value.Prior?.California ?? 0)))
+                .Select(p => new PassiveRow("k1 " + p.Key, p.Value.PassiveCurrent, p.Value.Prior?.Federal ?? 0, p.Value.Prior?.California ?? 0, p.Value.StatePassiveCurrent)))
             .ToArray();
         var losses = rows.Where(row => row.Loss > 0 || row.StateLoss > 0).ToArray();
         if (losses.Length == 0 || losses.Any(r => r.Loss > 99999999 || r.StateLoss > 99999999) ||
@@ -55,10 +55,10 @@ internal sealed partial class ReturnFile
         // FTB 3801 line 6 uses federal modified income. Only passive interests
         // change the income pool. Nonpassive amounts belong on Side 2, Step 4.
         var annual = AnnualMemberTotal;
-        var stateRows = rows.Select(r => new PassiveAmount(r.IsRental, r.Current +
+        var stateRows = rows.Select(r => new PassiveAmount(r.IsRental, r.StateCurrent +
             (r.IsRental ? 0 : Interests[r.Key[3..]].AnnualTaxShare), r.StatePrior)).ToArray();
         if (stateRows.Count(r => r.OverallLoss > 0) > 3) return null;
-        var ca = annual == 0 && !DifferentPrior ? us : PassiveLoss.Calculate(limits, modified, stateRows);
+        var ca = annual == 0 && !DifferentPrior && !DifferentBasis ? us : PassiveLoss.Calculate(limits, modified, stateRows);
         var net = annual - (ca.Allowed - us.Allowed);
         var stamp = JsonSerializer.SerializeToUtf8Bytes(new
         {
@@ -106,12 +106,14 @@ internal sealed partial class ReturnFile
         var different = plan.Rows.Any(row => row.Prior != row.StatePrior);
         if (different)
             text.AppendLine("Prior suspensions differ. Verify each continuing activity against both 2024 worksheets. Keep the federal and California amounts separate.");
-        if (plan.Annual > 0 || different)
+        if (plan.Annual > 0 || different || plan.Rows.Any(r => r.Current != r.StateCurrent))
         {
             var direction = plan.NetAddition < 0 ? "subtraction" : "addition";
-            text.AppendLine($"California Form 3801 · K-1 additions {Money(plan.Annual)} · additional allowed losses {Money(plan.Annual - plan.NetAddition)} · net Schedule CA {direction} {Money(Math.Abs(plan.NetAddition))} · special allowance {Money(plan.StateSpecial)}");
+            var difference = plan.Annual - plan.NetAddition;
+            var change = difference < 0 ? "fewer" : "additional";
+            text.AppendLine($"California Form 3801 · K-1 additions {Money(plan.Annual)} · {change} allowed losses {Money(Math.Abs(difference))} · net Schedule CA {direction} {Money(Math.Abs(plan.NetAddition))} · special allowance {Money(plan.StateSpecial)}");
             foreach (var row in plan.Rows)
-                text.AppendLine($"California {row.Key} · allowed {Money(row.StateAllowed)} · suspended {Money(row.StateLoss - row.StateAllowed)} · California prior {Money(row.StatePrior)}");
+                text.AppendLine($"California {row.Key} · allowed {Money(row.StateAllowed)} · suspended {Money(row.StateLoss - row.StateAllowed)} · California prior {Money(row.StatePrior)} · current {Money(row.StateCurrent)}");
         }
         text.AppendLine(PriorHelp);
         text.Append("Check active participation and at least 10% ownership throughout each rental in 2025 and each loss year, ordinary passive treatment, basis, amounts at risk, and both prior California and federal balances. Check any California K-1 additions against the final member statements. Verify only listed prior Schedule E suspensions, continuing passive status, and any QBI impact separately. No professional treatment, unlisted suspensions, grouping, dispositions, additional MAGI items, other passive activities, publicly traded partnerships or passive credits. Verify each proposed Schedule E line 22 or line 28(g) amount. To replace the loss amounts after review send “passive confirm ").Append(plan.Stamp[..12].ToLowerInvariant()).Append("”. Otherwise use reviewed amounts separately.");

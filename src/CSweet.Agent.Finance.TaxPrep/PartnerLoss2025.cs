@@ -1,3 +1,5 @@
+using CSweet.TaxEngine.Calculations;
+using System.Text.Json.Serialization;
 using System.Text;
 
 namespace CSweet.Agent.Finance.TaxPrep;
@@ -8,15 +10,25 @@ internal sealed partial class ReturnFile
     // deduction consumes basis. Prior PALs already passed that test.
     public sealed record CashBasis(decimal Federal, decimal California, decimal Contributions, decimal Distributions)
     {
-        internal decimal Available => Federal + Contributions - Distributions;
-        internal decimal Admitted(decimal loss) => Math.Min(loss, Available);
-        internal string? Issue => Federal != California
-            ? "Federal and California outside basis differ. Review both returns separately."
-            : Available < 0 ? "Cash exceeds available basis. Review distribution gain separately."
-            : Available > 99999999 ? "Review outside basis separately for this amount." : null;
+        // A previously rejected pair must stay unconfirmed on upgrade.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Separate { get; init; }
+        internal PartnerLossLimit Limit(decimal loss, bool state = false) =>
+            PartnerLossLimit.Calculate(loss, state ? California : Federal, Contributions, Distributions)
+                ?? throw new InvalidDataException();
+        internal string? Issue => Federal != California && !Separate
+            ? "Federal and California outside basis differ. Verify each record and enter both again with “passive separate” for a full-year California resident."
+            : Math.Min(Federal, California) + Contributions < Distributions
+                ? "Cash exceeds available basis. Review distribution gain separately."
+            : Math.Max(Federal, California) + Contributions - Distributions > 99999999
+                ? "Review outside basis separately for this amount." : null;
     }
 
-    private const string BasisHelp = "For a continuing passive partnership with only a whole-dollar box 1 loss, use “k1 ALIAS PERSON basis FEDERAL CA IN OUT passive”. Verify beginning outside basis separately for each return, cash contributions before withdrawals and cash distributions. All investment must be at risk. No debt, other basis changes, prior basis or at-risk carryovers, other items or ownership changes. Do not use item L as outside basis. Use “k1 ALIAS PERSON basis clear” to remove this worksheet.";
+    private bool DifferentBasis => Interests.Values.Any(x => x.Basis is { } b && b.Federal != b.California);
+    private bool CaliforniaBasisCase => Year == 2025 && States.Count == 1 &&
+        States.TryGetValue("CA", out var ca) && ca.Scope == "resident";
+
+    private const string BasisHelp = "For a continuing passive partnership with only a whole-dollar box 1 loss, use “k1 ALIAS PERSON basis FEDERAL CA IN OUT passive”. For different opening balances on a full-year California-only return, check the original records for both and end with “passive separate”. Verify beginning outside basis separately for each return, cash contributions before withdrawals and cash distributions. All investment must be at risk. No debt, other basis changes, prior basis or at-risk carryovers, other items or ownership changes. Do not use item L as outside basis. Use “k1 ALIAS PERSON basis clear” to remove this worksheet.";
     private static bool BasisCandidate(Interest k) => k.Form == "1065" && k.Ordinary < 0 &&
         k.Ordinary == Dollars(k.Ordinary) && k.Rental == 0 && k.Guaranteed == 0 && k.Earnings == 0;
     private static bool BasisReviewed(Interest k) => BasisCandidate(k) && k.Basis is { Issue: null } &&
@@ -26,8 +38,12 @@ internal sealed partial class ReturnFile
     {
         var b = k.Basis!;
         if (b.Issue != null) return b.Issue;
-        var admitted = b.Admitted(-k.Ordinary);
-        return $"Box 1 loss {Money(-k.Ordinary)} · available outside basis {Money(b.Available)} · current loss entering passive review {Money(admitted)} · basis suspended {Money(-k.Ordinary - admitted)} · closing outside basis {Money(b.Available - admitted)}.";
+        static string Summary(PartnerLossLimit limit) =>
+            $"available outside basis {Money(limit.Available)} · current loss entering passive review {Money(limit.Admitted)} · basis suspended {Money(limit.Held)} · closing outside basis {Money(limit.Closing)}.";
+        var loss = -k.Ordinary;
+        var prefix = $"Box 1 loss {Money(loss)} · ";
+        return b.Federal == b.California ? prefix + Summary(b.Limit(loss)) :
+            prefix + "Federal " + Summary(b.Limit(loss)) + " California " + Summary(b.Limit(loss, true));
     }
 
     private string? SetBasis(string[] words, Interest k)
@@ -36,11 +52,13 @@ internal sealed partial class ReturnFile
         CashBasis? next = null;
         if (words is not [_, _, _, _, "clear"])
         {
-            if (words is not [_, _, _, _, _, _, _, _, "passive"]) return BasisHelp;
+            bool separate = words is [_, _, _, _, _, _, _, _, "passive", "separate"];
+            if (!separate && words is not [_, _, _, _, _, _, _, _, "passive"]) return BasisHelp;
             var amounts = new decimal[4];
             for (int i = 0; i < amounts.Length; i++)
                 if (!Amount(words[4 + i], out amounts[i]) || amounts[i] != Dollars(amounts[i])) return BasisHelp;
-            next = new(amounts[0], amounts[1], amounts[2], amounts[3]);
+            if (separate && (!CaliforniaBasisCase || amounts[0] == amounts[1])) return BasisHelp;
+            next = new(amounts[0], amounts[1], amounts[2], amounts[3]) { Separate = separate };
         }
         if (PassiveReview != null) ClearComputedLosses();
         k.Basis = next;
@@ -53,13 +71,19 @@ internal sealed partial class ReturnFile
         return null;
     }
 
-    private bool HasPartnerLoss => Interests.Values.Any(x => x.Basis != null && x.PassiveCurrent < 0);
+    private bool HasPartnerLoss => Interests.Values.Any(x => x.Basis != null && (x.PassiveCurrent < 0 || x.StatePassiveCurrent < 0));
     private void WriteBasisRows(StringBuilder output)
     {
         if (!Interests.Values.Any(x => x.Basis != null)) return;
+        static string StateResult(Interest k, CashBasis b)
+        {
+            if (b.Federal == b.California) return "";
+            var state = b.Limit(-k.Ordinary, true);
+            return FormattableString.Invariant($":{state.Admitted:0}:{state.Held:0}:{state.Closing:0}");
+        }
         output.Append("|basis=").Append(string.Join(',', Interests.OrderBy(p => p.Key, StringComparer.Ordinal)
             .Select(p => p.Value.Basis is { } b
-                ? FormattableString.Invariant($"{p.Key.Replace(' ', ':')}:{-p.Value.Ordinary:0}:{b.Federal:0}:{b.California:0}:{b.Contributions:0}:{b.Distributions:0}")
+                ? FormattableString.Invariant($"{p.Key.Replace(' ', ':')}:{-p.Value.Ordinary:0}:{b.Federal:0}:{b.California:0}:{b.Contributions:0}:{b.Distributions:0}") + StateResult(p.Value, b)
                 : "0")));
     }
 }

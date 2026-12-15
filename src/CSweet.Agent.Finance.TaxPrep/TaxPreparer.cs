@@ -7,7 +7,7 @@ namespace CSweet.Agent.Finance.TaxPrep;
 public sealed partial class TaxPreparer : CSweetAgentBase
 {
     public override string AgentId => "com.csweet.finance.tax-prep";
-    public override string Version => "0.34.0";
+    public override string Version => "0.35.0";
     private const string Help = "For a prior return start with “personal 2025” or “business 2025”. Start with “personal 2026” or “business 2026”. Include the tax year. Use “status”, “questions”, “savings”, “draft”, “sources” or “help”. Keep SSNs, EINs, credentials, addresses and bank numbers out of chat.";
     private const string Commands = """
         Answer one question at a time or use the field names from “questions”. Repeat a field to correct it. Enter 0 only when verified.

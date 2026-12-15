@@ -130,4 +130,28 @@ public partial class IntakeTests
         Assert.Contains("32=0 41=0", forms);
         await TransferDraft("partner-prior-official25", forms);
     }
+
+    [Theory]
+    [InlineData(2000, 5000, "state-prior25")]
+    [InlineData(5000, 2000, "federal-prior25")]
+    [InlineData(0, 5000, "only-ca25")]
+    [InlineData(5000, 0, "only-us25")]
+    public async Task CaliforniaPrior2025SeparateCarryoversRequireReviewAndReleaseOnce(int federal, int ca, string sample)
+    {
+        await LossCase(100000, 1, 0);
+        await Enter("rental birch interest 5000", $"passive prior rental birch {federal} {ca}");
+        var preview = await Say("interview");
+        Assert.Contains("Prior suspensions differ", preview);
+        Assert.Contains(ca > federal ? "net Schedule CA subtraction" : "net Schedule CA addition", preview);
+        var command = ConfirmPlan(preview);
+        Assert.DoesNotContain("CA-E/1", await Say("official forms"));
+        await Enter(command, "rental birch confirm", "qbi none", "resident CA standard 0", "state CA paid 1800", "records checked");
+        var result = await Say("official forms");
+        Assert.Contains($"|pal|caLoss=birch:{ca}:0|prior=birch:{federal}:{ca}", result);
+        Assert.Contains($"federal={112000-federal} sub={Math.Max(0,ca-federal)} add={Math.Max(0,federal-ca)} agi={112000-ca}", result);
+        await TransferDraft(sample, result);
+        await Enter($"passive prior rental birch {federal} {ca+1}");
+        Assert.Contains("Review the current amounts", await Say(command));
+        Assert.DoesNotContain("CA-E/1", await Say("official forms"));
+    }
 }

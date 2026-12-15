@@ -4,11 +4,12 @@ namespace CSweet.Agent.Finance.TaxPrep;
 
 internal sealed partial class ReturnFile
 {
-    // Keep the two source amounts even when they disagree. A mismatch must
-    // remain a blocker after resuming the interview, not disappear as zero.
+    // Keep both source amounts. Differing balances require a fresh dual-jurisdiction review.
     public sealed record PriorPassive(decimal Federal, decimal California);
     private bool HasPriorPassive => Activities.Values.Any(a => a.Prior != null) ||
         Interests.Values.Any(k => k.Prior != null);
+    private bool DifferentPrior => Activities.Values.Select(a => a.Prior).Concat(Interests.Values.Select(k => k.Prior))
+        .Any(p => p != null && p.Federal != p.California);
     private const string PriorHelp = "Enter a 2024 suspended passive loss from Form 8582 Part VII column (c) and the corresponding California Form 3801 balance. Use “passive prior rental birch FEDERAL CA” or “passive prior k1 north primary FEDERAL CA”. Enter whole-dollar magnitudes, both zero to clear. Use continuing activities and Schedule E amounts only. Exclude basis, at-risk, QBI and credit carryovers.";
 
     private string? RecordPrior(string[] words)
@@ -42,19 +43,20 @@ internal sealed partial class ReturnFile
         foreach (var (key, sheet) in Activities)
             if (sheet.Prior is { } p)
             {
-                if (p.Federal != p.California) return DifferentBalances(key, p);
+                if (p.Federal != p.California && !Resident()) return DifferentBalances(key, p);
                 if (CurrentBuilding(sheet))
                     return $"Check {key}. A building first rented in 2025 cannot use this continuing-property worksheet.";
             }
         foreach (var (key, share) in Interests)
             if (share.Prior is { } p)
             {
-                if (p.Federal != p.California) return DifferentBalances("k1 " + key, p);
+                if (p.Federal != p.California && !Resident()) return DifferentBalances("k1 " + key, p);
                 if (!BasisReviewed(share) && (share.Form != "1065" || share.Ordinary <= 0 || share.Rental != 0 ||
                     share.Guaranteed != 0 || share.Earnings != 0 || share.OrdinaryTreatment == "nonpassive"))
                     return $"Check k1 {key}. Only continuing passive partnerships with positive box 1 income or a reviewed cash-basis loss and no other items can use this worksheet.";
             }
         return null;
+        bool Resident() => Year == 2025 && States.TryGetValue("CA", out var sheet) && sheet.Scope == "resident";
         static string DifferentBalances(string key, PriorPassive p) =>
             $"Review {key}. Federal {Money(p.Federal)} and California {Money(p.California)} differ. Check the prior returns and prepare differing state amounts separately. Never force the amounts to agree.";
     }
@@ -73,6 +75,14 @@ internal sealed partial class ReturnFile
     private void WritePriorRows(StringBuilder output)
     {
         if (!HasPriorPassive) return;
+        if (DifferentPrior)
+        {
+            // Bind the two balances to a reviewed result. Older packets rejected
+            // unequal balances, so a changed prior alone must never enable them.
+            var plan = PlanLosses() ?? throw new InvalidDataException();
+            output.Append("|caLoss=").Append(string.Join(',', plan.Rows.Select(p =>
+                FormattableString.Invariant($"{p.Key.Replace("k1 ", "").Replace("rental ", "").Replace(' ', ':')}:{p.StateAllowed:0}:{p.StateLoss - p.StateAllowed:0}"))));
+        }
         var rows = Activities.OrderBy(p => p.Key, StringComparer.Ordinal)
             .Select(p => (Alias: p.Key.Split(' ')[1], p.Value.Prior))
             .Concat(Interests.OrderBy(p => p.Key, StringComparer.Ordinal)

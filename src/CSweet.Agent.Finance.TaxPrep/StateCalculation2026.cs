@@ -105,8 +105,9 @@ internal sealed partial class ReturnFile
             }
             else if (ItemizationReview != null) return "Use “resident CA compare COUNT” to review the larger deduction.";
             dependents = n;
-            if (MemberAdditionIssue() is { } issue) return issue;
-            w = ["resident", "ca", "0", AnnualMemberTotal.ToString(CultureInfo.InvariantCulture), standard.ToString(CultureInfo.InvariantCulture),
+            if (MemberAdditionIssue(out var netAddition) is { } issue) return issue;
+            w = ["resident", "ca", Math.Max(0, -netAddition).ToString(CultureInfo.InvariantCulture),
+                Math.Max(0, netAddition).ToString(CultureInfo.InvariantCulture), standard.ToString(CultureInfo.InvariantCulture),
                 exemptions.ToString(CultureInfo.InvariantCulture), "0"];
         }
         if (w is ["resident", _, "clear"] or ["llctax", "clear"])
@@ -172,8 +173,8 @@ internal sealed partial class ReturnFile
             return s.Scope != "nexus" || s.Activity != "llc" || s.Lines.GetValueOrDefault("revenue") != calc.StartingAmount
                 ? "Recheck California classification and income. Use “llctax calculate” or “llctax clear”." : null;
         if (code == "CA" && Year == 2025 && calc.StandardDependents != null &&
-            (calc.Additions != AnnualMemberTotal || MemberAdditionIssue() != null))
-            return "California K-1 additions changed. Recheck the member amounts and re-enter “resident CA”.";
+            (MemberAdditionIssue(out var adjustment) != null || calc.Additions != Math.Max(0, adjustment) || calc.Subtractions != Math.Max(0, -adjustment)))
+            return "California K-1 additions or passive balances changed. Recheck the member amounts and re-enter “resident CA”.";
         if (calc.StandardDependents != null && (Flags.Intersect(["senior", "blind", "dependent"]).Any() ||
             Family is { Confirmed: false } || calc.Status != Filing ||
             calc.ReviewedChildren != Family?.Children || calc.ReviewedOthers != Family?.Others))

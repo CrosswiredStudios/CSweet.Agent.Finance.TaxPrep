@@ -1,3 +1,4 @@
+using CSweet.TaxEngine.Calculations;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -8,28 +9,17 @@ internal sealed partial class ReturnFile
 {
     // A confirmation is bound to the actual activities, classification and reviewed edition.
     public string? PassiveReview { get; set; }
-    private sealed record PassiveRow(string Key, decimal Current, decimal Prior, decimal Allowed = 0)
+    private sealed record PassiveRow(string Key, decimal Current, decimal Prior, decimal StatePrior, decimal Allowed = 0, decimal StateAllowed = 0)
     {
         public bool IsRental => Rental(Key);
         public decimal Loss => Math.Max(0, -Current) + Prior;
+        public decimal StateLoss => Math.Max(0, -Current) + StatePrior;
         public decimal OverallLoss => Math.Max(0, Prior - Current);
     }
     private sealed record LossPlan(string Stamp, decimal ModifiedIncome, decimal PassiveGains,
-        decimal Special, PassiveRow[] Rows);
+        decimal Special, PassiveRow[] Rows, decimal Annual, decimal StateSpecial, decimal NetAddition);
 
-    private const string SeparateLossReview = "Check the 2025 Form 8582 calculation separately. This worksheet needs a single or joint guided return with confirmed W-2s, completed direct residential rentals and final ordinary partnership income or reviewed passive box 1 losses. Use whole dollars, classify each K-1 and exclude personal use, unsupported assets and unallocated improvements. Only matching continuing Schedule E carryovers qualify. Use “passive manual” to clear a previous calculation, then enter reviewed losses by property.";
-
-    // Largest remainders preserve each whole-dollar total without depending on insertion order.
-    private static decimal[] Allocate(decimal total, decimal[] weights)
-    {
-        decimal sum = weights.Sum();
-        if (total == 0) return new decimal[weights.Length];
-        var amounts = weights.Select(n => decimal.Floor(n * total / sum)).ToArray();
-        foreach (int i in Enumerable.Range(0, weights.Length)
-                     .OrderByDescending(i => weights[i] * total % sum).Take((int)(total - amounts.Sum())))
-            amounts[i]++;
-        return amounts;
-    }
+    private const string SeparateLossReview = "Check the 2025 Form 8582 calculation separately. This worksheet needs a single or joint guided return with confirmed W-2s, completed direct residential rentals and final ordinary partnership income or reviewed passive box 1 losses. Use whole dollars, classify each K-1 and exclude personal use, unsupported assets and unallocated improvements. Use continuing Schedule E carryovers. Review differing balances for full-year California residents. Use “passive manual” to clear a previous calculation, then enter reviewed losses by property.";
 
     private LossPlan? PlanLosses()
     {
@@ -47,27 +37,29 @@ internal sealed partial class ReturnFile
                 p.Value.Lines.Values.Concat(p.Value.Costs.Values).Any(x => x != Dollars(x))) ||
             shares.Any(p => !OrdinaryShare(p.Value))) return null;
         if (PriorIssue() != null) return null;
-        var rows = rentals.Select(p => new PassiveRow(p.Key, p.Value.Net(true), p.Value.Prior?.Federal ?? 0))
+        var rows = rentals.Select(p => new PassiveRow(p.Key, p.Value.Net(true), p.Value.Prior?.Federal ?? 0, p.Value.Prior?.California ?? 0))
             .Concat(shares.Where(p => p.Value.OrdinaryTreatment == "passive")
-                .Select(p => new PassiveRow("k1 " + p.Key, p.Value.PassiveCurrent, p.Value.Prior?.Federal ?? 0)))
+                .Select(p => new PassiveRow("k1 " + p.Key, p.Value.PassiveCurrent, p.Value.Prior?.Federal ?? 0, p.Value.Prior?.California ?? 0)))
             .ToArray();
-        var losses = rows.Where(row => row.Loss > 0).ToArray();
-        if (losses.Length == 0 || losses.Any(r => r.Loss > 99999999) ||
+        var losses = rows.Where(row => row.Loss > 0 || row.StateLoss > 0).ToArray();
+        if (losses.Length == 0 || losses.Any(r => r.Loss > 99999999 || r.StateLoss > 99999999) ||
             losses.Count(r => r.OverallLoss > 0) > 3) return null;
-        decimal active = shares.Where(p => p.Value.OrdinaryTreatment == "nonpassive").Sum(p => p.Value.Ordinary);
-        decimal gains = rows.Sum(r => Math.Max(0, r.Current));
-        decimal excess = Math.Max(0, losses.Sum(r => r.Loss) - gains);
-        decimal rentalLoss = Math.Max(0, -rows.Where(r => r.IsRental).Sum(r => r.Current - r.Prior));
+        decimal active = shares.Where(p => p.Value.OrdinaryTreatment == "nonpassive").Sum(p => p.Value.Ordinary + p.Value.Guaranteed);
         var rules = Edition.Passive;
+        var limits = new RentalAllowance(rules.Ceiling, rules.Maximum, rules.Rate);
         decimal wages = ReturnWages;
         decimal modified = wages + Income("interest") + active;
-        decimal cap = Math.Min(rules.Maximum, Dollars(Math.Max(0, rules.Ceiling - modified) * rules.Rate));
-        // Part VI applies only to rental activities with overall losses.
-        // Part VII allocates the remaining suspension across both types.
-        decimal special = Math.Min(cap, Math.Min(excess, rentalLoss));
-        var allowance = Allocate(special, losses.Select(r => r.IsRental ? r.OverallLoss : 0).ToArray());
-        var remaining = losses.Select((r, i) => r.OverallLoss - allowance[i]).ToArray();
-        var suspended = Allocate(excess - special, remaining);
+        if (modified != Dollars(modified)) return null;
+        var federal = rows.Select(r => new PassiveAmount(r.IsRental, r.Current, r.Prior)).ToArray();
+        var us = PassiveLoss.Calculate(limits, modified, federal);
+        // FTB 3801 line 6 uses federal modified income. Only passive interests
+        // change the income pool. Nonpassive amounts belong on Side 2, Step 4.
+        var annual = AnnualMemberTotal;
+        var stateRows = rows.Select(r => new PassiveAmount(r.IsRental, r.Current +
+            (r.IsRental ? 0 : Interests[r.Key[3..]].AnnualTaxShare), r.StatePrior)).ToArray();
+        if (stateRows.Count(r => r.OverallLoss > 0) > 3) return null;
+        var ca = annual == 0 && !DifferentPrior ? us : PassiveLoss.Calculate(limits, modified, stateRows);
+        var net = annual - (ca.Allowed - us.Allowed);
         var stamp = JsonSerializer.SerializeToUtf8Bytes(new
         {
             Edition.Fingerprint, Filing, wages, bankInterest = Income("interest"),
@@ -79,8 +71,16 @@ internal sealed partial class ReturnFile
         // Preserve earlier stamps for cases without a prior asset register.
         if (rentals.Any(p => p.Value.History.Length > 0))
             stamp = JsonSerializer.SerializeToUtf8Bytes(new { stamp, history = rentals.Select(p => p.Value.History) });
-        return new(Convert.ToHexString(SHA256.HashData(stamp)), modified, gains, special,
-            losses.Select((p, i) => p with { Allowed = p.Loss - suspended[i] }).ToArray());
+        if (annual > 0 || shares.Any(p => p.Value.Guaranteed > 0))
+            stamp = JsonSerializer.SerializeToUtf8Bytes(new { stamp, adjustments = shares.Select(p => new { p.Value.AnnualTaxShare, p.Value.Guaranteed }) });
+        if (DifferentPrior)
+            stamp = JsonSerializer.SerializeToUtf8Bytes(new { stamp, statePrior = rows.Select(r => r.StatePrior) });
+        var allocations = rows.Select((p, i) => p with
+        {
+            Allowed = us.Allocations[i].Allowed, StateAllowed = ca.Allocations[i].Allowed
+        }).Where(p => p.Loss > 0 || p.StateLoss > 0).ToArray();
+        return new(Convert.ToHexString(SHA256.HashData(stamp)), modified, us.Gains, us.Special,
+            allocations, annual, ca.Special, net);
     }
 
     private static bool OrdinaryShare(Interest k)
@@ -103,8 +103,18 @@ internal sealed partial class ReturnFile
         text.AppendLine($"2025 Form 8582 · Modified income {Money(plan.ModifiedIncome)} · Other passive income including profitable rentals {Money(plan.PassiveGains)} · Special allowance {Money(plan.Special)}");
         foreach (var row in plan.Rows)
             text.AppendLine($"{row.Key} · current {Money(row.Current)} · prior {Money(row.Prior)} · loss {Money(row.Loss)} · allowed {Money(row.Allowed)} · suspended {Money(row.Loss - row.Allowed)}");
+        var different = plan.Rows.Any(row => row.Prior != row.StatePrior);
+        if (different)
+            text.AppendLine("Prior suspensions differ. Verify each continuing activity against both 2024 worksheets. Keep the federal and California amounts separate.");
+        if (plan.Annual > 0 || different)
+        {
+            var direction = plan.NetAddition < 0 ? "subtraction" : "addition";
+            text.AppendLine($"California Form 3801 · K-1 additions {Money(plan.Annual)} · additional allowed losses {Money(plan.Annual - plan.NetAddition)} · net Schedule CA {direction} {Money(Math.Abs(plan.NetAddition))} · special allowance {Money(plan.StateSpecial)}");
+            foreach (var row in plan.Rows)
+                text.AppendLine($"California {row.Key} · allowed {Money(row.StateAllowed)} · suspended {Money(row.StateLoss - row.StateAllowed)} · California prior {Money(row.StatePrior)}");
+        }
         text.AppendLine(PriorHelp);
-        text.Append("Check active participation and at least 10% ownership throughout each rental in 2025 and each loss year, ordinary passive treatment, basis, amounts at risk, and matching California amounts. Verify only listed prior Schedule E suspensions, continuing passive status, and any QBI impact separately. No professional treatment, unlisted suspensions, grouping, dispositions, additional MAGI items, other passive activities, publicly traded partnerships or passive credits. Verify each proposed Schedule E line 22 or line 28(g) amount. To replace the loss amounts after review send “passive confirm ").Append(plan.Stamp[..12].ToLowerInvariant()).Append("”. Otherwise use reviewed amounts separately.");
+        text.Append("Check active participation and at least 10% ownership throughout each rental in 2025 and each loss year, ordinary passive treatment, basis, amounts at risk, and both prior California and federal balances. Check any California K-1 additions against the final member statements. Verify only listed prior Schedule E suspensions, continuing passive status, and any QBI impact separately. No professional treatment, unlisted suspensions, grouping, dispositions, additional MAGI items, other passive activities, publicly traded partnerships or passive credits. Verify each proposed Schedule E line 22 or line 28(g) amount. To replace the loss amounts after review send “passive confirm ").Append(plan.Stamp[..12].ToLowerInvariant()).Append("”. Otherwise use reviewed amounts separately.");
         return text.ToString();
     }
 

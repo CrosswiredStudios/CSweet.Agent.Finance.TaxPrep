@@ -28,6 +28,7 @@ internal sealed partial class ReturnFile
         }
         WriteOfflineSteps(output);
         WriteBankEvidence(output);
+        WriteWorkPayEvidence(output);
         if (ItemizationReview is { } review)
         {
             output.AppendLine(DeductionComparison());
@@ -85,7 +86,9 @@ internal sealed partial class ReturnFile
         var threshold = Filing == "joint" ? Edition.Payroll.JointThreshold : Edition.Payroll.Threshold;
         if (wage > threshold || !activities && (ReturnWages < Edition.Bank.MinimumWages || FederalIncome(null).AGI >= threshold))
             return "Review wages, investment income, actual Medicare wages and additional taxes.";
-        if (Flags.Any(x => x is not ("none" or "children")) ||
+        if (NeedsWorkPay && (WorkPaySource is null or "external" || WorkPayIssue(WorkPaySource) != null))
+            return "Review employee tips and overtime with “workpay” or complete Schedule 1-A separately.";
+        if (Flags.Any(x => x is not ("none" or "children" or "tips" or "overtime")) ||
             Medicare != null || Investment != null || Amounts.Any(p => p.Value != 0 && !HasOwnerPay(p.Key)) ||
             !PaymentsReconcile(state))
             return "Check wages, verified deductions and payments. Use “payments W2 INFORMATION 0 ESTIMATED EXTENSION” for verified federal totals including confirmed box 4 withholding and “state CA payments ESTIMATES APPLIED EXTENSION” for California amounts beyond box 17. Other withholding, adjustments or credits need separate review.";

@@ -101,8 +101,66 @@ public partial class IntakeTests
         Assert.Contains("wages=75001 withheld=301", draft);
         Assert.Contains(" 37=", draft);
         await TransferDraft("single25", draft);
+        await Enter("review tips", "magiadds 0", "tips 28000", "workpay multiple",
+            "resident CA standard 0", "records checked");
+        var tips = await Say("official forms");
+        Assert.Contains("CA-WORK/1 multiple 28000 0", tips);
+        Assert.Contains("13b=25000 14=40750 15=34251", tips);
+        await TransferDraft("tips25", tips);
         await Enter("clear w2s", "records checked");
         Assert.DoesNotContain("CA-W2/1", await Say("form drafts"));
+    }
+
+    [Fact]
+    public async Task Photo2025WorkPayRequiresVerifiedSourcesAndReopensAfterCorrection()
+    {
+        await Photo2025(60000, 6000);
+        await Enter("interview", "jobs 1", "properties 0", "k1s 0", "review children tips overtime",
+            "magiadds 0", "tips 6000", "overtime 2000");
+        string question = await Say("interview");
+        Assert.EndsWith("Next field · workpay", question);
+        Assert.Contains("FLSA", question);
+        await TransferDraft("workpay-question25", question);
+        Assert.Contains("at least two", await Say("workpay multiple"));
+        Assert.Contains("Reconcile tips", await Say("workpay overtime"));
+        var confirm = Guid.NewGuid();
+        await Say("workpay single", confirm);
+        await Say("workpay single", confirm);
+        await Enter("family 2 0", "family earned 60000", "family confirm", "eic eligible 2",
+            "resident CA standard 2", "state CA paid 1800", "records checked");
+        string draft = await Say("official forms");
+        Assert.Contains("CA-WORK/1 single 6000 2000", draft);
+        Assert.Contains("13b=8000 14=39500 15=20500", draft);
+        Assert.Contains("27a=928", draft);
+        Assert.Contains("basis=48588", draft);
+        Assert.Equal(draft, await Say("official forms"));
+        await TransferDraft("workpay25", draft);
+
+        await Enter("overtime 55000");
+        Assert.EndsWith("Next field · workpay", await Say("interview"));
+        Assert.Contains("exceed confirmed", await Say("workpay single"));
+        Assert.DoesNotContain("CA-WORK/", await Say("official forms"));
+        await Enter("overtime 2000", "magiadds 250");
+        Assert.Contains("zero Schedule", await Say("workpay single"));
+        await Enter("magiadds 0", "workpay external", "family earned 60000", "family confirm",
+            "eic eligible 2", "resident CA standard 2", "records checked");
+        Assert.Contains("complete Schedule 1-A separately", await Say("official forms"));
+        Assert.DoesNotContain("CA-W2/", await Say("official forms"));
+        await Enter("workpay single", "clear w2s");
+        Assert.Contains("Confirm W-2s", await Say("workpay single"));
+    }
+
+    [Fact]
+    public async Task Photo2025OvertimeUsesSingleCapAndCompletedPhaseoutSteps()
+    {
+        await Photo2025(151999, 16000);
+        await Enter("filing single", "review overtime", "magiadds 0", "overtime 15000", "workpay overtime",
+            "resident CA standard 0", "state CA paid 1800", "records checked");
+        var draft = await Say("official forms");
+        Assert.Contains("CA-WORK/1 overtime 0 15000", draft);
+        Assert.Contains("24=1999 25=1 26=100 27=12400 44=12400", draft);
+        Assert.Contains("13b=12400 14=28150 15=123849", draft);
+        await TransferDraft("overtime25", draft);
     }
 
     private async Task Photo2025(int wages, int withheld)

@@ -1,6 +1,6 @@
 # Preparing a 2025 review packet
 
-Use TaxPrep 0.28.0 with a Finance client that supports the 2025 edition. The agent includes the reviewed tables and rules. Finance includes PDF templates. Neither needs a folder of public PDFs at runtime. A configured vision provider is required to read a photo. You can also enter amounts manually.
+Use TaxPrep 0.29.0 with a Finance client that supports the 2025 edition. The agent includes the reviewed tables and rules. Finance includes PDF templates. Neither needs a folder of public PDFs at runtime. A configured vision provider is required to read a photo. You can also enter amounts manually.
 
 ## Pick up a guided case
 
@@ -19,7 +19,18 @@ Enter the total images to verify (`jobs 1`, up to 16, or zero for manual totals 
 
 ## Original forms for a limited California wage case
 
-TaxPrep 0.28.0 checks the current case again when generating `form drafts`. The companion option needs 1–16 confirmed 2025 W-2s with matching federal and California wages and a California row per job. It supports single or joint adult full-year residents using standard deductions or the reviewed Schedule A comparison with rounded wages of at least $40,000 and AGI below $200,000 single or $250,000 joint. Check actual Medicare wages, withholding, AMT and any other taxes separately. It uses the ordinary tax computation worksheet starting at $100,000 taxable income. These are product limits. Enter the reviewed `payments` breakdown and use `resident CA standard COUNT` only if its conditions apply. Confirm EIC separately when prompted. The kit supports up to two qualifying children with the same verified federal and California counts. Check every assumption, including residency and health coverage. Keep the full interview and separate schedules for additional income, other states, retirement or disability exceptions, penalties, credits, elections or other complex situations. Check the combined wage amount after rounding once across all confirmed W-2s.
+TaxPrep 0.29.0 checks the current case again when generating `form drafts`. The companion option needs 1–16 confirmed 2025 W-2s with matching federal and California wages and a California row per job. It supports single or joint adult full-year residents using standard deductions or the reviewed Schedule A comparison with rounded wages of at least $40,000 and AGI below $200,000 single or $250,000 joint. Check actual Medicare wages, withholding, AMT and any other taxes separately. It uses the ordinary tax computation worksheet starting at $100,000 taxable income. These are product limits. Enter the reviewed `payments` breakdown and use `resident CA standard COUNT` only if its conditions apply. Confirm EIC separately when prompted. The kit supports up to two qualifying children with the same verified federal and California counts. Check every assumption, including residency and health coverage. Keep the full interview and separate schedules for additional income, other states, retirement or disability exceptions, penalties, credits, elections or other complex situations. Check the combined wage amount after rounding once across all confirmed W-2s.
+
+### Employee tips and overtime
+
+Include `tips` or `overtime` with the other review topics, for example `review children tips overtime`. The agent asks for Schedule 1-A additions and qualified totals before caps. Never add these amounts to wages again or put them in `extra`. A photo of a W-2 does not establish eligibility. Use payroll records and the [2025 IRS instructions for Schedule 1-A](https://www.irs.gov/pub/irs-prior/i1040gi--2025.pdf#page=103). Verify the filing status and employment-valid SSNs privately for each person claiming a deduction.
+
+- Use `workpay single` for one tipped employer across both spouses. Check the occupation, voluntary tip records, W-2 box 7 and special rules for high wages or multiple occupations.
+- Use `workpay multiple` when there are several tipped employers. Complete and keep the IRS worksheet. Enter its total as `tips`. Finance places zero on lines 4a and 4b and the total on line 4c.
+- Use `workpay overtime` when only overtime applies. When both deductions apply, use the tipped-employer choice above. Verify the required FLSA premium included in box 1 against payroll records and complete the multiple-employer worksheet if applicable. Exclude regular pay, additional contractual pay and overtime due solely under state law.
+- Use `workpay external` to continue with separate review for other sources, Form 4137, deferred compensation outside box 1, MAGI additions or uncertain eligibility. The official kit requires verified W-2 amounts in positive whole dollars for each selected topic. Remove unused topics and recheck any corrected inputs.
+
+Check [Schedule 1-A](https://www.irs.gov/pub/irs-prior/f1040s1a--2025.pdf) line 38 against Form 1040 line 13b in the private guide. The deduction affects taxable income, the Form 8995 income limit and potentially the split between child credits. California starts from federal AGI, before this deduction. Check the [Form 540 instructions](https://www.ftb.ca.gov/forms/2025/2025-540-booklet.html) for any separate adjustments.
 
 ### Bank interest and federal withholding
 

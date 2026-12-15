@@ -115,8 +115,8 @@ internal sealed partial class ReturnFile
             {
                 if (Flags.Intersect(["tips", "overtime", "senior", "vehicle"]).Any())
                     yield return ("magiadds", "Confirmed Schedule 1-A line 2e additions to AGI? Check exclusions and ensure extra excludes all Schedule 1-A amounts.");
-                if (Flags.Contains("tips")) yield return ("tips", "Qualified tips from Schedule 1-A (2025 line 6, 2026 line 8) after eligibility and net income limits?");
-                if (Flags.Contains("overtime")) yield return ("overtime", "Qualified overtime premium from Schedule 1-A (2025 line 14c, 2026 line 20)? Exclude regular pay.");
+                if (Flags.Contains("tips")) yield return ("tips", "Qualified tips from Schedule 1-A (2025 line 6, 2026 line 8) after eligibility and net income limits? Check the listed occupation, tip records and any multiple-employer worksheet.");
+                if (Flags.Contains("overtime")) yield return ("overtime", "Qualified overtime premium from Schedule 1-A (2025 line 14c, 2026 line 20)? Check payroll records for the FLSA-required premium. Exclude regular pay and state-only overtime.");
                 if (Flags.Contains("vehicle")) yield return ("carinterest", "Qualified personal vehicle loan interest from Schedule 1-A (2025 line 23, 2026 line 29) after removing business amounts?");
                 if (Flags.Contains("senior"))
                 {
@@ -163,6 +163,7 @@ internal sealed partial class ReturnFile
             if (!Comparison.ContainsKey("miles2")) yield return ("miles2", "Documented business miles from July through December?");
             if (!Comparison.ContainsKey("actual")) yield return ("actual", "Allowable business share of actual vehicle costs for comparison?");
         }
+        if (NeedsWorkPay && WorkInputsPresent && WorkPaySource == null) yield return ("workpay", WorkPayQuestion());
         if (DeductionIssue() is { } deductionIssue) yield return ("schedulea", deductionIssue);
         foreach (var q in QbiQuestions()) yield return q;
         foreach (var q in FamilyQuestions()) yield return q;
@@ -225,6 +226,7 @@ internal sealed partial class ReturnFile
     {
         var countParts = text.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
         if (countParts.Length == 2 && CountKey(countParts[0])) return RecordCount(countParts[0], countParts[1]);
+        if (text == "workpay" || text.StartsWith("workpay ")) return AnswerWorkPay(text);
         if (text == "bankinterest" || text.StartsWith("bankinterest ")) return AnswerBank(text);
         if (text == "schedulea" || text.StartsWith("schedulea ")) return AnswerScheduleA(text);
         if (text.StartsWith("passive ")) return AnswerPassive(text);
@@ -452,6 +454,7 @@ internal sealed partial class ReturnFile
             Amounts[field] = amount;
         }
         else return invalid;
+        if (field is "review" or "filing" or "magiadds" or "wages" or "tips" or "overtime") WorkPaySource = null;
         if (!field.StartsWith("state ") && field != "states") InvalidateDependentReview();
         RecordsChecked = false;
         return null;

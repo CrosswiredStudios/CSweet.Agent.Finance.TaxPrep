@@ -62,6 +62,7 @@ internal sealed partial class ReturnFile
             foreach (var code in WageCodes)
                 if (States.TryGetValue(code, out var sheet)) sheet.InvalidateWageReview();
             ConfirmedW2.Clear();
+            WorkPaySource = null;
             if (Payments != null) PaymentReviewPending = true;
             Amounts.Remove("wages");
             Amounts.Remove("paid");
@@ -84,6 +85,7 @@ internal sealed partial class ReturnFile
             decimal paid = ConfirmedW2.Sum(f => f.Boxes.Withheld!.Value) + proposed.Boxes.Withheld!.Value;
             if (!AmountOk(wages) || !AmountOk(paid)) return (false, "Combined amount exceeds the supported range. Discard this proposal and review manually.");
             ConfirmedW2.Add(proposed);
+            WorkPaySource = null;
             if (Payments != null) PaymentReviewPending = true;
             PendingW2 = null;
             Amounts["wages"] = wages;

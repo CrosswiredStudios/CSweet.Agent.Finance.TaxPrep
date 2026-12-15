@@ -89,6 +89,16 @@ public partial class IntakeTests
         Assert.Single(Case("personal-2025").GetProperty("confirmedW2").EnumerateArray());
         Assert.Single(Calls(PlatformCapabilities.LlmChatStream));
         await TransferDraft("ocr-activity25", activity);
+        await Enter("review children tips overtime", "magiadds 0", "tips 3500", "overtime 500", "workpay single",
+            "qbi simplified 0 12000 8000", "qbi confirm", "family earned 60000", "family confirm",
+            "resident CA standard 2", "records checked");
+        string payroll = await Say("official forms");
+        Assert.Contains("CA-WORK/1 single 3500 500", payroll);
+        Assert.Contains("13a=4000 13b=4000 14=39500 15=68500", payroll);
+        Assert.Contains("11=72500 12=0 13=72500 14=14500", payroll);
+        Assert.Contains("basis=96588", payroll);
+        await TransferDraft("ocr-workpay25", payroll);
+        await Enter("review children");
         await Enter("schedulea 9000 12000 13500 200 15000 500", "schedulea confirm",
             "qbi simplified 0 12000 8000", "qbi confirm", "family earned 60000", "family confirm",
             "resident CA compare 2", "records checked");

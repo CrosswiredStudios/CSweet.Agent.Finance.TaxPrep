@@ -7,7 +7,7 @@ namespace CSweet.Agent.Finance.TaxPrep;
 public sealed partial class TaxPreparer : CSweetAgentBase
 {
     public override string AgentId => "com.csweet.finance.tax-prep";
-    public override string Version => "0.28.0";
+    public override string Version => "0.29.0";
     private const string Help = "For a prior return start with “personal 2025” or “business 2025”. Start with “personal 2026” or “business 2026”. Include the tax year. Use “status”, “questions”, “savings”, “draft”, “sources” or “help”. Keep SSNs, EINs, credentials, addresses and bank numbers out of chat.";
     private const string Commands = """
         Answer one question at a time or use the field names from “questions”. Repeat a field to correct it. Enter 0 only when verified.
@@ -20,6 +20,7 @@ public sealed partial class TaxPreparer : CSweetAgentBase
         • For a full-year 2025 California resident ask for “resident” before choosing the standard calculation. For a residential rental use “rental cabin building” to check eligibility for the depreciation calculation.
         • For 2025 or 2026 use “family” for dependent credits or “k1” for a partner's share.
         • Use “payments” for withholding and estimates or “deductions” for itemized partnership expenses.
+        • For 2025 employee tips or overtime, include the topics in “review” and use “workpay” to check payroll eligibility.
         • Use “bankinterest” for 2025 domestic interest and 1099-INT backup withholding.
         • Use “schedulea” to compare 2025 federal and California personal deductions after reviewing W-2s and income.
         • For 2025 or 2026 use “surtaxes” for Medicare and investment income, “resident” for state reconciliation and “llctax” for a regular California LLC.
@@ -230,6 +231,7 @@ public sealed partial class TaxPreparer : CSweetAgentBase
         else if (text == "official forms" && file.Year == 2025) return file.FormDrafts(originals: true);
         else if (text == "form drafts") return file.FormDrafts();
         else if (text == "passive") return file.PassivePreview();
+        else if (text == "workpay") return ReturnFile.WorkPayHelp;
         else if (text == "bankinterest") return ReturnFile.BankHelp;
         else if (text == "schedulea") return ReturnFile.ScheduleAHelp;
         else if (text == "qbi") return ReturnFile.QbiHelp;

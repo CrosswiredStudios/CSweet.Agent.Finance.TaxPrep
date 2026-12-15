@@ -1,6 +1,16 @@
 # Windows PowerShell 5.1 test adapter for the repository's fixed synthetic fixture.
-# Never accepts user document paths. The bounding boxes describe only this specimen.
-$path = Join-Path $PSScriptRoot '..\tests\CSweet.Agent.Finance.TaxPrep.Tests\synthetic-wages-2025.png'
+# Never accepts user document paths. Each set of coordinates belongs to one fixed specimen.
+param([ValidateSet(2025,2026)][int]$Year = 2025)
+$layout = if ($Year -eq 2025) {
+    @{ File='synthetic-wages-2025.png'; Year=@(1050,30,1220,95)
+       Federal=@(50,215,610,300); FederalTax=@(625,215,1205,300)
+       State=@(60,390,262,490); StateWages=@(268,390,612,490); StateTax=@(625,390,1205,490) }
+} else {
+    @{ File='synthetic-wages.png'; Year=@(615,12,720,70)
+       Federal=@(36,193,571,270); FederalTax=@(603,193,1120,270)
+       State=@(36,330,210,407); StateWages=@(233,330,650,407); StateTax=@(709,330,1120,407) }
+}
+$path = Join-Path $PSScriptRoot '..\tests\CSweet.Agent.Finance.TaxPrep.Tests' | Join-Path -ChildPath $layout.File
 $path = (Resolve-Path -LiteralPath $path).Path
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
@@ -24,7 +34,8 @@ try {
     try {
         $result=Wait-WindowsOperation ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
         $words = @($result.Lines | ForEach-Object { $_.Words })
-        function Read-SpecimenField([int]$x, [int]$y, [int]$right, [int]$bottom) {
+        function Read-SpecimenField([string]$box) {
+            $x,$y,$right,$bottom = $layout[$box]
             $values = @($words | Where-Object {
                 $b=$_.BoundingRect
                 $b.X -ge $x -and $b.Y -ge $y -and $b.X -lt $right -and $b.Y -lt $bottom
@@ -32,23 +43,25 @@ try {
             if ($values.Length -lt 1) { throw 'OCR missed a specimen field.' }
             return ($values -join '')
         }
-        function Read-SpecimenAmount([int]$x, [int]$y, [int]$right, [int]$bottom) {
-            $text = Read-SpecimenField $x $y $right $bottom
-            if ($text -notmatch '^\d{1,3}(,\d{3})*\.\d\d$') { throw 'Unexpected amount in OCR output.' }
+        function Read-SpecimenAmount([string]$box) {
+            $text = Read-SpecimenField $box
+            if ($text -notmatch '^(?:\d{1,7}|\d{1,3}(?:,\d{3}){1,2})\.\d\d$') { throw 'Unexpected amount in OCR output.' }
             [decimal]::Parse($text, [Globalization.CultureInfo]::InvariantCulture)
         }
         if ($result.Text -notmatch 'Form W-2') { throw 'Missing W-2 heading' }
+        $scannedYear = [int](Read-SpecimenField 'Year')
+        if ($scannedYear -ne $Year) { throw 'Specimen year mismatch.' }
         [ordered]@{
             digest=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
             proposal=[ordered]@{
                 form='W-2'
-                taxYear=[int](Read-SpecimenField 1050 30 1220 95)
-                wages=Read-SpecimenAmount 50 215 610 300
-                withheld=Read-SpecimenAmount 625 215 1205 300
+                taxYear=$scannedYear
+                wages=Read-SpecimenAmount 'Federal'
+                withheld=Read-SpecimenAmount 'FederalTax'
                 states=@([ordered]@{
-                    code=Read-SpecimenField 60 390 262 490
-                    wages=Read-SpecimenAmount 268 390 612 490
-                    withheld=Read-SpecimenAmount 625 390 1205 490
+                    code=Read-SpecimenField 'State'
+                    wages=Read-SpecimenAmount 'StateWages'
+                    withheld=Read-SpecimenAmount 'StateTax'
                 })
                 unclear=$false
             }

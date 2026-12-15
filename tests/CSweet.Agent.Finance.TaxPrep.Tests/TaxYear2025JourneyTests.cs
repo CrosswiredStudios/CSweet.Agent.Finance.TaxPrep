@@ -240,6 +240,9 @@ public partial class IntakeTests
         await Enter("resident CA standard 2", "state CA paid 1800", "records checked");
         var packet = await Say("official forms");
         Assert.Contains("Form 2441 and California FTB 3506", packet);
+        Assert.Contains("2024 resident return", packet);
+        Assert.Contains("your own principal home", packet);
+        Assert.Contains("Keep landlord and address details out of chat.", packet);
         Assert.Contains($"CA-W2/1 2 {first}.00,3000.00,{first}.00,900.00 {second}.00,3000.00,{second}.00,900.00", packet);
         await TransferDraft(sample, packet);
         Assert.Equal(packet, await Say("official forms"));

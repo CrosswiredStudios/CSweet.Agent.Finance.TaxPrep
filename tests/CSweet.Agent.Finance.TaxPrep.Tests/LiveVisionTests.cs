@@ -27,19 +27,28 @@ public partial class IntakeTests
 
     public sealed class WindowsOcrFactAttribute : FactAttribute
     {
-        public WindowsOcrFactAttribute()
+        public WindowsOcrFactAttribute(int year)
         {
-            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CSWEET_TAX_FIXTURE_OCR")))
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(OcrVariable(year))))
                 Skip = "Use the annual verification script with -WindowsOcr for the synthetic fixture.";
         }
     }
 
-    [WindowsOcrFact]
-    [Trait("Inference", "WindowsOCR")]
-    public async Task WindowsOcrSyntheticPhotoToCaliforniaKit()
+    private static string OcrVariable(int year) => year switch
     {
-        using var scan = JsonDocument.Parse(await File.ReadAllBytesAsync(Environment.GetEnvironmentVariable("CSWEET_TAX_FIXTURE_OCR")!));
-        var bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "synthetic-wages-2025.png"));
+        2025 => "CSWEET_TAX_FIXTURE_OCR",
+        2026 => "CSWEET_TAX_FIXTURE_OCR_2026",
+        _ => throw new ArgumentOutOfRangeException(nameof(year))
+    };
+
+    private async Task<(Guid Id, CommunicationAttachment Image)> RegisterOcrFixture(int year)
+    {
+        using var scan = JsonDocument.Parse(await File.ReadAllBytesAsync(Environment.GetEnvironmentVariable(OcrVariable(year))!));
+        var proposal = scan.RootElement.GetProperty("proposal");
+        Assert.Equal(year, proposal.GetProperty("taxYear").GetInt32());
+        string text = proposal.GetRawText();
+        var bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory,
+            year == 2025 ? "synthetic-wages-2025.png" : "synthetic-wages.png"));
         string digest = Convert.ToHexString(SHA256.HashData(bytes));
         Assert.Equal(digest, scan.RootElement.GetProperty("digest").GetString());
         var id = Guid.NewGuid();
@@ -51,8 +60,24 @@ public partial class IntakeTests
                 item => item.GetProperty("kind").GetString() == "media_reference");
             Assert.Equal(image.Id, media.GetProperty("attachmentId").GetGuid());
             Assert.Equal(id, media.GetProperty("messageId").GetGuid());
-            return Task.FromResult<object>(new { text = scan.RootElement.GetProperty("proposal").GetRawText() });
+            return Task.FromResult<object>(new { text });
         });
+        return (id, image);
+    }
+
+    [WindowsOcrFact(2026)]
+    [Trait("Inference", "WindowsOCR")]
+    public async Task WindowsOcr2026PhotoHandsOffConfirmedWagesAndStopsAfterActivities()
+    {
+        var (id, image) = await RegisterOcrFixture(2026);
+        await ConfirmImageToWorksheet(id, image);
+    }
+
+    [WindowsOcrFact(2025)]
+    [Trait("Inference", "WindowsOCR")]
+    public async Task WindowsOcrSyntheticPhotoToCaliforniaKit()
+    {
+        var (id, image) = await RegisterOcrFixture(2025);
         await ConfirmImageToKit(id, image, "ocr-family25");
 
         // Reopen the retained case with the same confirmed image. No new OCR or
@@ -259,6 +284,11 @@ public partial class IntakeTests
             await ConfirmImageToKit(id, image, "live-family25");
             return;
         }
+        await ConfirmImageToWorksheet(id, image);
+    }
+
+    private async Task ConfirmImageToWorksheet(Guid id, CommunicationAttachment image)
+    {
         await Enter("personal 2026");
         Assert.Contains("read w2", await Say("w2"));
         var proposal = await Say("[personal 2026] read w2", Guid.NewGuid(), [image], messageId: id);
@@ -285,8 +315,8 @@ public partial class IntakeTests
         var directory = Environment.GetEnvironmentVariable("CSWEET_TEST_WAGE_PDF_DIR");
         if (!string.IsNullOrEmpty(directory))
             await File.WriteAllTextAsync(Path.Combine(directory, "synthetic-worksheet.txt"), block);
-        // Only the W-2 extraction uses live inference. The owner supplies all
-        // classifications, allocations and eligibility decisions explicitly.
+        // The owner supplies all classifications, allocations and eligibility decisions.
+        // Reusing a confirmed image must not reopen the wages-only transfer after these changes.
         await Enter("filing joint", "states PA CA", "state CA resident");
         await Property("birch");
         await Property("elm");

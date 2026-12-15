@@ -2,6 +2,12 @@
 
 Elena supports calendar-year income tax preparation and evidence review. Start with `personal 2026` or `business 2026`, then `states NY CT` and `questions`. Each jurisdiction has its own inputs. For example, `state NY resident`, `state NY base 120000`, `state NY agi 157650` and `filing single` produce a $7,080 rate check after recapture. `state NY tax` and `state NY paid` still require the reviewed amounts.
 
+## Verify the W-2 draft
+
+After confirming the redacted wages in a supported case, ask for `1040 worksheet`. Check the year, filing status, count and each amount before importing into Finance. Adding rental or partnership income invalidates this narrow worksheet. Use the broader review below. The draft cannot be filed.
+
+On Windows, run `./scripts/Test-TaxEdition.ps1 -Year 2026 -TaxPrepRoot ../CSweet.Agent.Finance.TaxPrep -WindowsOcr -DownloadPublicForms` in the matching C-Sweet checkout with its annual test dependencies. The test reads only the fixed synthetic 2026 PNG. It verifies the attachment digest and a pending proposal, confirms it through the agent, then passes the actual worksheet to Finance and checks every field on the resulting federal draft. It also checks that two rentals and two K-1s close the wages-only path. Run `LiveSyntheticWageImageBecomesAProposalThenConfirmedIncome` separately with a configured local vision provider to exercise the model. The OCR test adapter cannot process user documents.
+
 ## Household and entity worksheets
 
 Use aliases of up to 20 letters and hyphens, starting with a letter. Never send names, addresses, IDs, credentials, signing data or unredacted forms. Case data stays in the preparer's existing private operating state and conversation. Organization workpapers created via `document` are separate from the private filing packet.

@@ -60,6 +60,8 @@ internal sealed partial class ReturnFile
         else
         {
             output.AppendLine($"Check Form 1040 and California Form 540 against the original W-2 records ({ConfirmedW2.Count} expected). Review the attachment instructions and compare every printed checkbox and repeated field.");
+            if (Year == 2025)
+                output.AppendLine("Check the California home at filing section privately, including whether you filed a 2024 resident return. If you paid rent for your own principal home, review the California renter’s credit in Start.html before allocating a refund. This estimate excludes that credit. Keep landlord and address details out of chat.");
             if (Year == 2025 && Family is { Children: > 0 })
                 output.AppendLine("Check each W-2 box 10 and work-related care receipts. Use the private child care review in the current Start.html for Form 2441 and California FTB 3506. Keep provider names, addresses and tax IDs offline. This estimate precedes care credits and minimum tax. If the review is missing, stop and check the agency instructions.");
             if (PropertyCount + Interests.Count > 0)

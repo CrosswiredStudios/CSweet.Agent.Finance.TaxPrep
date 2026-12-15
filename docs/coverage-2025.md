@@ -1,6 +1,6 @@
 # Preparing a 2025 review packet
 
-Use TaxPrep 0.30.3 with a Finance client that supports the 2025 edition. The agent includes the reviewed tables and rules. Finance includes PDF templates. Neither needs a folder of public PDFs at runtime. A configured vision provider is required to read a photo. You can also enter amounts manually.
+Use TaxPrep 0.31.0 with a Finance client that supports the 2025 edition. The agent includes the reviewed tables and rules. Finance includes PDF templates. Neither needs a folder of public PDFs at runtime. A configured vision provider is required to read a photo. You can also enter amounts manually.
 
 ## Pick up a guided case
 
@@ -19,7 +19,7 @@ Enter the total images to verify (`jobs 1`, up to 16, or zero for manual totals 
 
 ## Original forms for a limited California wage case
 
-TaxPrep 0.30.3 checks the current case again when generating `form drafts`. The companion option needs 1–16 confirmed 2025 W-2s with matching federal and California wages and a California row per job. It supports single or joint adult full-year residents using standard deductions or the reviewed Schedule A comparison with rounded wages of at least $40,000 and AGI below $200,000 single or $250,000 joint. Check actual Medicare wages, withholding, AMT and any other taxes separately. It uses the ordinary tax computation worksheet starting at $100,000 taxable income. These are product limits. Enter the reviewed `payments` breakdown and use `resident CA standard COUNT` only if its conditions apply. Confirm EIC separately when prompted. The kit supports up to two qualifying children with the same verified federal and California counts. Check every assumption, including residency and health coverage. Keep the full interview and separate schedules for additional income, other states, retirement or disability exceptions, penalties, credits, elections or other complex situations. Check the combined wage amount after rounding once across all confirmed W-2s.
+TaxPrep 0.31.0 checks the current case again when generating `form drafts`. The companion option needs 1–16 confirmed 2025 W-2s with matching federal and California wages and a California row per job. It supports single or joint adult full-year residents using standard deductions or the reviewed Schedule A comparison with rounded wages of at least $40,000 and AGI below $200,000 single or $250,000 joint. Check actual Medicare wages, withholding, AMT and any other taxes separately. It uses the ordinary tax computation worksheet starting at $100,000 taxable income. These are product limits. Enter the reviewed `payments` breakdown and use `resident CA standard COUNT` only if its conditions apply. Confirm EIC separately when prompted. The kit supports up to two qualifying children with the same verified federal and California counts. Check every assumption, including residency and health coverage. Keep the full interview and separate schedules for additional income, other states, retirement or disability exceptions, penalties, credits, elections or other complex situations. Check the combined wage amount after rounding once across all confirmed W-2s.
 
 ### Employee tips and overtime
 
@@ -105,6 +105,15 @@ Use `interview` in each 2025 case. Confirm the expected counts, reconcile source
 - **Partnership return.** Use separate cases for wholly California LLCs with individual California resident members, positive net receipts, ordinary allocations matching the sign of the result and eligible whole-dollar operating deductions. For example, `deductions 13=10000` assigns $10,000 of rent to Form 1065. Reconcile California income to net receipts. Inventory, depreciation, guaranteed payments, special allocations and state differences need separate preparation. Complete the original Form 1065 and Form 568, any Schedule B line 21 statement, member questions, capital and liability schedules, required international and section 199A disclosures, and each K-1 before use. Never use a draft K-1 as a final statement.
 
 Check printed checkmarks, especially Schedule E questions A and 27. Review the [IRS partnership filing rules](https://www.irs.gov/instructions/i1065) and [California business e-file rules](https://www.ftb.ca.gov/forms/2025/2025-568-booklet.html). California generally requires e-filing for software-prepared business returns. Check [waiver eligibility](https://www.ftb.ca.gov/tax-pros/efile/business-eFile-waiver-request.asp) separately. Downloading the kit does not establish permission to mail it.
+
+### Operating expenses for a 2025 California partnership LLC
+
+Enter eligible ordinary business costs in the LLC’s own interview. Choose **Operating deductions · Form 1065** or send one complete breakdown. For example, `deductions 11=1000 13=2000 14=2500 bank=200 insurance=300 legal=4000` allocates $10,000. Replace the whole breakdown when correcting it. Check the totals against the ledger, run `records checked`, then request `official forms` again.
+
+- [Form 1065 line 21](https://www.irs.gov/pub/irs-prior/i1065--2025.pdf#page=24) shows $4,500. Check its attached list of bank fees, insurance and legal fees. Repairs, rent and taxes appear on separate federal lines.
+- [Form 568 Schedule B line 21](https://www.ftb.ca.gov/forms/2025/2025-568-booklet.html) shows $10,000. Its attachment also lists the repairs, rent and taxes. Confirm California deductibility independently. Keep both expense statements with the respective entity returns. Each member ZIP omits them.
+
+Supported line 21 keys are `advertising`, `bank`, `insurance`, `legal`, `office`, `professional`, `software`, `travel` and `utilities`. Enter whole dollars after confirming current deductibility and any applicable limits. Avoid double-counting legal and professional fees. Exclude personal amounts, capital costs, meals, separately stated deductions and expenses belonging to a rental or a different company. Stop for state differences or amounts requiring other schedules, including federal line 20. Entering a category does not establish eligibility.
 
 ## New rental buildings and partnership earnings
 

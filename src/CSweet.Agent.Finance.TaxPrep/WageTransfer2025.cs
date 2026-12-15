@@ -55,7 +55,9 @@ internal sealed partial class ReturnFile
                 output.AppendLine("Review Form 1065 Schedule B offline against the closing books. Verify timely K-1 filing and delivery, every disclosure and the authorized audit decision. Keep representative details out of chat.");
             if (Partners.Values.Any(x => x.Statement != null))
                 output.AppendLine("Print Statement A separately for every member and the partnership summary. Verify each signed amount before individual limitations.");
-            if (new[] { "11", "13", "14" }.Any(k => DeductionLines.GetValueOrDefault(k) != 0))
+            if (Line21 > 0)
+                output.AppendLine($"Check the Form 1065 line 21 statement for {Money(Line21)}. Verify each currently deductible business expense against the books. Exclude duplicate, capital, personal and separately reported costs. Review travel limitations and any California differences.");
+            if (Line21 > 0 || new[] { "11", "13", "14" }.Any(k => DeductionLines.GetValueOrDefault(k) != 0))
                 output.AppendLine("Prepare the separate California Form 568 Schedule B line 21 attachment in the guide.");
         }
         else

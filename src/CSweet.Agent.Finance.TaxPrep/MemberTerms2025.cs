@@ -144,6 +144,11 @@ internal sealed partial class ReturnFile
         WriteBookRows(output, members);
         if (States["CA"].Payments568 is { } p)
             output.Append(FormattableString.Invariant($"|ftb={p.Annual:0}:{p.Fee:0}:{p.Extension:0}:{p.Credit:0}"));
+        if (Line21 > 0)
+            output.Append("|other=").Append(string.Join(',', DeductionLines
+                .Where(p => p.Value > 0 && OtherCosts.ContainsKey(p.Key))
+                .OrderBy(p => p.Key, StringComparer.Ordinal)
+                .Select(p => FormattableString.Invariant($"{p.Key}:{p.Value:0}"))));
         output.AppendLine();
     }
 }

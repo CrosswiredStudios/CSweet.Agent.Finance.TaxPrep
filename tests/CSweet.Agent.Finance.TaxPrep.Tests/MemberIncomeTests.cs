@@ -64,6 +64,16 @@ public partial class IntakeTests
         }
         else Assert.Contains("8995 B1=10897 B2=11054 2=21951", home);
 
+        var rentals = await Say("qbi rentals 0 birch:no loft:162");
+        Assert.Contains("Proposed deduction 6,890.00 USD", rentals);
+        Assert.Contains("line 13 total 2,049.00 USD", rentals);
+        Assert.Contains("matching confirmation", await Say(action));
+        await Enter(RentalConfirmation(rentals), "family 2 0", "family earned 146951", "family confirm",
+            "resident CA standard 2", "records checked");
+        var mixed = await Say("official forms");
+        Assert.Contains((recipient == "primary" ? "21000" : "18000") + "|qbiRent=birch:no,loft:162", mixed);
+        if (recipient == "primary") await TransferDraft("rental-allocate25", mixed);
+
         // A gross-only correction matters even when box 1 and 14A remain unchanged.
         await Enter($"[business 2025 {move}] partner alpha se {earnings} 18000",
             "partner beta se 8000 12000", "records checked");

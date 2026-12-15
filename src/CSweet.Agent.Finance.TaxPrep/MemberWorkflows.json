@@ -3,6 +3,11 @@
     "Year": 2025,
     "RulesRevision": 7,
     "Projection": "ca-ordinary-1065",
-    "Qbi": "gross-income-by-filer"
+    "Qbi": "gross-income-by-filer",
+    "RentalQbi": {
+      "Method": "direct-162-current-year",
+      "RentalLimit": 3, "RowLimit": 5,
+      "Instructions": "https://www.irs.gov/pub/irs-prior/i8995--2025.pdf"
+    }
   }
 ]

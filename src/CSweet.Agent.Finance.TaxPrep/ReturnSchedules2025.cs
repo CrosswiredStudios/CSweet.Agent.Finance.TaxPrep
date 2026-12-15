@@ -153,6 +153,8 @@ internal sealed partial class ReturnFile
         if (Qbi is { AllocationReview: not null, MemberKeys: { } keys })
             output.Append("|qbiGross=").Append(string.Join(',', keys.Select(key =>
                 key.Replace(' ', ':') + ":" + Interests[key].Link!.CodeC!.Value.ToString(CultureInfo.InvariantCulture))));
+        if (Qbi?.RentalChoices is { } choices)
+            output.Append("|qbiRent=").Append(string.Join(',', choices));
         output.AppendLine();
     }
 }

@@ -6,7 +6,9 @@ using System.Text.Json.Serialization;
 
 namespace CSweet.Agent.Finance.TaxPrep;
 
-internal sealed record MemberWorkflow(int Year, int RulesRevision, string Projection, string? Qbi)
+internal sealed record RentalQbiRules(string Method, int RentalLimit, int RowLimit, string Instructions);
+
+internal sealed record MemberWorkflow(int Year, int RulesRevision, string Projection, string? Qbi, RentalQbiRules? RentalQbi = null)
 {
     private static readonly Lazy<FrozenDictionary<int, MemberWorkflow>> Approved = new(() =>
     {
@@ -28,6 +30,9 @@ internal sealed record MemberWorkflow(int Year, int RulesRevision, string Projec
                 row.RulesRevision != TaxEdition.For(row.Year).Revision ||
                 !TaxEdition.For(row.Year).SupportsSimplifiedQbi ||
                 row.Projection != "ca-ordinary-1065" || row.Qbi is not (null or "single-business-per-filer" or "gross-income-by-filer") ||
+                row.RentalQbi is { } rental && (rental.Method != "direct-162-current-year" ||
+                    rental.RentalLimit is < 1 or > 3 || rental.RowLimit is < 1 or > 5 ||
+                    rental.Instructions != $"https://www.irs.gov/pub/irs-prior/i8995--{row.Year}.pdf") ||
                 !result.TryAdd(row.Year, row))
                 throw new InvalidDataException("Check the approved member workflow and tax rule revision.");
         }

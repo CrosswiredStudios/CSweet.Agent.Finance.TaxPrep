@@ -72,10 +72,13 @@ internal sealed partial class ReturnFile
             Edition.Fingerprint, rows, loss, sources = rows.Select(r => Interests[r.Key].Link!.Digest)
         })))[..12];
 
-    private static string QbiConfirmation(QbiReview review) => review.AllocationReview is { } code
+    private static string QbiConfirmation(QbiReview review) => review.RentalReview is { } rental
+        ? "qbi confirm rentals " + rental : review.AllocationReview is { } code
         ? "qbi confirm gross " + code : "qbi confirm";
 
-    private bool CurrentMemberAmounts(QbiReview review) => review.MemberKeys == null ? review.AllocationReview == null :
+    private bool CurrentMemberAmounts(QbiReview review) =>
+        review.RentalChoices != null || review.RentalReview != null ? CurrentRentalAmounts(review) :
+        review.MemberKeys == null ? review.AllocationReview == null :
         MemberIncomes() is { } rows && rows.Select(r => r.Key).SequenceEqual(review.MemberKeys) &&
         rows.Select(r => r.Qualified).SequenceEqual(review.Businesses) &&
         review.AllocationReview == AllocationReview(rows, review.PriorLoss);
@@ -89,6 +92,7 @@ internal sealed partial class ReturnFile
             (split ? $" Gross {Money(row.Gross!.Value)} of {Money(rows.Where(r => r.Owner == row.Owner).Sum(r => (decimal)r.Gross!.Value))} for {row.Owner}." : ""));
         var totals = split ? GrossReview + "\n" + string.Join("\n", rows.GroupBy(r => r.Owner).Select(group =>
             $"{group.Key} · Schedule SE line 13 total {Money(group.Sum(r => r.DeductibleTax))}.")) + "\n" : "";
+        if (review.RentalChoices != null) return totals + string.Join("\n", details) + "\nGuaranteed payments are excluded from QBI.\n";
         return totals + string.Join("\n", details) +
             "\nConfirm only if the allocation and eligibility are correct. This excludes guaranteed payments and all rentals from QBI. Check all deductions and any suspended losses. Use the complete manual worksheet if anything differs.\n";
     }

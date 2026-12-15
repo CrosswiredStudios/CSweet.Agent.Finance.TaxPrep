@@ -4,7 +4,8 @@ namespace CSweet.Agent.Finance.TaxPrep;
 
 internal sealed partial class ReturnFile
 {
-    public sealed record QbiReview(string Mode, decimal PriorLoss, decimal[] Businesses, bool Confirmed, string[]? MemberKeys = null, string? AllocationReview = null);
+    public sealed record QbiReview(string Mode, decimal PriorLoss, decimal[] Businesses, bool Confirmed, string[]? MemberKeys = null, string? AllocationReview = null,
+        string[]? RentalChoices = null, string? RentalReview = null);
     public bool ReviewQbi { get; set; }
     public QbiReview? Qbi { get; set; }
     private bool HasBusinessIncomeSources => Interests.Count > 0 || Activities.Count > 0 || Income("profit") != 0;
@@ -50,8 +51,15 @@ internal sealed partial class ReturnFile
             if (text.StartsWith("qbi confirm", StringComparison.Ordinal) && Qbi is { Mode: "simplified", Confirmed: false } proposed)
             {
                 if (text != QbiConfirmation(proposed)) return "Review the current Form 8995 proposal and use the matching confirmation.";
-                if (!CurrentMemberAmounts(proposed)) return "Recheck the linked K-1s and request a new worksheet.";
+                if (!CurrentMemberAmounts(proposed)) return "Recheck rentals and linked K-1s and request a new worksheet.";
                 next = proposed with { Confirmed = true };
+            }
+            else if (words.Length >= 2 && words[1] == "rentals")
+            {
+                if (words.Length < 4 || !Amount(words[2], out var priorRentalLoss) ||
+                    RentalProposal(priorRentalLoss, words[3..]) is not { } proposal)
+                    return "Check each rental choice, loss and activity count. Include at least one qualifying rental. " + RentalPrompt() + QbiHelp;
+                next = proposal;
             }
             else if (words is [_, "linked" or "allocate", var prior])
             {
@@ -83,9 +91,10 @@ internal sealed partial class ReturnFile
         if (Qbi == null && (ReviewQbi || Interview != null))
         {
             var candidates = MemberIncomes();
-            if (candidates == null) yield return ("qbi", QbiHelp);
-            else if (SharedDeduction(candidates)) yield return ("qbi allocate", GrossReview + " " + MemberQbiHelp + "\n" + QbiHelp);
-            else yield return ("qbi linked", MemberQbiHelp + "\n" + QbiHelp);
+            var guidance = RentalPrompt() + QbiHelp;
+            if (candidates == null) yield return ("qbi", guidance);
+            else if (SharedDeduction(candidates)) yield return ("qbi allocate", GrossReview + " " + MemberQbiHelp + "\n" + guidance);
+            else yield return ("qbi linked", MemberQbiHelp + "\n" + guidance);
         }
         if (Qbi is not { Mode: "simplified" } proposed) yield break;
         if (!CurrentMemberAmounts(proposed) || BeforeQbi() is not decimal before || !InRange(before))
@@ -93,7 +102,7 @@ internal sealed partial class ReturnFile
         else if (!proposed.Confirmed)
         {
             var rows = string.Join(", ", proposed.Businesses.Select(Money));
-            yield return (QbiConfirmation(proposed), MemberBreakdown(proposed) + $"Form 8995 · reviewed activities in line 1 order {rows}. Prior loss {Money(proposed.PriorLoss)}. Income before QBI {Money(before)}. Proposed deduction {Money(QbiDeduction(proposed, before))}. Check eligibility and each input before “{QbiConfirmation(proposed)}”.");
+            yield return (QbiConfirmation(proposed), MemberBreakdown(proposed) + RentalBreakdown(proposed) + $"Form 8995 · reviewed activities in line 1 order {rows}. Prior loss {Money(proposed.PriorLoss)}. Income before QBI {Money(before)}. Proposed deduction {Money(QbiDeduction(proposed, before))}. Check eligibility and each input before “{QbiConfirmation(proposed)}”.");
         }
     }
 

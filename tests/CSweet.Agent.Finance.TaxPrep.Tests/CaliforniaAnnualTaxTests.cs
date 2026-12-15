@@ -19,6 +19,7 @@ public partial class IntakeTests
         await Enter("state CA annualtax 800", "records checked");
         var reply = await Say("official forms");
         Assert.Contains("|annual=480,320", reply);
+        Assert.Contains("principal activity codes separately for Form 1065 and Form 568", reply);
         Assert.Contains("CA member alpha · addition 480.00 USD", reply);
         Assert.Contains("CA member beta · addition 320.00 USD", reply);
         Assert.Contains("22=10000 23=20000", reply);
@@ -32,11 +33,16 @@ public partial class IntakeTests
         return (reply, reply.Split("|annual=")[1].Split(',')[0]);
     }
 
-    private async Task<string> AnnualTaxHousehold()
+    private async Task<string> AnnualTaxHousehold(bool linkedOcr = false)
     {
         var north = await AnnualTaxCase("north", 3000);
         var south = await AnnualTaxCase("south", 2000);
-        await Photo2025(120000, 16500);
+        if (linkedOcr)
+        {
+            await TransferDraft("ocr-annual-north25", north.Entity);
+            await TransferDraft("ocr-annual-south25", south.Entity);
+        }
+        await Photo2025(120000, 16500, linkedOcr);
         await Enter("interview", "jobs 1", "properties 2", "k1s 2");
         foreach (var name in new[] { "birch", "loft" })
         {
@@ -62,6 +68,19 @@ public partial class IntakeTests
         Assert.Contains("federal=171951 sub=0 add=960 agi=172911", home);
         Assert.Contains("11b=171951", home);
         return home;
+    }
+
+    [LinkedWindowsOcrFact]
+    [Trait("Inference", "WindowsOCR")]
+    public async Task WindowsOcr2025JointReturnUsesTwoRentalsAndBothLlcReplies()
+    {
+        var reply = await AnnualTaxHousehold(linkedOcr: true);
+        Assert.Contains("CA-E/1 2 120000.00,16500.00,120000.00,1800.00", reply);
+        Assert.Contains("north:primary,south:spouse", reply);
+        Assert.Contains("37=2959.42", reply);
+        Assert.Contains("due=4841", reply);
+        Assert.Single(Case("personal-2025").GetProperty("confirmedW2").EnumerateArray());
+        await TransferDraft("ocr-annual-household25", reply);
     }
 
     [Fact]

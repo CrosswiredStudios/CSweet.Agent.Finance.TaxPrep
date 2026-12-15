@@ -163,16 +163,25 @@ public partial class IntakeTests
         await TransferDraft("overtime25", draft);
     }
 
-    private async Task Photo2025(int wages, int withheld)
+    private async Task Photo2025(int wages, int withheld, bool linkedOcr = false)
     {
         await Enter("personal 2025", "filing joint");
-        Vision(JsonSerializer.Serialize(new
+        Guid id;
+        CommunicationAttachment image;
+        if (linkedOcr)
         {
-            form = "W-2", taxYear = 2025, wages, withheld,
-            states = new[] { new { code = "CA", wages, withheld = 1800 } }, unclear = false
-        }));
-        var id = Guid.NewGuid();
-        var image = Image(id);
+            (id, image) = await RegisterOcrFixture(2025, linked: true);
+        }
+        else
+        {
+            Vision(JsonSerializer.Serialize(new
+            {
+                form = "W-2", taxYear = 2025, wages, withheld,
+                states = new[] { new { code = "CA", wages, withheld = 1800 } }, unclear = false
+            }));
+            id = Guid.NewGuid();
+            image = Image(id);
+        }
         var proposal = await Say("[personal 2025] read w2", id, [image]);
         Assert.Contains("Proposal only", proposal);
         Assert.Empty(Case("personal-2025").GetProperty("amounts").EnumerateObject());

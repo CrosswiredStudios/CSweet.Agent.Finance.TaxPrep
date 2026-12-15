@@ -41,14 +41,37 @@ public partial class IntakeTests
         _ => throw new ArgumentOutOfRangeException(nameof(year))
     };
 
-    private async Task<(Guid Id, CommunicationAttachment Image)> RegisterOcrFixture(int year)
+    private const string LinkedOcrVariable = "CSWEET_TAX_LINKED_OCR_2025";
+
+    public sealed class LinkedWindowsOcrFactAttribute : FactAttribute
     {
-        using var scan = JsonDocument.Parse(await File.ReadAllBytesAsync(Environment.GetEnvironmentVariable(OcrVariable(year))!));
+        public LinkedWindowsOcrFactAttribute()
+        {
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(LinkedOcrVariable)))
+                Skip = "Run the 2025 annual check with -WindowsOcr for the linked household.";
+        }
+    }
+
+    private async Task<(Guid Id, CommunicationAttachment Image)> RegisterOcrFixture(int year, bool linked = false)
+    {
+        var source = linked ? LinkedOcrVariable : OcrVariable(year);
+        using var scan = JsonDocument.Parse(await File.ReadAllBytesAsync(Environment.GetEnvironmentVariable(source)!));
         var proposal = scan.RootElement.GetProperty("proposal");
         Assert.Equal(year, proposal.GetProperty("taxYear").GetInt32());
+        if (linked)
+        {
+            Assert.Equal(2025, year);
+            Assert.Equal(120000m, proposal.GetProperty("wages").GetDecimal());
+            Assert.Equal(16500m, proposal.GetProperty("withheld").GetDecimal());
+            var state = Assert.Single(proposal.GetProperty("states").EnumerateArray());
+            Assert.Equal("CA", state.GetProperty("code").GetString());
+            Assert.Equal(120000m, state.GetProperty("wages").GetDecimal());
+            Assert.Equal(1800m, state.GetProperty("withheld").GetDecimal());
+        }
         string text = proposal.GetRawText();
-        var bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory,
-            year == 2025 ? "synthetic-wages-2025.png" : "synthetic-wages.png"));
+        string file = linked ? "synthetic-wages-linked-2025.png" :
+            year == 2025 ? "synthetic-wages-2025.png" : "synthetic-wages.png";
+        var bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, file));
         string digest = Convert.ToHexString(SHA256.HashData(bytes));
         Assert.Equal(digest, scan.RootElement.GetProperty("digest").GetString());
         var id = Guid.NewGuid();

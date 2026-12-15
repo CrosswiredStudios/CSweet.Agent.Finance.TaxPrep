@@ -109,6 +109,9 @@ public partial class IntakeTests
                 Assert.Contains("|qbi=12000:0:0,8000:0:0|close=", entity);
                 Assert.Contains("cash distributions 6,000.00", entity);
                 Assert.Contains("Review Form 1065 Schedule B offline", entity);
+                Assert.Contains("Schedule K line 16b", entity);
+                Assert.Contains("K-3 notice", entity);
+                Assert.Contains("No notices are sent", entity);
                 Assert.Contains("Keep representative details out of chat", entity);
                 Assert.Contains("notify each partner within 30 days", entity);
                 Assert.Contains("Form 568 questions I through KK", entity);

@@ -49,6 +49,7 @@ internal sealed partial class ReturnFile
         {
             output.AppendLine($"Check Form 1065, California Form 568 and both sets of K-1s for {Partners.Count} members. Keep each member’s copies separate. Never distribute the whole ZIP.");
             WriteLlcPaymentReview(output);
+            output.AppendLine("Check Schedule K line 16b separately from Schedule B. Review the K-2 filing exception, standing requests and each partner’s K-3 notice in Start.html. If a partner requested information, review the required schedules and response date separately. No notices are sent.");
             output.AppendLine("Review California Form 568 questions I through KK privately. For Form 1065 question 33, verify the authorized decision. Use Schedule B-2 only for an eligible, timely election and notify each partner within 30 days of electing out. Keep names and tax IDs out of chat.");
             if (ReviewingBooks)
                 output.AppendLine("Review Form 1065 Schedule B offline against the closing books. Verify timely K-1 filing and delivery, every disclosure and the authorized audit decision. Keep representative details out of chat.");
@@ -62,6 +63,8 @@ internal sealed partial class ReturnFile
             output.AppendLine($"Check Form 1040 and California Form 540 against the original W-2 records ({ConfirmedW2.Count} expected). Review the attachment instructions and compare every printed checkbox and repeated field.");
             if (Year == 2025)
                 output.AppendLine("Check the California home at filing section privately, including whether you filed a 2024 resident return. If you paid rent for your own principal home, review the California renter’s credit in Start.html before allocating a refund. This estimate excludes that credit. Keep landlord and address details out of chat.");
+            if (Year == 2025)
+                output.AppendLine("Check estimated tax in Start.html even if a refund appears. Have both prior returns and dated payment confirmations ready. Use the private installment review for Form 2210 and FTB 5805. Verify any waivers, special deadlines and required attachments separately. Keep prior-year figures offline.");
             if (Year == 2025 && Family is { Children: > 0 })
                 output.AppendLine("Check each W-2 box 10 and work-related care receipts. Use the private child care review in the current Start.html for Form 2441 and California FTB 3506. Keep provider names, addresses and tax IDs offline. This estimate precedes care credits and minimum tax. If the review is missing, stop and check the agency instructions.");
             if (PropertyCount + Interests.Count > 0)

@@ -378,6 +378,29 @@ public partial class IntakeTests
     }
 
     [Fact]
+    public async Task Photo2025RefundStillRequiresPrivateInstallmentReview()
+    {
+        await Photo2025(120000, 1000);
+        await Enter("eic none", "resident CA standard 0", "payments 1000 0 0 10000 1000",
+            "state CA payments 2200 100 300", "records checked");
+        var result = await Say("official forms");
+        Assert.Contains("CA-W2/2 0 10000.00,2200.00,100.00,300.00,1000.00 ", result);
+        Assert.Contains("33=12000 34=", result);
+        Assert.Contains("paid=4400 over=", result);
+        Assert.Contains("Form 2210 and FTB 5805", result);
+        Assert.Contains("Keep prior-year figures offline", result);
+        Assert.Equal(result, await Say("official forms"));
+        await TransferDraft("installments25", result);
+
+        await Enter("payments 1000 0 0 8000 1000");
+        Assert.DoesNotContain("CA-W2/2", await Say("official forms"));
+        await Enter("records checked");
+        var updated = await Say("official forms");
+        Assert.Contains("CA-W2/2 0 8000.00,2200.00,100.00,300.00,1000.00 ", updated);
+        Assert.DoesNotContain("33=12000", updated);
+    }
+
+    [Fact]
     public async Task Photo2025SeparatesExtensionFromEstimatedPaymentsAndReopensOnCorrection()
     {
         await Photo2025(60000, 6000);

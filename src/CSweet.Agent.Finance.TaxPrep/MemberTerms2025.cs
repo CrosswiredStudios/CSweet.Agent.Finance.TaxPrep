@@ -65,7 +65,7 @@ internal sealed partial class ReturnFile
 
     public sealed record MemberEarnings(decimal Net, decimal Gross);
 
-    private const string MemberEarningsHelp = "Use “partner alpha se NET GROSS” for the independently verified box 14 A and C amounts or “partner alpha se clear”. Only whole-dollar nonfarm operating partnerships with zero or the full ordinary share in A. For eligible service recipients A must include the full ordinary share plus box 4a. Review other adjustments separately. Never infer SE status from LLC membership.";
+    private const string MemberEarningsHelp = "Use “partner alpha se NET GROSS” for the independently verified box 14 A and C amounts or “partner alpha se clear”. Check the Schedule K line 14a worksheet first. Enter whole dollars for a nonfarm operating partnership. Enter zero or the full ordinary share in A, including a minus sign for a verified net loss. Enter a nonnegative gross share in C. For eligible service recipients A must include the full ordinary share plus box 4a. Review other adjustments separately. Never infer SE status from LLC membership.";
 
     private string? SetMemberEarnings(string[] w)
     {
@@ -73,7 +73,7 @@ internal sealed partial class ReturnFile
         MemberEarnings? next = null;
         if (w is not [_, _, _, "clear"])
         {
-            if (w is not [_, _, _, var a, var c] || !Amount(a, out var net) || !Amount(c, out var gross) ||
+            if (w is not [_, _, _, var a, var c] || !Signed(a, out var net) || !Amount(c, out var gross) ||
                 Dollars(net) != net || Dollars(gross) != gross || net > gross || !MemberNetMatches(member, net))
                 return MemberEarningsHelp;
             next = new(net, gross);
@@ -89,7 +89,7 @@ internal sealed partial class ReturnFile
         foreach (var (alias, member) in Partners.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
             if (member.SelfEmployment == null) return $"Check box 14 for {alias}. " + MemberEarningsHelp;
-            if (!MemberNetMatches(member, member.SelfEmployment.Net) || member.Ordinary <= 0) return MemberEarningsHelp;
+            if (!MemberNetMatches(member, member.SelfEmployment.Net) || member.Ordinary == 0) return MemberEarningsHelp;
         }
         if (Amounts.ContainsKey("receipts") && Amounts.ContainsKey("returns") &&
             (Income("cogs") != 0 || Income("other") != 0 ||

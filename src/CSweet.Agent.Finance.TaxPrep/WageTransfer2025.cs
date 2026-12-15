@@ -49,6 +49,8 @@ internal sealed partial class ReturnFile
         {
             output.AppendLine($"Check Form 1065, California Form 568 and both sets of K-1s for {Partners.Count} members. Keep each member’s copies separate. Never distribute the whole ZIP.");
             WriteLlcPaymentReview(output);
+            if (Income("guaranteed") > 0)
+                output.AppendLine($"Check deductible service payments of {Money(Income("guaranteed"))} once in expenses and separately on Schedule K and each K-1. Reconcile Schedule M-1 and both M-2 schedules. Exclude these payments from distributions, tax capital and Statement A.");
             output.AppendLine("Check Schedule K line 16b separately from Schedule B. Review the K-2 filing exception, standing requests and each partner’s K-3 notice in Start.html. If a partner requested information, review the required schedules and response date separately. No notices are sent.");
             output.AppendLine("Review California Form 568 questions I through KK privately. For Form 1065 question 33, verify the authorized decision. Use Schedule B-2 only for an eligible, timely election and notify each partner within 30 days of electing out. Keep names and tax IDs out of chat.");
             if (ReviewingBooks)

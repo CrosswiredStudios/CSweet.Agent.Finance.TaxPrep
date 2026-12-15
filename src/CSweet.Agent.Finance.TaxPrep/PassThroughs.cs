@@ -37,6 +37,7 @@ internal sealed partial class ReturnFile
         public decimal Ordinary { get; init; }
         public decimal Rental { get; init; }
         public decimal Guaranteed { get; init; }
+        public bool ServicesReviewed { get; set; }
         public decimal Earnings { get; init; }
         public PriorPassive? Prior { get; set; }
         public decimal? Released { get; set; }
@@ -66,7 +67,7 @@ internal sealed partial class ReturnFile
         """;
     private const string InterestHelp = """
         To allocate Schedule E Part II enter “k1 north primary treatment nonpassive passive” after entering the K-1. Select passive or nonpassive for boxes 1 and 2 respectively. Empty boxes do not affect totals. Use only if all guaranteed payments belong in column k. Verify limitations first and confirm again.
-        On a personal 2025 or 2026 case use one alias per entity and primary or spouse per recipient. Example “k1 north primary 1065 12000 0 500 12500”. After 1065 enter box 1, box 2, box 4c and the reviewed Schedule SE line 2 contribution from box 14 code A after adjustments. Use signed amounts for losses. For an S corporation use “k1 south spouse 1120s 6000 0 0 0”.
+        On a personal 2025 or 2026 case use one alias per entity and primary or spouse per recipient. Example “k1 north primary 1065 12000 0 500 12500”. After 1065 enter box 1, box 2, box 4c and the reviewed Schedule SE line 2 contribution from box 14 code A after adjustments. For qualifying 2025 payments review boxes 4a and 4b before “k1 north primary confirm services”. Use signed amounts for losses. For an S corporation use “k1 south spouse 1120s 6000 0 0 0”.
         Review each final K-1, associated activities, basis, at-risk rules, passive limits, guaranteed payments, other boxes, QBI and state differences. Do not duplicate amounts in other income, property or trade worksheets. If other items cannot be accounted for, leave this unconfirmed. Use “k1 north primary confirm” or “k1 north primary remove”.
         """;
     internal string OrganizerHelp(string key) => key switch { "family" => FamilyHelp, "partner" => PartnerHelp, _ => InterestHelp };
@@ -100,7 +101,7 @@ internal sealed partial class ReturnFile
                 var next = new Allocation(ordinary, guaranteed + capital) { Services = w.Length == 5 ? guaranteed : null };
                 if (Partners.TryGetValue(w[1], out var old) && (old.Capital != null || old.Terms != null || old.SelfEmployment != null || old.Statement != null))
                 {
-                    if (old.Ordinary != next.Ordinary || old.Guaranteed != next.Guaranteed)
+                    if (old.Ordinary != next.Ordinary || old.Guaranteed != next.Guaranteed || old.Guaranteed > 0 && old.Services != next.Services)
                         return "Remove this member first to clear item L and member terms, then enter the revised allocation and recheck capital and any box 14 and 20 amounts.";
                     next = next with { Capital = old.Capital, Terms = old.Terms, SelfEmployment = old.SelfEmployment, Statement = old.Statement, Closing = old.Closing };
                 }
@@ -126,12 +127,15 @@ internal sealed partial class ReturnFile
                 if (prior.NeedsLimits) return "Review each allowed loss first. See “questions”.";
                 prior.OrdinaryTreatment = w[4];
                 prior.RentalTreatment = w[5];
+                prior.ServicesReviewed = false;
                 prior.Confirmed = false;
             }
-            else if (w is [_, _, _, "confirm"] && prior != null)
+            else if (prior != null && w is [_, _, _, "confirm"] or [_, _, _, "confirm", "services"])
             {
                 if (prior.NeedsLimits) return "Review each allowed loss first. See “questions”.";
                 if (prior.Basis?.Issue is { } issue) return issue;
+                if (w.Length == 5 && (Year != 2025 || !ServiceCandidate(prior))) return ServiceHelp;
+                prior.ServicesReviewed = w.Length == 5;
                 prior.Confirmed = true;
             }
             else if (w is [_, _, _, "losses", var first, var second] && prior != null &&
@@ -141,6 +145,7 @@ internal sealed partial class ReturnFile
                 prior.AllowedOrdinary = a;
                 prior.AllowedRental = b;
                 prior.OrdinaryTreatment = prior.RentalTreatment = "";
+                prior.ServicesReviewed = false;
                 prior.Confirmed = false;
             }
             else if (w.Length == 8 && w[3] is "1065" or "1120s" && Signed(w[4], out var ordinary)
@@ -200,6 +205,8 @@ internal sealed partial class ReturnFile
                     (Year == 2025 && Interview != null && BasisCandidate(x) ? " " + BasisHelp : ""));
             else if (Interview != null && (x.OrdinaryTreatment == "" || x.RentalTreatment == ""))
                 yield return ("k1 " + key + " treatment", $"Review Schedule E Part II for {key}. Use “k1 {key} treatment nonpassive passive” only if those treatments apply to boxes 1 and 2 and all guaranteed payments belong in column k. Empty boxes have no effect.");
+            else if (!x.Confirmed && Year == 2025 && ServiceCandidate(x))
+                yield return ($"k1 {key} confirm services", ServiceHelp + $" After review use “k1 {key} confirm services” or “k1 {key} confirm” for the broader draft.");
             else if (!x.Confirmed)
                 yield return ("k1 " + key + " confirm", (x.Basis == null ? "" : DescribeBasis(x) + " ") + $"Check {x.Form} boxes 1 and 2, separately stated items and SE treatment. Exclude duplicates. After review use “k1 {key} confirm”.");
         }

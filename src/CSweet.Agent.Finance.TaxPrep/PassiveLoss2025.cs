@@ -83,9 +83,14 @@ internal sealed partial class ReturnFile
             losses.Select((p, i) => p with { Allowed = p.Loss - suspended[i] }).ToArray());
     }
 
-    private static bool OrdinaryShare(Interest k) => k.Confirmed && (BasisReviewed(k) || k.Form == "1065" && k.Ordinary > 0 &&
-        k.Ordinary == Dollars(k.Ordinary) && k.Rental == 0 && (k.Earnings == 0 || k.Earnings == k.Ordinary && k.OrdinaryTreatment == "nonpassive") && k.Guaranteed == 0 &&
-        k.OrdinaryTreatment is "passive" or "nonpassive");
+    private static bool OrdinaryShare(Interest k)
+    {
+        if (!k.Confirmed) return false;
+        if (k.Guaranteed > 0) return k.ServicesReviewed && ServiceCandidate(k);
+        return BasisReviewed(k) || k.Form == "1065" && k.Ordinary > 0 && k.Ordinary == Dollars(k.Ordinary) &&
+            k.Rental == 0 && (k.Earnings == 0 || k.Earnings == k.Ordinary && k.OrdinaryTreatment == "nonpassive") &&
+            k.OrdinaryTreatment is "passive" or "nonpassive";
+    }
 
     private bool Applied(LossPlan plan) => PassiveReview == plan.Stamp &&
         plan.Rows.All(x => (x.IsRental ? Activities[x.Key].AllowedLoss : Interests[x.Key[3..]].Released) == x.Allowed);

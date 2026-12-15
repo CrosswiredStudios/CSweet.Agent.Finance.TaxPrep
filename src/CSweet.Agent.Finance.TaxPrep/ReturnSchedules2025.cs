@@ -138,6 +138,9 @@ internal sealed partial class ReturnFile
         if (WholeMemberTax)
             output.Append("|earn=").Append(string.Join(',', Interests.OrderBy(p => p.Key, StringComparer.Ordinal)
                 .Select(p => p.Value.Earnings.ToString("0", CultureInfo.InvariantCulture))));
+        if (Interests.Values.Any(k => k.Guaranteed > 0))
+            output.Append("|services=").Append(string.Join(',', Interests.OrderBy(p => p.Key, StringComparer.Ordinal)
+                .Select(p => p.Value.Guaranteed == 0 ? "0" : FormattableString.Invariant($"{p.Value.Ordinary:0}:{p.Value.Guaranteed:0}"))));
         WritePriorRows(output);
         WriteBasisRows(output);
         output.AppendLine();

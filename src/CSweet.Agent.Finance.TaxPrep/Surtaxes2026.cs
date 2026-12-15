@@ -21,6 +21,8 @@ internal sealed partial class ReturnFile
     private decimal Shares => Interests.Values.Sum(x => x.Net);
     private string[] InvestmentActivities() => Interests.OrderBy(p => p.Key, StringComparer.Ordinal)
         .Select(p => FormattableString.Invariant($"{p.Key} {p.Value.Form} {p.Value.Net} {p.Value.OrdinaryTreatment} {p.Value.RentalTreatment}"))
+        .Concat(Interests.OrderBy(p => p.Key, StringComparer.Ordinal).Where(p => p.Value.Guaranteed > 0)
+            .Select(p => FormattableString.Invariant($"{p.Key} {p.Value.Ordinary} {p.Value.Guaranteed} {p.Value.ServicesReviewed}")))
         .Concat(Activities.Where(p => Rental(p.Key)).OrderBy(p => p.Key, StringComparer.Ordinal)
             .Select(p => FormattableString.Invariant($"{p.Key} {p.Value.Carry(true)}"))).ToArray();
     private decimal MedicareThreshold => Filing == "joint" ? Edition.Payroll.JointThreshold : Edition.Payroll.Threshold;

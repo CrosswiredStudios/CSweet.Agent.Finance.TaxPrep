@@ -66,10 +66,12 @@ internal sealed partial class ReturnFile
             if (member.Terms is not { } terms) return ("partner terms", $"Review terms for {alias}. " + TermsHelp);
             if (c.Start < 0 || c.End < 0 || c.Start != Dollars(c.Start) || c.Income != member.Ordinary ||
                 c.Income != Dollars(c.Income) || c.Contributions != Dollars(c.Contributions) || c.Other != 0 ||
-                member.Ordinary == 0 || Math.Sign(member.Ordinary) != Math.Sign(PartnershipResult) || member.Guaranteed != 0 || c.Withdrawals != Dollars(c.Withdrawals))
-                return ("partner capital", $"Recheck {alias}. Use whole-dollar ordinary allocations matching the sign of the result, nonnegative capital, cash movements only and no other changes or guaranteed payments.");
+                member.Ordinary == 0 || Math.Sign(member.Ordinary) != Math.Sign(PartnershipResult) || !ServiceAllocation(member) || c.Withdrawals != Dollars(c.Withdrawals))
+                return ("partner capital", $"Recheck {alias}. Use whole-dollar ordinary allocations matching the sign of the result, nonnegative capital, cash movements only and no other changes. Keep guaranteed payments outside capital.");
             if (terms.NonrecourseStart + terms.NonrecourseEnd + terms.QualifiedStart + terms.QualifiedEnd != 0)
                 return ("partner terms", "The cash balance worksheet covers only third-party recourse notes. Review other debt separately.");
+            if (member.Guaranteed > 0 && member.Closing?.Code == "a")
+                return ("partner closing", $"Review {alias}. Code A for a member providing no services conflicts with box 4a. Review distribution codes separately.");
             if (member.Closing is not { } row || row.Cash != c.Withdrawals ||
                 row.Deemed != Math.Max(0, terms.RecourseStart - terms.RecourseEnd))
                 return ("partner closing", $"Review {alias} · recorded cash withdrawals {Money(c.Withdrawals)}. " + ClosingHelp);
@@ -118,7 +120,10 @@ internal sealed partial class ReturnFile
         var roster = Partners.Values;
         decimal cash = roster.Sum(x => x.Closing!.Cash), deemed = roster.Sum(x => x.Closing!.Deemed);
         output.AppendLine($"Schedule L · cash {Money(b.Open)} to {Money(b.End)} · recourse notes {Money(b.ShortOpen + b.LongOpen)} to {Money(b.ShortEnd + b.LongEnd)}.");
-        output.AppendLine($"M-1 · book and return income {Money(b.Income)}. M-2 · opening capital {Money(roster.Sum(x => x.Capital!.Start))} · cash contributions {Money(roster.Sum(x => x.Capital!.Contributions))} · cash distributions {Money(cash)} · closing capital {Money(roster.Sum(x => x.Capital!.End))}.");
+        decimal services = Income("guaranteed");
+        output.AppendLine($"M-1 · book income {Money(b.Income)} · return income {Money(b.Income + services)}. M-2 · opening capital {Money(roster.Sum(x => x.Capital!.Start))} · cash contributions {Money(roster.Sum(x => x.Capital!.Contributions))} · cash distributions {Money(cash)} · closing capital {Money(roster.Sum(x => x.Capital!.End))}.");
+        if (services > 0)
+            output.AppendLine($"Review the M-1 line 3 add-back of {Money(services)}. Federal M-2 uses return income and removes the payments on line 7. California M-2 starts with book income on line 3.");
         output.AppendLine($"Schedule K line 19a {Money(cash + deemed)} includes code D {Money(deemed)}. Check outside basis and any gain separately. Code D is excluded from the cash withdrawal on M-2.");
         foreach (var (alias, p) in Partners.OrderBy(x => x.Key, StringComparer.Ordinal))
             output.AppendLine($"- {alias} · {p.Closing!.Classification} · cash {p.Closing.Code.ToUpperInvariant()} {Money(p.Closing.Cash)} · D {Money(p.Closing.Deemed)}.");

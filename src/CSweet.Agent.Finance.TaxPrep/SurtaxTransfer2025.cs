@@ -3,7 +3,7 @@ namespace CSweet.Agent.Finance.TaxPrep;
 internal sealed partial class ReturnFile
 {
     // Box 1 is a prompt to verify the original, never a substitute for box 5.
-    private decimal ExcludedTradeIncome => Interests.Values.Where(k => k.OrdinaryTreatment == "nonpassive").Sum(k => k.Ordinary);
+    private decimal ExcludedTradeIncome => Interests.Values.Where(k => k.OrdinaryTreatment == "nonpassive").Sum(k => k.Ordinary + (k.ServicesReviewed ? k.Guaranteed : 0));
 
     private IEnumerable<(string Key, string Prompt)> RequiredSurtaxReviews()
     {

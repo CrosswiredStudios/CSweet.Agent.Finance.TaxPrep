@@ -65,7 +65,7 @@ internal sealed partial class ReturnFile
 
     public sealed record MemberEarnings(decimal Net, decimal Gross);
 
-    private const string MemberEarningsHelp = "Use “partner alpha se NET GROSS” for the independently verified box 14 A and C amounts or “partner alpha se clear”. Only whole-dollar nonfarm operating partnerships with no guaranteed payments or other adjustments. Never infer SE status from LLC membership.";
+    private const string MemberEarningsHelp = "Use “partner alpha se NET GROSS” for the independently verified box 14 A and C amounts or “partner alpha se clear”. Only whole-dollar nonfarm operating partnerships with zero or the full ordinary share in A. For eligible service recipients A must include the full ordinary share plus box 4a. Review other adjustments separately. Never infer SE status from LLC membership.";
 
     private string? SetMemberEarnings(string[] w)
     {
@@ -74,7 +74,7 @@ internal sealed partial class ReturnFile
         if (w is not [_, _, _, "clear"])
         {
             if (w is not [_, _, _, var a, var c] || !Amount(a, out var net) || !Amount(c, out var gross) ||
-                Dollars(net) != net || Dollars(gross) != gross || net > gross || (net != 0 && net != member.Ordinary))
+                Dollars(net) != net || Dollars(gross) != gross || net > gross || !MemberNetMatches(member, net))
                 return MemberEarningsHelp;
             next = new(net, gross);
         }
@@ -89,7 +89,7 @@ internal sealed partial class ReturnFile
         foreach (var (alias, member) in Partners.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
             if (member.SelfEmployment == null) return $"Check box 14 for {alias}. " + MemberEarningsHelp;
-            if (member.Guaranteed != 0 || member.Ordinary <= 0) return MemberEarningsHelp;
+            if (!MemberNetMatches(member, member.SelfEmployment.Net) || member.Ordinary <= 0) return MemberEarningsHelp;
         }
         if (Amounts.ContainsKey("receipts") && Amounts.ContainsKey("returns") &&
             (Income("cogs") != 0 || Income("other") != 0 ||
@@ -100,7 +100,7 @@ internal sealed partial class ReturnFile
 
     public sealed record Section199A(decimal Wages, decimal Ubia);
 
-    private const string StatementHelp = "Use “partner alpha statement ordinary WAGES UBIA” only for a single domestic qualified business with all box 1 income or loss eligible before partner adjustments. Enter each member’s verified whole-dollar share of section 199A W-2 wages and unadjusted basis immediately after acquisition of qualified property, including explicit zeros. Exclude SSTBs, PTPs, aggregation, lower tiers, REIT dividends and other items. Use “partner alpha statement clear” to remove.";
+    private const string StatementHelp = "Use “partner alpha statement ordinary WAGES UBIA” only for a single domestic qualified business with all box 1 income or loss eligible before partner adjustments. Enter each member’s verified whole-dollar share of section 199A W-2 wages and unadjusted basis immediately after acquisition of qualified property, including explicit zeros. Exclude guaranteed payments, SSTBs, PTPs, aggregation, lower tiers, REIT dividends and other items. Use “partner alpha statement clear” to remove.";
 
     private string? SetStatement(string[] words)
     {
@@ -109,7 +109,7 @@ internal sealed partial class ReturnFile
         if (words is not [_, _, _, "clear"])
         {
             if (words is not [_, _, _, "ordinary", var w, var u] ||
-                member.Ordinary == 0 || member.Ordinary != Dollars(member.Ordinary) || member.Guaranteed != 0 ||
+                member.Ordinary == 0 || member.Ordinary != Dollars(member.Ordinary) || !ServiceAllocation(member) ||
                 !Amount(w, out var wages) || !Amount(u, out var ubia) || wages != Dollars(wages) || ubia != Dollars(ubia))
                 return StatementHelp;
             next = new(wages, ubia);
@@ -123,7 +123,7 @@ internal sealed partial class ReturnFile
     {
         if (Year != 2025 || !Partners.Values.Any(p => p.Statement != null)) return null;
         foreach (var (alias, p) in Partners.OrderBy(p => p.Key, StringComparer.Ordinal))
-            if (p.Statement == null || p.Guaranteed != 0 || p.Ordinary == 0 || p.Ordinary != Dollars(p.Ordinary))
+            if (p.Statement == null || !ServiceAllocation(p) || p.Ordinary == 0 || p.Ordinary != Dollars(p.Ordinary))
                 return $"Review Statement A for {alias}. " + StatementHelp;
         return null;
     }

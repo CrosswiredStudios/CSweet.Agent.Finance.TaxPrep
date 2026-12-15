@@ -27,7 +27,7 @@ internal sealed partial class ReturnFile
         foreach (var (key, k) in Interests)
         {
             if (!OrdinaryShare(k))
-                return $"Review K-1 {key}. Transfer requires verified positive whole-dollar box 1 income or a reviewed passive box 1 loss using the outside basis worksheet, no rental share or guaranteed payments. Nonzero box 14 code A must match a nonpassive ordinary share. Keep other situations in separate review.";
+                return $"Review K-1 {key}. Transfer requires verified positive whole-dollar box 1 income or a reviewed passive box 1 loss using the outside basis worksheet, no rental share and a verified service split for any guaranteed payment. Use “k1 {key} confirm services” only after checking box 4a equals 4c. Nonzero box 14 code A must match the nonpassive share plus service payments. Keep other situations in separate review.";
         }
         if (EmploymentTransferIssue() is { } problem) return problem;
         var agi = FederalIncome(null).AGI;
@@ -49,13 +49,14 @@ internal sealed partial class ReturnFile
             States.Count != 1 || !States.TryGetValue("CA", out var ca) ||
             ca is not { Scope: "nexus", Activity: "llc", Calculation.Status: "llc" } || Locals.Count != 0)
             return "Complete the member interview and checked California LLC calculation for this entity. The transfer covers a single California partnership LLC.";
-        if (Amounts.Any(p => p.Value != Dollars(p.Value) || p.Key is not ("receipts" or "returns" or "expenses") && p.Value != 0) ||
+        if (ServicePaymentIssue() is { } issue) return issue;
+        if (Amounts.Any(p => p.Value != Dollars(p.Value) || p.Key is not ("receipts" or "returns" or "expenses" or "guaranteed") && p.Value != 0) ||
             Amounts["receipts"] <= Amounts["returns"] || PartnershipResult == 0 ||
-            Partners.Values.Any(p => Math.Sign(p.Ordinary) != Math.Sign(PartnershipResult) || p.Ordinary != Dollars(p.Ordinary) || p.Guaranteed != 0) ||
-            DeductionLines.Values.Sum() != Amounts["expenses"] || DeductionLines.Any(p => p.Value != Dollars(p.Value) ||
+            Partners.Values.Any(p => Math.Sign(p.Ordinary) != Math.Sign(PartnershipResult) || p.Ordinary != Dollars(p.Ordinary) || !ServiceAllocation(p)) ||
+            DeductionLines.Values.Sum() + Income("guaranteed") != Amounts["expenses"] || DeductionLines.Any(p => p.Value != Dollars(p.Value) ||
                 p.Value is < 0 or > 99999999 || !(OperatingLines.Contains(p.Key) || OtherCosts.ContainsKey(p.Key))) ||
             DeductionLines.GetValueOrDefault("20") != 0)
-            return "Check member allocations and “deductions”. Transfer covers positive net receipts, whole-dollar ordinary income or loss allocated in the same direction to each member, and reviewed operating costs including supported line 21 categories. Complete inventory, depreciation, guaranteed payments, line 20 and other adjustments separately.";
+            return "Check member allocations and “deductions”. Transfer covers positive net receipts, whole-dollar ordinary income or loss allocated in the same direction to each member, and reviewed operating costs including supported line 21 categories. Complete inventory, depreciation, payments for capital, line 20 and other adjustments separately.";
         if (ca.Payments568 is { } payments && !payments.Matches(ca.Lines["paid"])) return LlcPaymentsHelp;
         if (ca.Lines["revenue"] != Amounts["receipts"] - Amounts["returns"] || ca.Lines["paid"] != Dollars(ca.Lines["paid"]))
             return "California Schedule IW must reconcile with wholly California net receipts. Verify payments separately.";

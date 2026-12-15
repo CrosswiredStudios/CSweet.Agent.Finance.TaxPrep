@@ -135,6 +135,8 @@ internal sealed partial class ReturnFile
     private IEnumerable<(string Key, string Prompt)> Missing()
     {
         if (PendingW2 != null) yield return ("w2", Confirmation);
+        if (PendingMember is { } offer)
+            yield return ($"k1 {offer.Key} preview {offer.Member}", $"A K-1 preview for {offer.Key} is waiting. Use the import command in the preview, request a fresh preview or send “k1 cancel” to discard it.");
         foreach (var q in SurtaxQuestions()) yield return q;
         if (PaymentReviewPending) yield return ("payments", "The W-2 inputs changed. Review each component again with “payments” or replace the combined total using “paid AMOUNT”.");
         if (WageMismatch) yield return ("w2", "Resolve conflicting wages and paid totals, or use “clear w2s” to remove the forms and both amounts.");
@@ -247,7 +249,7 @@ internal sealed partial class ReturnFile
         if (text.StartsWith("local ")) return RecordLocal(text);
         if (text == "records checked")
         {
-            if (Interview != null && Missing().FirstOrDefault() is { Key: not null and not "records" } open)
+            if ((Interview != null || PendingMember != null) && Missing().FirstOrDefault() is { Key: not null and not "records" } open)
                 return "Finish the checklist before confirming the records. " + open.Prompt;
             ReviewedRules = TaxEdition.Years.Contains(Year) ? Edition.Fingerprint : null;
             RecordsChecked = true;

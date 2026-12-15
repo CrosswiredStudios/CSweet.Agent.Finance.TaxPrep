@@ -7,7 +7,7 @@ namespace CSweet.Agent.Finance.TaxPrep;
 public sealed partial class TaxPreparer : CSweetAgentBase
 {
     public override string AgentId => "com.csweet.finance.tax-prep";
-    public override string Version => "0.40.1";
+    public override string Version => "0.41.0";
     private const string Help = "For a prior return start with “personal 2025” or “business 2025”. Start with “personal 2026” or “business 2026”. Include the tax year. Use “status”, “questions”, “savings”, “draft”, “sources” or “help”. Keep SSNs, EINs, credentials, addresses and bank numbers out of chat.";
     private const string Commands = """
         Answer one question at a time or use the field names from “questions”. Repeat a field to correct it. Enter 0 only when verified.
@@ -19,6 +19,7 @@ public sealed partial class TaxPreparer : CSweetAgentBase
         • After “records checked” request “official forms” for supported 2025 California returns. Complete remaining entries and check filing mandates. No transmission or payment.
         • For a full-year 2025 California resident ask for “resident” before choosing the standard calculation. For a residential rental use “rental cabin building” to check eligibility for the depreciation calculation.
         • For 2025 or 2026 use “family” for dependent credits or “k1” for a partner's share.
+        • To review one member from your own checked 2025 California LLC, send “k1 north primary preview alpha” in the personal case. Use aliases only.
         • Use “payments” for withholding and estimates or “deductions” for itemized partnership expenses.
         • For 2025 employee tips or overtime, include the topics in “review” and use “workpay” to check payroll eligibility.
         • Use “bankinterest” for 2025 domestic interest and 1099-INT backup withholding.
@@ -194,6 +195,22 @@ public sealed partial class TaxPreparer : CSweetAgentBase
             file.Interview.Active = false;
             result = "Guided view closed. Your answers and checklist are saved. Send “interview” to resume.\n" + file.Status();
         }
+        else if (text == "k1 cancel" && file.CanImportMember)
+        {
+            file.PendingMember = null;
+            result = "K-1 preview cleared. Any previously imported entries are unchanged.";
+            if (file.Guided) result = file.InterviewStep(result);
+        }
+        else if (ReturnFile.MemberRequest.Match(text) is { Success: true } request)
+        {
+            if (!file.CanImportMember) return "Open the personal 2025 case in this private chat to preview an LLC member.";
+            if (!(await ContactsAsync(c, ct)).ExecutiveIds.Contains(owner))
+                return "Only the current CEO can preview or import from a business case. Use the final K-1 for manual entry.";
+            var sourceKey = ReturnFile.CaseKey("business", file.Year, request.Groups["company"].Value);
+            var change = file.TransferMember(request, files.Cases.GetValueOrDefault(sourceKey), turn);
+            if (!change.Changed) return change.Reply;
+            result = change.Reply;
+        }
         else if (text == "use prior profile")
         {
             string priorKey = ReturnFile.CaseKey(file.Business ? "business" : "personal", file.Year - 1, file.Alias);
@@ -297,6 +314,8 @@ public sealed partial class TaxPreparer : CSweetAgentBase
                 result += "\n" + file.OrganizerStatus();
             if (file.Guided) result = file.InterviewStep(result.Trim());
         }
+        if (file.Business && files.Cases.TryGetValue(ReturnFile.CaseKey("personal", file.Year, ""), out var household))
+            household.RecheckMemberLinks(file, text == "forget this case");
         file.NextContact = now.AddDays(7);
         files.Processed = files.Processed.TakeLast(63).Append(turn).ToList();
         await SaveAsync(key, files, state?.Revision, turn, ct, c);

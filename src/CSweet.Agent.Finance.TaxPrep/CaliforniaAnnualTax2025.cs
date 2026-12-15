@@ -34,6 +34,18 @@ internal sealed partial class ReturnFile
         return null;
     }
 
+    private decimal[] AnnualTaxShares(KeyValuePair<string, Allocation>[] members, decimal tax)
+    {
+        if (tax == 0) return new decimal[members.Length];
+        // Allocate the residual whole dollars to the largest fractions, breaking ties
+        // by the roster's ordinal alias order. The filer checks the actual shares.
+        var exact = members.Select(p => tax * (PartnershipResult < 0 ? p.Value.Terms!.Loss : p.Value.Terms!.Profit) / 100m).ToArray();
+        var shares = exact.Select(decimal.Floor).ToArray();
+        foreach (var i in Enumerable.Range(0, shares.Length).OrderByDescending(i => exact[i] - shares[i])
+            .ThenBy(i => i).Take((int)(tax - shares.Sum()))) shares[i]++;
+        return shares;
+    }
+
     private void WriteAnnualShares(StringBuilder output, KeyValuePair<string, Allocation>[] members)
     {
         if (States["CA"].DeductedAnnualTax is not { } tax) return;
@@ -42,12 +54,7 @@ internal sealed partial class ReturnFile
             output.Append("|annual=0");
             return;
         }
-        // Allocate the residual whole dollars to the largest fractions, breaking ties
-        // by the roster's ordinal alias order. The filer checks the actual shares.
-        var exact = members.Select(p => tax * (PartnershipResult < 0 ? p.Value.Terms!.Loss : p.Value.Terms!.Profit) / 100m).ToArray();
-        var shares = exact.Select(decimal.Floor).ToArray();
-        foreach (var i in Enumerable.Range(0, shares.Length).OrderByDescending(i => exact[i] - shares[i])
-            .ThenBy(i => i).Take((int)(tax - shares.Sum()))) shares[i]++;
+        var shares = AnnualTaxShares(members, tax);
         output.Append("|annual=").Append(string.Join(',', shares.Select(x => x.ToString("0", CultureInfo.InvariantCulture))));
         output.AppendLine();
         output.AppendLine("California annual LLC tax · Verify Schedule K line 1 and each Schedule K-1 (568) line 1 column (c) and line 18c. Enter each recipient’s addition only once with “k1 ALIAS OWNER caannual AMOUNT” before confirming the K-1.");

@@ -89,11 +89,12 @@ internal sealed partial class ReturnFile
             yield return ("add rental", $"Choose a new alias for rental {PropertyCount + 1} of {Interview.Properties}, such as “rental cabin”. Keep addresses and names offline.");
         foreach (var q in OwnershipQuestions()) yield return q;
         if (!Business && Interview?.Shares > Interests.Count)
-            yield return ("add k1", $"Enter final K-1 {Interests.Count + 1} of {Interview.Shares}. Use one alias per entity and a separate entry per recipient. Use “k1” for instructions. Keep the partnership's own return separate.");
+            yield return ("add k1", $"Enter final K-1 {Interests.Count + 1} of {Interview.Shares}. Use one alias per entity and a separate entry per recipient. Use “k1” for instructions. Keep the partnership's own return separate." +
+                (CanImportMember ? " " + ImportHelp : ""));
         foreach (var q in questions.Where(q => Defer(q.Key))) yield return q;
     }
 
-    internal string InterviewStep(string? note = null)
+    internal string InterviewStep(string? note = null, string? reviewAction = null)
     {
         if (Interview is not { } plan) return Status();
         static string Tally(int actual, int? target) => $"{actual}/{target?.ToString(CultureInfo.InvariantCulture) ?? "?"}";
@@ -140,6 +141,11 @@ internal sealed partial class ReturnFile
             prompt += " " + CaliforniaPaymentHelp;
         if (key == "payments" && ConfirmedW2.Count > 0)
             prompt += $" Confirmed W-2 withholding totals {Money(ConfirmedW2.Sum(x => x.Boxes.Withheld!.Value))}.";
+        if (reviewAction != null)
+        {
+            key = reviewAction;
+            prompt = "Compare both K-1s with the preview above before adding the member to this return.";
+        }
         var lead = string.IsNullOrEmpty(note) ? "" : note + "\n\n";
         return $"# Tax interview · {Label}\n\n{lead}{summary} · {pending.Count} open items\n\n" +
             (key == null

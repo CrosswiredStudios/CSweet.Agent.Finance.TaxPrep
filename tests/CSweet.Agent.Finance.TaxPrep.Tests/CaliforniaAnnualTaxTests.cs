@@ -33,7 +33,7 @@ public partial class IntakeTests
         return (reply, reply.Split("|annual=")[1].Split(',')[0]);
     }
 
-    private async Task<string> AnnualTaxHousehold(bool linkedOcr = false)
+    private async Task<string> AnnualTaxHousehold(bool linkedOcr = false, bool importMembers = false)
     {
         var north = await AnnualTaxCase("north", 3000);
         var south = await AnnualTaxCase("south", 2000);
@@ -56,9 +56,27 @@ public partial class IntakeTests
                 .Select(t => t.Split('=')).ToDictionary(t => t[0], t => t[1]);
             var earned = entity.Entity.Split("|se=")[1].Split(':')[0];
             var key = $"k1 {alias} {owner}";
-            await Enter($"{key} 1065 {fields["1"]} 0 {fields["4c"]} {earned}", $"{key} treatment nonpassive passive");
-            Assert.Contains("K-1 line 1", await Say(key + " caannual 801"));
-            await Enter($"{key} caannual {entity.Addition}", key + " confirm services");
+            if (linkedOcr || importMembers)
+            {
+                var command = await PreviewMember(alias, owner, "alpha", linkedOcr);
+                await Enter(command);
+                var saved = PersonalShares.GetProperty(alias + " " + owner);
+                Assert.Equal(decimal.Parse(fields["1"], System.Globalization.CultureInfo.InvariantCulture), saved.GetProperty("ordinary").GetDecimal());
+                Assert.Equal(decimal.Parse(fields["4c"], System.Globalization.CultureInfo.InvariantCulture), saved.GetProperty("guaranteed").GetDecimal());
+                Assert.Equal(decimal.Parse(earned, System.Globalization.CultureInfo.InvariantCulture), saved.GetProperty("earnings").GetDecimal());
+                Assert.Equal(decimal.Parse(entity.Addition, System.Globalization.CultureInfo.InvariantCulture), saved.GetProperty("annualTaxShare").GetDecimal());
+                Assert.False(saved.GetProperty("confirmed").GetBoolean());
+                var confirmation = await Say($"{key} treatment nonpassive passive");
+                Assert.EndsWith($"Next field · {key} confirm services linked", confirmation);
+                if (linkedOcr) await TransferDraft($"linked-confirm-{alias}25", confirmation);
+                await Enter(key + " confirm services");
+            }
+            else
+            {
+                await Enter($"{key} 1065 {fields["1"]} 0 {fields["4c"]} {earned}", $"{key} treatment nonpassive passive");
+                Assert.Contains("K-1 line 1", await Say(key + " caannual 801"));
+                await Enter($"{key} caannual {entity.Addition}", key + " confirm services");
+            }
         }
         await Enter("sswages 120000", "spousewages 0", "qbi simplified 0 10940 11011", "qbi confirm",
             "family 2 0", "family earned 146951", "family confirm", "resident CA standard 2",

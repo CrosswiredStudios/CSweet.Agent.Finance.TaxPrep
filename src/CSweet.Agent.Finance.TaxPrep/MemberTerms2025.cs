@@ -128,9 +128,12 @@ internal sealed partial class ReturnFile
         return null;
     }
 
+    private KeyValuePair<string, Allocation>[] OrderedRoster() =>
+        Partners.OrderBy(p => p.Key, StringComparer.Ordinal).ToArray();
+
     private void WriteRoster(StringBuilder output)
     {
-        var members = Partners.OrderBy(p => p.Key, StringComparer.Ordinal).ToArray();
+        var members = OrderedRoster();
         output.AppendLine("In the private guide, verify the principal activity codes separately for Form 1065 and Form 568. The two agency lists can differ. Keep company and member IDs out of chat.");
         output.AppendLine("Review Form 1065 Schedule B questions 16a and 16b for this partnership in the private guide. Verify any Forms 1099 separately.");
         output.Append("CA-LLC/1 ").Append(string.Join(',', members.Select(p => p.Key)));

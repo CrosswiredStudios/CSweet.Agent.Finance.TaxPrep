@@ -33,6 +33,7 @@ internal sealed partial class ReturnFile
 
     public sealed class Interest
     {
+        public MemberLink? Link { get; set; }
         public string Form { get; init; } = "";
         public decimal Ordinary { get; init; }
         public decimal Rental { get; init; }
@@ -73,7 +74,7 @@ internal sealed partial class ReturnFile
         On a personal 2025 or 2026 case use one alias per entity and primary or spouse per recipient. Example “k1 north primary 1065 12000 0 500 12500”. After 1065 enter box 1, box 2, box 4c and the reviewed Schedule SE line 2 contribution from box 14 code A after adjustments. For qualifying 2025 payments review boxes 4a and 4b before “k1 north primary confirm services”. Use signed amounts for losses. For an S corporation use “k1 south spouse 1120s 6000 0 0 0”.
         Review each final K-1, associated activities, basis, at-risk rules, passive limits, guaranteed payments, other boxes, QBI and state differences. Do not duplicate amounts in other income, property or trade worksheets. If other items cannot be accounted for, leave this unconfirmed. Use “k1 north primary confirm” or “k1 north primary remove”.
         """;
-    internal string OrganizerHelp(string key) => key switch { "family" => FamilyHelp, "partner" => PartnerHelp, _ => InterestHelp };
+    internal string OrganizerHelp(string key) => key switch { "family" => FamilyHelp, "partner" => PartnerHelp, _ => CanImportMember ? InterestHelp + "\n" + ImportHelp : InterestHelp };
 
     private string? AnswerOwnership(string text)
     {
@@ -117,8 +118,16 @@ internal sealed partial class ReturnFile
             if (Business || w[2] is not ("primary" or "spouse")) return InterestHelp;
             string key = w[1] + " " + w[2];
             var prior = Interests.GetValueOrDefault(key);
-            if (w is [_, _, _, "remove"] && prior != null) Interests.Remove(key);
+            if (PendingMember?.Key == key) return "Finish the K-1 preview or send “k1 cancel” before editing this entry.";
+            if (w is [_, _, _, "remove"] && prior != null)
+            {
+                Interests.Remove(key);
+                if (prior.Link != null) ResetMemberReview();
+            }
             else if (w[2] == "spouse" && Filing != "joint") return "Spouse entries require confirmed joint filing status.";
+            else if (prior?.Link is { Stale: true } stale) return ReviewAgain(key, stale);
+            else if (prior?.Link != null && w.Length > 3 && w[3] is "1065" or "1120s" or "caannual")
+                return $"The amounts for {key} came from the LLC. Refresh the import or use “k1 {key} remove” before entering them manually.";
             else if (w.Length > 3 && w[3] == "caannual")
             {
                 if (Year != 2025 || prior is not { Form: "1065", Rental: 0 } ||
@@ -210,7 +219,11 @@ internal sealed partial class ReturnFile
         }
         foreach (var (key, x) in Interests)
         {
-            if (x.Rental != 0 && Activities.ContainsKey("rental " + key.Split(' ')[0]))
+            var linked = x.Link == null ? "" : " linked";
+            var addition = x.Link == null ? AnnualMemberHelp : "Verify the imported California addition against the final K-1.";
+            if (x.Link is { Stale: true } stale)
+                yield return ($"k1 {key} preview {stale.Member}", ReviewAgain(key, stale));
+            else if (x.Rental != 0 && Activities.ContainsKey("rental " + key.Split(' ')[0]))
                 yield return ("k1 " + key, "A K-1 rental and a directly entered rental share this alias. Remove duplicate income or give a separate property its own alias.");
             else if (key.EndsWith(" spouse") && Filing != "joint")
                 yield return ("k1 " + key, "Resolve the spouse entry after the filing status change. Review joint status or remove the entry.");
@@ -222,10 +235,10 @@ internal sealed partial class ReturnFile
             else if (Interview != null && (x.OrdinaryTreatment == "" || x.RentalTreatment == ""))
                 yield return ("k1 " + key + " treatment", $"Review Schedule E Part II for {key}. Use “k1 {key} treatment nonpassive passive” only if those treatments apply to boxes 1 and 2 and all guaranteed payments belong in column k. Empty boxes have no effect.");
             else if (!x.Confirmed && Year == 2025 && ServiceCandidate(x))
-                yield return ($"k1 {key} confirm services", AnnualMemberHelp + " " + ServiceHelp + $" After review use “k1 {key} confirm services” or “k1 {key} confirm” for the broader draft.");
+                yield return ($"k1 {key} confirm services{linked}", addition + $" Current California addition {Money(x.AnnualTaxShare)}. " + ServiceHelp + $" After review use “k1 {key} confirm services” or “k1 {key} confirm” for the broader draft.");
             else if (!x.Confirmed)
-                yield return ("k1 " + key + " confirm", (Year == 2025 && x.Form == "1065" && (x.Ordinary > 0 || BasisReviewed(x)) && States.ContainsKey("CA")
-                    ? AnnualMemberHelp + $" Current California addition {Money(x.AnnualTaxShare)}. " : "") +
+                yield return ("k1 " + key + " confirm" + linked, (Year == 2025 && x.Form == "1065" && (x.Ordinary > 0 || BasisReviewed(x)) && States.ContainsKey("CA")
+                    ? addition + $" Current California addition {Money(x.AnnualTaxShare)}. " : "") +
                     (x.Basis == null ? "" : DescribeBasis(x) + " ") + $"Check {x.Form} boxes 1 and 2, separately stated items and SE treatment. Exclude duplicates. After review use “k1 {key} confirm”.");
         }
     }

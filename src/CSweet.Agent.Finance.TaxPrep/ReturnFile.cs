@@ -264,7 +264,7 @@ internal sealed partial class ReturnFile
         const string invalid = "I could not record that answer. Use “questions” for the expected fields. Enter nonnegative USD totals up to 99,999,999.99 with at most two decimals. Keep losses and complex items for separate review.";
         if (field == null) return invalid;
         if (CountKey(field)) return RecordCount(field, value);
-        if (field is "qbi" or "qbi confirm") return QbiHelp;
+        if (field is "qbi" or "qbi linked" or "qbi confirm") return QbiHelp;
         if (field == "add rental" && ValidAlias(value) && !Activities.ContainsKey("rental " + value))
             return ChangeActivity("rental " + value);
         if (field.StartsWith("add ") || field == "upload") return Missing().First().Prompt;

@@ -8,10 +8,10 @@ internal sealed partial class ReturnFile
 {
     // Only the reviewed California operating LLC projection is enabled. A new
     // edition can reuse the consent flow after its K-1 and state lines agree.
-    internal bool CanImportMember => Year == 2025 && !Business;
+    internal bool CanImportMember => !Business && MemberWorkflow.For(Year) != null;
     internal const string ImportHelp = "For an LLC prepared in this private chat, use “k1 north primary preview alpha” with the company alias, primary or spouse, and member alias. Verify the recipient against the final K-1s before importing. Use “k1 cancel” to discard a preview.";
 
-    public sealed record MemberLink(string Member, string Digest, bool Stale = false);
+    public sealed record MemberLink(string Member, string Digest, bool Stale = false, decimal? StatementOrdinary = null);
     public sealed record MemberOffer(string Key, string Member, string Digest, string Code);
     public MemberOffer? PendingMember { get; set; }
 
@@ -24,7 +24,7 @@ internal sealed partial class ReturnFile
 
     private MemberProjection? ProjectMember(string alias)
     {
-        if (!Business || Year != 2025 || Form != "1065" || !RecordsChecked ||
+        if (!Business || MemberWorkflow.For(Year) == null || Form != "1065" || !RecordsChecked ||
             Next() != null || PartnershipTransferIssue() != null) return null;
         var roster = OrderedRoster();
         int index = Array.FindIndex(roster, p => p.Key == alias);
@@ -91,7 +91,7 @@ internal sealed partial class ReturnFile
         Interests[key] = new Interest {
             Form = "1065", Ordinary = allocation.Ordinary, Guaranteed = allocation.Guaranteed,
             Earnings = net, AnnualTaxShare = current.Addition, Prior = prior?.Prior,
-            Link = new(member, digest)
+            Link = new(member, digest, StatementOrdinary: allocation.Statement == null ? null : allocation.Ordinary)
         };
         ResetMemberReview();
         var reply = $"Imported one unconfirmed K-1 for {key}. Verify treatment, basis, QBI and the final K-1s before confirming.";

@@ -16,9 +16,17 @@ To recreate the test image from the [public IRS 2025 blank](https://www.irs.gov/
 4. Choose **Review K-1 import**, check the prepared message and send it. A pending preview holds forms until resolved. The agent checks access and the source again. It saves one unconfirmed entry, including the annual tax addition. Skip manual `caannual` for imported entries. Review activity treatment, loss limits, distributions, self-employment and QBI separately. Repeat for each LLC.
 5. After a business correction, recheck the business, then review and approve a fresh preview. Corrected amounts replace that entry only. If the source is gone, remove the entry with `k1 north primary remove` and enter the verified final amounts manually. Recheck dependent calculations and regenerate all affected downloads. Previously downloaded files stay unchanged.
 
+### Form 8995 from Statements A
+
+For a 2025 return with an imported positive nonpassive Statement A for each participating filer, Finance may offer **Preview from imported Statements A**. Use it only if each filer has at most one qualifying business, the two entries represent different LLCs, none of the rentals enter QBI, and each filer's entire deductible self-employment tax belongs to that activity. Check [Form 8995 instructions](https://www.irs.gov/pub/irs-prior/i8995--2025.pdf#page=2), including prior losses, guaranteed payments and deductions.
+
+Enter a prior business loss as a positive whole amount or zero. Sending `qbi linked 0` proposes one row per imported Statement A in LLC alias order. It excludes service payments from ordinary income and subtracts each filer’s own Schedule SE line 13. Check the amounts, the line 1 order, any other adjustments and the income limit before `qbi confirm`. Supply names and IDs in this same order in the private guide. If a business, loss or adjustment is missing, use the full manual worksheet or prepare separately. Recheck the proposal after edits.
+
+The example assigns $12,000 of ordinary income to each spouse. After subtracting $1,060 for the primary filer and $989 for the spouse, Form 8995 shows $10,940 and $11,011. The proposed deduction is $4,390. The manual and linked harness paths must produce matching official form inputs.
+
 ## Setup
 
-Use TaxPrep 0.41.0 with a Finance client that supports the 2025 edition. The agent includes the reviewed tables and rules. Finance includes PDF templates. Neither needs a folder of public PDFs at runtime. A configured vision provider is required to read a photo. You can also enter amounts manually.
+Use TaxPrep 0.42.0 with a Finance client that supports the 2025 edition. The agent includes the reviewed tables and rules. Finance includes PDF templates. Neither needs a folder of public PDFs at runtime. A configured vision provider is required to read a photo. You can also enter amounts manually.
 
 ## Pick up a guided case
 
@@ -37,7 +45,7 @@ Enter the total images to verify (`jobs 1`, up to 16, or zero for manual totals 
 
 ## Original forms for a limited California wage case
 
-TaxPrep 0.41.0 checks the current case again when generating `form drafts`. The companion option needs 1–16 confirmed 2025 W-2s with matching federal and California wages and a California row per job. It supports single or joint adult full-year residents using standard deductions or the reviewed Schedule A comparison with rounded wages of at least $40,000 and AGI within the California exemption limits. Review additional taxes below and check AMT offline. It uses the ordinary tax computation worksheet starting at $100,000 taxable income. These are product limits. Enter the reviewed `payments` breakdown and use `resident CA standard COUNT` only if its conditions apply. Confirm EIC separately when prompted. The kit supports up to two qualifying children with the same verified federal and California counts. Check every assumption, including residency and health coverage. Keep the full interview and separate schedules for additional income, other states, retirement or disability exceptions, penalties, credits, elections or other complex situations. Check the combined wage amount after rounding once across all confirmed W-2s.
+TaxPrep 0.42.0 checks the current case again when generating `form drafts`. The companion option needs 1–16 confirmed 2025 W-2s with matching federal and California wages and a California row per job. It supports single or joint adult full-year residents using standard deductions or the reviewed Schedule A comparison with rounded wages of at least $40,000 and AGI within the California exemption limits. Review additional taxes below and check AMT offline. It uses the ordinary tax computation worksheet starting at $100,000 taxable income. These are product limits. Enter the reviewed `payments` breakdown and use `resident CA standard COUNT` only if its conditions apply. Confirm EIC separately when prompted. The kit supports up to two qualifying children with the same verified federal and California counts. Check every assumption, including residency and health coverage. Keep the full interview and separate schedules for additional income, other states, retirement or disability exceptions, penalties, credits, elections or other complex situations. Check the combined wage amount after rounding once across all confirmed W-2s.
 
 ### Medicare and investment income for 2025
 
@@ -133,7 +141,7 @@ Check printed checkmarks, especially Schedule E questions A and 27. Review the [
 
 ### California annual LLC tax
 
-Use 2025 forms revision 31 with TaxPrep 0.41.0. Review one LLC at a time. The interview records the payment and the deduction separately. A Form 3522 payment alone never creates an adjustment.
+Use 2025 forms revision 31 with TaxPrep 0.42.0. Review one LLC at a time. The interview records the payment and the deduction separately. A Form 3522 payment alone never creates an adjustment.
 
 1. Check the ledger against [Form 1065 line 14](https://www.irs.gov/pub/irs-prior/i1065--2025.pdf). When line 14 is positive, enter `state CA annualtax 800` only if that deduction includes the full annual tax for this LLC. Enter `state CA annualtax 0` if it includes none. Review partial deductions, prior years, fees, estimates, penalties and different allocations separately. Verify the cash books, the nonzero federal ordinary profit or loss and the fixed interests. Use the fixed loss shares when the federal result is a loss. If the addback creates California profit and the two percentages differ, review the allocation separately. Run `records checked` again.
 2. For $1,000 of federal taxes including that $800, verify $200 of taxes on the [Form 568](https://www.ftb.ca.gov/forms/2025/2025-568-booklet.html) Schedule B expense statement. Check the $800 increase to California ordinary income and the M-1 reconciliation. Book profit and ending capital stay unchanged. With a 60/40 profit split, check $480 and $320 on the respective California K-1s and member statements. Verify line 1 columns (b), (c) and (d), line 18c and the resident answer to question H. Column (e) stays blank for the supported resident individuals.

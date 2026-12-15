@@ -78,8 +78,25 @@ public partial class IntakeTests
                 await Enter($"{key} caannual {entity.Addition}", key + " confirm services");
             }
         }
-        await Enter("sswages 120000", "spousewages 0", "qbi simplified 0 10940 11011", "qbi confirm",
-            "family 2 0", "family earned 146951", "family confirm", "resident CA standard 2",
+        await Enter("sswages 120000", "spousewages 0");
+        if (linkedOcr || importMembers)
+        {
+            var choice = await Say("interview");
+            Assert.EndsWith("Next field · qbi linked", choice);
+            var preview = await Say("qbi linked 0");
+            Assert.Contains("Row 1 · north primary · Statement A 12,000.00 USD less Schedule SE line 13 1,060.00 USD = 10,940.00 USD", preview);
+            Assert.Contains("Row 2 · south spouse · Statement A 12,000.00 USD less Schedule SE line 13 989.00 USD = 11,011.00 USD", preview);
+            Assert.Contains("Proposed deduction 4,390.00 USD", preview);
+            Assert.False(Case("personal-2025").GetProperty("qbi").GetProperty("confirmed").GetBoolean());
+            Assert.DoesNotContain("CA-E/", await Say("official forms"));
+            if (linkedOcr)
+            {
+                await TransferDraft("member-qbi25", choice);
+                await TransferDraft("member-review25", preview);
+            }
+        }
+        else await Enter("qbi simplified 0 10940 11011");
+        await Enter("qbi confirm", "family 2 0", "family earned 146951", "family confirm", "resident CA standard 2",
             "state CA paid 1800", "records checked");
         var home = await Say("official forms");
         Assert.Contains("|annual=480,480", home);

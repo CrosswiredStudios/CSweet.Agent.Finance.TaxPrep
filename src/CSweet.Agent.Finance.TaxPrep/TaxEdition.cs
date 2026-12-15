@@ -107,6 +107,7 @@ internal sealed class TaxEdition
     private readonly PassiveRules? passive;
     internal PassiveRules Passive => passive ?? throw new InvalidOperationException("No passive loss rules for this year.");
     private readonly QbiRules? qbi;
+    internal bool SupportsSimplifiedQbi => qbi != null;
     internal QbiRules Qbi => qbi ?? throw new InvalidOperationException("No simplified QBI rules for this year.");
     private readonly EarnedCreditRules? earnedCredit;
     internal EarnedCreditRules EarnedCredit => earnedCredit ?? throw new InvalidOperationException("No EIC table.");

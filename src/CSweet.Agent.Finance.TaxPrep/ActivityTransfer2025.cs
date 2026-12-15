@@ -29,6 +29,7 @@ internal sealed partial class ReturnFile
             if (!OrdinaryShare(k))
                 return $"Review K-1 {key}. Transfer requires verified positive whole-dollar box 1 income or a reviewed passive box 1 loss using the outside basis worksheet, no rental share and a verified service split for any guaranteed payment. Use “k1 {key} confirm services” only after checking box 4a equals 4c. Nonzero box 14 code A must match the nonpassive share plus service payments. Keep other situations in separate review.";
         }
+        if (MemberAdditionIssue() is { } annualIssue) return annualIssue;
         if (EmploymentTransferIssue() is { } problem) return problem;
         var agi = FederalIncome(null).AGI;
         if (agi < Edition.EarnedCredit.Joint.Max() ||
@@ -49,6 +50,7 @@ internal sealed partial class ReturnFile
             States.Count != 1 || !States.TryGetValue("CA", out var ca) ||
             ca is not { Scope: "nexus", Activity: "llc", Calculation.Status: "llc" } || Locals.Count != 0)
             return "Complete the member interview and checked California LLC calculation for this entity. The transfer covers a single California partnership LLC.";
+        if (AnnualTaxIssue(ca) is { } annualIssue) return annualIssue;
         if (ServicePaymentIssue() is { } issue) return issue;
         if (Amounts.Any(p => p.Value != Dollars(p.Value) || p.Key is not ("receipts" or "returns" or "expenses" or "guaranteed") && p.Value != 0) ||
             Amounts["receipts"] <= Amounts["returns"] || PartnershipResult == 0 ||

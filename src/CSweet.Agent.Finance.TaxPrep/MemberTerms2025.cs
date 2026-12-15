@@ -149,6 +149,7 @@ internal sealed partial class ReturnFile
                 .Where(p => p.Value > 0 && OtherCosts.ContainsKey(p.Key))
                 .OrderBy(p => p.Key, StringComparer.Ordinal)
                 .Select(p => FormattableString.Invariant($"{p.Key}:{p.Value:0}"))));
+        WriteAnnualShares(output, members);
         output.AppendLine();
     }
 }

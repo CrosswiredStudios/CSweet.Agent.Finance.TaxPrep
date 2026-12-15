@@ -38,6 +38,7 @@ internal sealed partial class ReturnFile
         public decimal Rental { get; init; }
         public decimal Guaranteed { get; init; }
         public bool ServicesReviewed { get; set; }
+        public decimal AnnualTaxShare { get; set; }
         public decimal Earnings { get; init; }
         public PriorPassive? Prior { get; set; }
         public decimal? Released { get; set; }
@@ -116,6 +117,14 @@ internal sealed partial class ReturnFile
             var prior = Interests.GetValueOrDefault(key);
             if (w is [_, _, _, "remove"] && prior != null) Interests.Remove(key);
             else if (w[2] == "spouse" && Filing != "joint") return "Spouse entries require confirmed joint filing status.";
+            else if (w.Length > 3 && w[3] == "caannual")
+            {
+                if (Year != 2025 || prior is not { Form: "1065", Ordinary: > 0, Rental: 0 } ||
+                    !States.ContainsKey("CA") || w.Length != 5 || !Amount(w[4], out var add) ||
+                    add != Dollars(add) || add > California.AnnualTax) return AnnualMemberHelp;
+                prior.AnnualTaxShare = add;
+                prior.Confirmed = prior.ServicesReviewed = false;
+            }
             else if (w.Length > 3 && w[3] == "basis" && prior != null)
             {
                 if (SetBasis(w, prior) is { } error) return error;
@@ -172,6 +181,9 @@ internal sealed partial class ReturnFile
             yield return ("deductions", "Itemized costs plus guaranteed payments must equal expenses. Reconcile the breakdown with “deductions” or use “deductions clear” to retain only the total.");
         if (TrackPartners)
         {
+            if (Year == 2025 && Interview != null && States.TryGetValue("CA", out var ca) &&
+                ca is { Scope: "nexus", Activity: "llc", DeductedAnnualTax: null } && DeductionLines.GetValueOrDefault("14") > 0)
+                yield return ("state CA annualtax", AnnualTaxHelp);
             if (MemberEarningsIssue() is { } issue)
                 yield return ("partner se", issue);
             if (StatementIssue() is { } missing)
@@ -206,9 +218,11 @@ internal sealed partial class ReturnFile
             else if (Interview != null && (x.OrdinaryTreatment == "" || x.RentalTreatment == ""))
                 yield return ("k1 " + key + " treatment", $"Review Schedule E Part II for {key}. Use “k1 {key} treatment nonpassive passive” only if those treatments apply to boxes 1 and 2 and all guaranteed payments belong in column k. Empty boxes have no effect.");
             else if (!x.Confirmed && Year == 2025 && ServiceCandidate(x))
-                yield return ($"k1 {key} confirm services", ServiceHelp + $" After review use “k1 {key} confirm services” or “k1 {key} confirm” for the broader draft.");
+                yield return ($"k1 {key} confirm services", AnnualMemberHelp + " " + ServiceHelp + $" After review use “k1 {key} confirm services” or “k1 {key} confirm” for the broader draft.");
             else if (!x.Confirmed)
-                yield return ("k1 " + key + " confirm", (x.Basis == null ? "" : DescribeBasis(x) + " ") + $"Check {x.Form} boxes 1 and 2, separately stated items and SE treatment. Exclude duplicates. After review use “k1 {key} confirm”.");
+                yield return ("k1 " + key + " confirm", (Year == 2025 && x.Form == "1065" && x.Ordinary > 0 && States.ContainsKey("CA")
+                    ? AnnualMemberHelp + $" Current California addition {Money(x.AnnualTaxShare)}. " : "") +
+                    (x.Basis == null ? "" : DescribeBasis(x) + " ") + $"Check {x.Form} boxes 1 and 2, separately stated items and SE treatment. Exclude duplicates. After review use “k1 {key} confirm”.");
         }
     }
 

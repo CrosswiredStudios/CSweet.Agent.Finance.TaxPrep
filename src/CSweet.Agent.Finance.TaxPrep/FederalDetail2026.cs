@@ -83,6 +83,7 @@ internal sealed partial class ReturnFile
                         return DetailHelp("deductions");
                 if (lines.Values.Sum() > 999_999_999.99m) return "Costs exceed the supported range. No change.";
             }
+            if (States.TryGetValue("CA", out var ca)) ca.DeductedAnnualTax = null;
             DeductionLines = lines;
         }
         RecordsChecked = false;

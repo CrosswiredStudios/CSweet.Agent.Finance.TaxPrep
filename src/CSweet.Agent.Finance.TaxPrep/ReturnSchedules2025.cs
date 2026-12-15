@@ -143,6 +143,9 @@ internal sealed partial class ReturnFile
                 .Select(p => p.Value.Guaranteed == 0 ? "0" : FormattableString.Invariant($"{p.Value.Ordinary:0}:{p.Value.Guaranteed:0}"))));
         WritePriorRows(output);
         WriteBasisRows(output);
+        if (AnnualMemberTotal > 0)
+            output.Append("|annual=").Append(string.Join(',', Interests.OrderBy(p => p.Key, StringComparer.Ordinal)
+                .Select(p => p.Value.AnnualTaxShare.ToString("0", CultureInfo.InvariantCulture))));
         output.AppendLine();
     }
 }

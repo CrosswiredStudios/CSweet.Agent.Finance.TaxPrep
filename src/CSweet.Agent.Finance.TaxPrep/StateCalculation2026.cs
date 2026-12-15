@@ -6,7 +6,7 @@ namespace CSweet.Agent.Finance.TaxPrep;
 internal sealed partial class ReturnFile
 {
     internal const string StateCalculationHelp = """
-        For 2025 only, use “resident CA standard COUNT” with the verified count of California dependent exemptions. This confirms full-year residence, federal AGI with no state adjustments, standard deduction, regular personal exemptions, no other credits, taxes or penalties, and full health coverage. Use “resident CA compare COUNT” with the same assumptions except for the standard deduction after confirming the 2025 Schedule A worksheet. Otherwise supply the reviewed amounts below.
+        For 2025 only, use “resident CA standard COUNT” with the verified count of California dependent exemptions. This confirms full-year residence, federal AGI with only recorded California annual tax additions from K-1s, standard deduction, regular personal exemptions, no other credits, taxes or penalties, and full health coverage. Use “resident CA compare COUNT” with the same assumptions except for the standard deduction after confirming the 2025 Schedule A worksheet. Otherwise supply the reviewed amounts below.
         Complete the 2025 or 2026 federal income interview first. For full-year residents whose calculation starts with federal AGI, use “resident CA SUBTRACTIONS ADDITIONS DEDUCTION CREDITS ADDITIONAL” with reviewed state amounts. Enter total allowable deductions, exemption and other nonrefundable credits after limits, and additional taxes excluding California's 1% behavioral health tax. Review conformity, alternate bases and credit limits separately.
         This replaces the state base and credit fields. California also computes regular tax and replaces liability. For other states use the rate comparison and enter reviewed liability with “state XX tax AMOUNT”. Enter withholding, estimates and refundable credits with “state XX paid AMOUNT”.
         For a regular California partnership LLC enter reviewed Schedule IW income with “state CA revenue AMOUNT” then “llctax calculate” only if no other taxes or adjustments apply. Use “resident CA clear” or “llctax clear” to withdraw calculated figures and enter manual amounts.
@@ -105,7 +105,8 @@ internal sealed partial class ReturnFile
             }
             else if (ItemizationReview != null) return "Use “resident CA compare COUNT” to review the larger deduction.";
             dependents = n;
-            w = ["resident", "ca", "0", "0", standard.ToString(CultureInfo.InvariantCulture),
+            if (MemberAdditionIssue() is { } issue) return issue;
+            w = ["resident", "ca", "0", AnnualMemberTotal.ToString(CultureInfo.InvariantCulture), standard.ToString(CultureInfo.InvariantCulture),
                 exemptions.ToString(CultureInfo.InvariantCulture), "0"];
         }
         if (w is ["resident", _, "clear"] or ["llctax", "clear"])
@@ -170,6 +171,9 @@ internal sealed partial class ReturnFile
         if (calc.Status == "llc")
             return s.Scope != "nexus" || s.Activity != "llc" || s.Lines.GetValueOrDefault("revenue") != calc.StartingAmount
                 ? "Recheck California classification and income. Use “llctax calculate” or “llctax clear”." : null;
+        if (code == "CA" && Year == 2025 && calc.StandardDependents != null &&
+            (calc.Additions != AnnualMemberTotal || MemberAdditionIssue() != null))
+            return "California K-1 additions changed. Recheck the member amounts and re-enter “resident CA”.";
         if (calc.StandardDependents != null && (Flags.Intersect(["senior", "blind", "dependent"]).Any() ||
             Family is { Confirmed: false } || calc.Status != Filing ||
             calc.ReviewedChildren != Family?.Children || calc.ReviewedOthers != Family?.Others))

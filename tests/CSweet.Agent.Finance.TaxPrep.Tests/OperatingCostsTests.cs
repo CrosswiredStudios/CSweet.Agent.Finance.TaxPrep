@@ -11,7 +11,7 @@ public partial class IntakeTests
         await Enter("business 2025 north", "interview", "entity partnership", "members 2", "states CA", "state CA nexus",
             "state CA activity llc", "state CA revenue 30000", "llctax calculate", "state CA paid 800",
             "receipts 30000", "returns 0", "cogs 0", "expenses 10000", "other 0", "depreciation 0",
-            "guaranteed 0", costs, "review owners", "partner alpha 12000 0 0", "partner beta 8000 0 0", "records checked");
+            "guaranteed 0", costs, "state CA annualtax 0", "review owners", "partner alpha 12000 0 0", "partner beta 8000 0 0", "records checked");
         var reply = await Say("official forms");
         Assert.Contains("CA-LLC/1 alpha,beta" + evidence, reply);
         Assert.Contains("21=4500", reply);

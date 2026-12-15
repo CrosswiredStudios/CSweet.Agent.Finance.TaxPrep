@@ -119,6 +119,20 @@ public partial class IntakeTests
         await Enter("interest 1","resident CA standard 0","state CA paid 1800","records checked");
         Assert.DoesNotContain("CA-W2/",await Say("official forms"));
         await Enter("bankinterest 70000","bankinterest confirm","resident CA standard 0","records checked");
+        var atThreshold = await Say("official forms");
+        Assert.Contains("CA-W2/", atThreshold);
+        Assert.DoesNotContain("8960 1=", atThreshold);
+        await Enter("bankinterest 71000","bankinterest confirm","resident CA standard 0","records checked");
         Assert.DoesNotContain("CA-W2/",await Say("official forms"));
+        Assert.Contains("Form 8960", await Say("questions"));
+        await Enter("niit 0 0 0 0 0", "records checked");
+        var limited = await Say("official forms");
+        Assert.Contains("CA-W2/", limited);
+        Assert.Contains("15=1000 16=1000 17=38", limited);
+        Assert.Contains("S2 4=0 11=0 12=38 21=38", limited);
+        Assert.DoesNotContain("8959 1=", limited);
+        await TransferDraft("interest-surtax25", limited);
+        await Enter("bankinterest 71001", "bankinterest confirm", "resident CA standard 0", "records checked");
+        Assert.DoesNotContain("CA-W2/", await Say("official forms"));
     }
 }

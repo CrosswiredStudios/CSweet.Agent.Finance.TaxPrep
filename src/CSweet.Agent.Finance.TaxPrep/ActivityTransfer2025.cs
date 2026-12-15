@@ -31,8 +31,7 @@ internal sealed partial class ReturnFile
         }
         if (EmploymentTransferIssue() is { } problem) return problem;
         var agi = FederalIncome(null).AGI;
-        var ceiling = Filing == "joint" ? Edition.Payroll.JointThreshold : Edition.Payroll.Threshold;
-        if (agi < Edition.EarnedCredit.Joint.Max() || agi >= ceiling ||
+        if (agi < Edition.EarnedCredit.Joint.Max() ||
             Qbi.Businesses.Any(n => n != Dollars(n)) || Qbi.PriorLoss != Dollars(Qbi.PriorLoss))
             return "Check wages, whole-dollar QBI, earned income credit and additional taxes. Income outside this transfer range needs separate preparation.";
         if (Qbi.Mode == "simplified" && BeforeQbi() is decimal before)
@@ -86,7 +85,7 @@ internal sealed partial class ReturnFile
         if (Activities.Values.Any(a => a.Costs.GetValueOrDefault("19") > 0))
             output.AppendLine("Describe Schedule E line 19 offline. Use one expense type across all nonzero rows. Itemize multiple categories separately before filing.");
         if (WholeMemberTax)
-            output.AppendLine("Verify each filer’s Schedule SE line 8a, box 14 code A amount, deductible half and adjustments to qualified business income. No optional methods or additional payroll taxes.");
+            output.AppendLine("Verify each filer’s Schedule SE line 8a, box 14 code A amount, deductible half and adjustments to qualified business income. Review Form 8959 for Additional Medicare Tax. Complete optional methods and other payroll taxes separately.");
         var properties = Activities.Keys.Order(StringComparer.Ordinal).Select(k => k.Split(' ')[1]);
         var owners = Interests.Keys.Order(StringComparer.Ordinal).Select(k => k.Replace(' ', ':'));
         output.Append("CA-ROWS/1 ").Append(string.Join(',', properties)).Append('|').Append(string.Join(',', owners))

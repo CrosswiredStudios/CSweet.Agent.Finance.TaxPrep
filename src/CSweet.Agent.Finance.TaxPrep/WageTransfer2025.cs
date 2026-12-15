@@ -69,6 +69,8 @@ internal sealed partial class ReturnFile
                 output.AppendLine("Check W-2 boxes 3, 4 and 7 separately for each spouse in the private Social Security review in Start.html. Check for excess withholding across employers on Schedule 3 line 11. This estimate excludes it. Do not add it to income tax withholding. Resolve any single-employer error with payroll first. Keep employer IDs and payroll details offline.");
             if (Year == 2025)
                 output.AppendLine("Check estimated tax in Start.html even if a refund appears. Have both prior returns and dated payment confirmations ready. Use the private installment review for Form 2210 and FTB 5805. Verify any waivers, special deadlines and required attachments separately. Keep prior-year figures offline.");
+            if (Medicare != null || Investment != null)
+                output.AppendLine("Check Forms 8959 and 8960 against every W-2, both Schedules SE if applicable and the investment income worksheets. Verify Schedule 2 and Form 1040 line 25c separately. The kit recomputes using rounded lines, so the final balance may differ from the estimate.");
             if (Year == 2025 && Family is { Children: > 0 })
                 output.AppendLine("Check each W-2 box 10 and work-related care receipts. Use the private child care review in the current Start.html for Form 2441 and California FTB 3506. Keep provider names, addresses and tax IDs offline. This estimate precedes care credits and minimum tax. If the review is missing, stop and check the agency instructions.");
             if (PropertyCount + Interests.Count > 0)
@@ -90,19 +92,18 @@ internal sealed partial class ReturnFile
                 States: [{Code: "CA", Wages: > 0, Withheld: >= 0}] } || x.Boxes.Wages != x.Boxes.States[0].Wages ||
                 x.Boxes.Withheld + x.Boxes.States[0].Withheld > x.Boxes.Wages))
             return "Confirm each original W-2 and reconcile California wages and withholding. Different state wages require additional review.";
-        decimal wage = Amounts["wages"];
         if (BankIssue() is { } problem) return problem;
         if (Income("interest") != 0 && ReviewedBankInterest == null)
             return "Review taxable interest by payer with “bankinterest” before generating forms.";
-        var threshold = Filing == "joint" ? Edition.Payroll.JointThreshold : Edition.Payroll.Threshold;
-        if (wage > threshold || !activities && (ReturnWages < Edition.Bank.MinimumWages || FederalIncome(null).AGI >= threshold))
-            return "Review wages, investment income, actual Medicare wages and additional taxes.";
+        if (!activities && ReturnWages < Edition.Bank.MinimumWages)
+            return "Review wages and earned income credit outside the transfer range.";
+        if (SurtaxTransferIssue() is { } issue) return issue;
         if (NeedsWorkPay && (WorkPaySource is null or "external" || WorkPayIssue(WorkPaySource) != null))
             return "Review employee tips and overtime with “workpay” or complete Schedule 1-A separately.";
         if (Flags.Any(x => x is not ("none" or "children" or "tips" or "overtime")) ||
-            Medicare != null || Investment != null || Amounts.Any(p => p.Value != 0 && !HasOwnerPay(p.Key)) ||
+            Amounts.Any(p => p.Value != 0 && !HasOwnerPay(p.Key)) ||
             !PaymentsReconcile(state))
-            return "Check wages, verified deductions and payments. Use “payments W2 INFORMATION 0 ESTIMATED EXTENSION” for verified federal totals including confirmed box 4 withholding and “state CA payments ESTIMATES APPLIED EXTENSION” for California amounts beyond box 17. Other withholding, adjustments or credits need separate review.";
+            return "Check wages, verified deductions and payments. Use “payments W2 INFORMATION OTHER ESTIMATED EXTENSION” for verified federal totals including confirmed box 4 withholding and only Form 8959 line 24 in OTHER. Use “state CA payments ESTIMATES APPLIED EXTENSION” for California amounts beyond box 17. Other withholding, adjustments or credits need separate review.";
         if (count != (Family?.Children ?? 0) || count > 2 ||
             Family != null && (Family is not { Confirmed: true, Others: 0, Limit: null } || Family.Earned == null || WageLine(Family.Earned.Value) != ReviewedEarnedIncome(ReturnWages)) ||
             (activities ? EarnedAmount != 0 : ExpectedEic(ReturnWages, count) != EarnedAmount) ||

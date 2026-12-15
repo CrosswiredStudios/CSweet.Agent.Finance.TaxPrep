@@ -144,9 +144,10 @@ internal sealed partial class ReturnFile
         if (!Business && Filing == "") yield return ("filing", "Filing status? Use single, joint, separate, head of household or surviving spouse.");
         foreach (var q in InventoryQuestions()) yield return q;
         foreach (var q in RemainingWorksheets()) yield return q;
+        foreach (var q in RequiredSurtaxReviews()) yield return q;
         if (BankIssue() is { } interestIssue) yield return ("bankinterest", interestIssue);
         if (ReviewedBankInterest is { } bank && (Payments?.Information ?? 0) != bank.Withheld)
-            yield return ("payments", $"Reconcile 1099 withholding to the confirmed box 4 total {Money(bank.Withheld)} using “payments W2 INFORMATION 0 ESTIMATED EXTENSION”.");
+            yield return ("payments", $"Reconcile 1099 withholding to the confirmed box 4 total {Money(bank.Withheld)} using “payments W2 INFORMATION OTHER ESTIMATED EXTENSION”.");
         foreach (var q in Fields())
         {
             if (q.Field == "paid" && Interview != null && !Business && Payments == null)

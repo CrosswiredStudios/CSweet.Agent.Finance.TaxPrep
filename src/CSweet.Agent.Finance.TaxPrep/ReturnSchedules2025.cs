@@ -115,9 +115,6 @@ internal sealed partial class ReturnFile
             if (!Amounts.TryGetValue(key, out var wages) || wages != Dollars(wages) || Earnings(profit) == 0)
                 return $"Review {person} Schedule SE. Use whole-dollar Social Security wages. Earnings below the regular filing threshold need separate preparation.";
         }
-        decimal threshold = Filing == "joint" ? Edition.Payroll.JointThreshold : Edition.Payroll.Threshold;
-        if (Income("wages") + Earnings(PrimaryProfit) + Earnings(SpouseProfit) > threshold)
-            return "Review Form 8959 and actual Medicare wages separately.";
         return null;
     }
 

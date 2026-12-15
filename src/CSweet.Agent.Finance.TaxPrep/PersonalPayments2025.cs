@@ -33,7 +33,8 @@ internal sealed partial class ReturnFile
     }
 
     private bool PaymentsReconcile(StateSheet sheet) =>
-        Payments is { Other: 0 } p && p.Information == (ReviewedBankInterest?.Withheld ?? 0) && !PaymentReviewPending && p.Total == Amounts["paid"] &&
+        Payments is { } p && p.Other == (Medicare == null ? 0 : AdditionalWithholding(Medicare)) &&
+        p.Information == (ReviewedBankInterest?.Withheld ?? 0) && !PaymentReviewPending && p.Total == Amounts["paid"] &&
         p.Wages == ConfirmedW2.Sum(w => w.Boxes.Withheld) &&
         !sheet.WageReviewPending && sheet.Lines["paid"] ==
             ConfirmedW2.Sum(w => w.Boxes.States[0].Withheld!.Value) + (sheet.Payments540?.Total ?? 0);

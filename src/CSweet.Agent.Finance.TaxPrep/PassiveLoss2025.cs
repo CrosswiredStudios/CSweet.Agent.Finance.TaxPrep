@@ -14,15 +14,17 @@ internal sealed partial class ReturnFile
         public bool IsRental => Rental(Key);
         public decimal Loss => Math.Max(0, -Current) + Prior;
         public decimal StateLoss => Math.Max(0, -StateCurrent) + StatePrior;
-        public decimal OverallLoss => Math.Max(0, Prior - Current);
     }
     private sealed record LossPlan(string Stamp, decimal ModifiedIncome, decimal PassiveGains,
         decimal Special, PassiveRow[] Rows, decimal Annual, decimal StateSpecial, decimal NetAddition);
 
-    private const string SeparateLossReview = "Check the 2025 Form 8582 calculation separately. This worksheet needs a single or joint guided return with confirmed W-2s, completed direct residential rentals and final ordinary partnership income or reviewed passive box 1 losses. Use whole dollars, classify each K-1 and exclude personal use, unsupported assets and unallocated improvements. Use continuing Schedule E carryovers. Review differing balances for full-year California residents. Use “passive manual” to clear a previous calculation, then enter reviewed losses by property.";
+    private const string SeparateLossReview = "Check the 2025 Form 8582 calculation separately. This worksheet needs a single or joint guided return with confirmed W-2s, completed direct residential rentals and final ordinary partnership income or reviewed passive box 1 losses. Use whole dollars, classify each K-1 and exclude personal use, unsupported assets and unallocated improvements. Use continuing Schedule E carryovers. Check available rows on Parts VII and VIII of both loss forms before proceeding. Review differing balances for full-year California residents. Use “passive manual” to clear a previous calculation, then enter reviewed losses by property.";
 
-    private LossPlan? PlanLosses()
+    private LossPlan? PlanLosses() => PlanLosses(out _);
+
+    private LossPlan? PlanLosses(out string? capacityIssue)
     {
+        capacityIssue = null;
         if (Year != 2025 || Business || Filing is not ("single" or "joint") || HasTrade || PendingW2 != null ||
             WageMismatch || ConfirmedW2.Count == 0 || Interview is not { } plan || plan.Jobs != ConfirmedW2.Count ||
             plan.Properties != PropertyCount || plan.Shares != Interests.Count || PropertyCount > 3 || Interests.Count > 4 ||
@@ -42,8 +44,7 @@ internal sealed partial class ReturnFile
                 .Select(p => new PassiveRow("k1 " + p.Key, p.Value.PassiveCurrent, p.Value.Prior?.Federal ?? 0, p.Value.Prior?.California ?? 0, p.Value.StatePassiveCurrent)))
             .ToArray();
         var losses = rows.Where(row => row.Loss > 0 || row.StateLoss > 0).ToArray();
-        if (losses.Length == 0 || losses.Any(r => r.Loss > 99999999 || r.StateLoss > 99999999) ||
-            losses.Count(r => r.OverallLoss > 0) > 3) return null;
+        if (losses.Length == 0 || losses.Any(r => r.Loss > 99999999 || r.StateLoss > 99999999)) return null;
         decimal active = shares.Where(p => p.Value.OrdinaryTreatment == "nonpassive").Sum(p => p.Value.Ordinary + p.Value.Guaranteed);
         var rules = Edition.Passive;
         var limits = new RentalAllowance(rules.Ceiling, rules.Maximum, rules.Rate);
@@ -57,8 +58,10 @@ internal sealed partial class ReturnFile
         var annual = AnnualMemberTotal;
         var stateRows = rows.Select(r => new PassiveAmount(r.IsRental, r.StateCurrent +
             (r.IsRental ? 0 : Interests[r.Key[3..]].AnnualTaxShare), r.StatePrior)).ToArray();
-        if (stateRows.Count(r => r.OverallLoss > 0) > 3) return null;
         var ca = annual == 0 && !DifferentPrior && !DifferentBasis ? us : PassiveLoss.Calculate(limits, modified, stateRows);
+        capacityIssue = AllocationIssue("Federal Form 8582", federal, us) ??
+            AllocationIssue("California Form 3801", stateRows, ca);
+        if (capacityIssue != null) return null;
         var net = annual - (ca.Allowed - us.Allowed);
         var stamp = JsonSerializer.SerializeToUtf8Bytes(new
         {
@@ -83,6 +86,17 @@ internal sealed partial class ReturnFile
             allocations, annual, ca.Special, net);
     }
 
+    // Parts VII and VIII need no rows when there is no suspension. If Part VI
+    // fully covers the rental losses, only the other activities continue.
+    private static string? AllocationIssue(string form, PassiveAmount[] rows, PassiveResult result)
+    {
+        if (result.Suspended == 0) return null;
+        bool rentalsCovered = result.Special == rows.Where(r => r.ActiveRental).Sum(r => r.OverallLoss);
+        int needed = rows.Count(r => r.OverallLoss > 0 && (!r.ActiveRental || !rentalsCovered));
+        return needed <= PassiveAllocationRows2025 ? null :
+            $"{form} needs {needed} rows in Parts VII and VIII. This kit supports {PassiveAllocationRows2025}. Keep all activities and prepare the overflow separately. Do not remove or combine losses to fit.";
+    }
+
     private static bool OrdinaryShare(Interest k)
     {
         if (!k.Confirmed) return false;
@@ -95,7 +109,7 @@ internal sealed partial class ReturnFile
     private bool Applied(LossPlan plan) => PassiveReview == plan.Stamp &&
         plan.Rows.All(x => (x.IsRental ? Activities[x.Key].AllowedLoss : Interests[x.Key[3..]].Released) == x.Allowed);
 
-    internal string PassivePreview() => PriorIssue() ?? (PlanLosses() is { } p ? LossSummary(p) : SeparateLossReview + " " + PriorHelp);
+    internal string PassivePreview() => PriorIssue() ?? (PlanLosses(out var issue) is { } p ? LossSummary(p) : issue ?? SeparateLossReview + " " + PriorHelp);
 
     private static string LossSummary(LossPlan plan)
     {
@@ -137,7 +151,7 @@ internal sealed partial class ReturnFile
         else
         {
             if (PriorIssue() is { } issue) return issue;
-            if (PlanLosses() is not { } plan) return SeparateLossReview;
+            if (PlanLosses(out var capacity) is not { } plan) return capacity ?? SeparateLossReview;
             if (command != "passive confirm " + plan.Stamp[..12].ToLowerInvariant())
                 return "Review the current amounts before confirming.\n" + LossSummary(plan);
             if (Applied(plan)) return "This calculation was already applied. Review each rental and any suspended losses.";

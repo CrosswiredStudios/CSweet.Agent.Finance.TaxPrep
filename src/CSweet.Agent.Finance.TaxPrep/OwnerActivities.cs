@@ -77,13 +77,13 @@ internal sealed partial class ReturnFile
     private IEnumerable<(string Key, string Prompt)> ActivityQuestions()
     {
         if (PriorIssue() is { } issue) yield return ("prior review", issue + " " + PriorHelp);
-        var plan = PlanLosses();
+        var plan = PlanLosses(out var capacity);
         bool propose = plan != null && !Applied(plan) &&
             (HasPriorPassive || HasPartnerLoss || PassiveReview != null || plan.Rows.Any(r => r.IsRental && Activities[r.Key].AllowedLoss == null));
         if (propose)
             yield return ("passive confirm " + plan!.Stamp[..12].ToLowerInvariant(), LossSummary(plan));
         else if ((HasPriorPassive || HasPartnerLoss) && plan == null && PriorIssue() == null)
-            yield return ("prior review", "Finish the W-2, rental and K-1 reviews for the 2025 calculation. Check up to three overall loss activities. " + PriorHelp);
+            yield return ("prior review", capacity ?? "Finish the W-2, rental and K-1 reviews for the 2025 calculation. " + PriorHelp);
         else if (PassiveReview != null && plan == null)
             yield return ("passive manual", "The earlier loss calculation no longer applies. Correct the inputs or clear it with “passive manual” and review each property again.");
         foreach (var (key, sheet) in Activities)

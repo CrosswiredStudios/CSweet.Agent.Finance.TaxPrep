@@ -19,6 +19,8 @@ public partial class IntakeTests
         await Enter("state CA annualtax 800", "records checked");
         var reply = await Say("official forms");
         Assert.Contains("|annual=480,320", reply);
+        Assert.Contains("Box 20 code AJ · Check gross income 30,000.00 USD and deductions 10,000.00 USD", reply);
+        Assert.Contains("Schedule K line 20c totals", reply);
         Assert.Contains("principal activity codes separately for Form 1065 and Form 568", reply);
         Assert.Contains("CA member alpha · addition 480.00 USD", reply);
         Assert.Contains("CA member beta · addition 320.00 USD", reply);

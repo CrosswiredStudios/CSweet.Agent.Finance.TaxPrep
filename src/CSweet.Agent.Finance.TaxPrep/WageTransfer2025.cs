@@ -49,6 +49,8 @@ internal sealed partial class ReturnFile
         {
             output.AppendLine($"Check Form 1065, California Form 568 and both sets of K-1s for {Partners.Count} members. Keep each member’s copies separate. Never distribute the whole ZIP.");
             WriteLlcPaymentReview(output);
+            if (Year == 2025)
+                output.AppendLine($"Box 20 code AJ · Check gross income {Money(TradeGrossIncome)} and deductions {Money(TradeDeductions)} against Form 1065 lines 8 and 22. Review each member’s allocation in the offline guide. Attach the Schedule K line 20c totals and each partner’s own statement even for a profitable business. Do not substitute box 14C or California receipts.");
             if (Income("guaranteed") > 0)
                 output.AppendLine($"Check deductible service payments of {Money(Income("guaranteed"))} once in expenses and separately on Schedule K and each K-1. Reconcile Schedule M-1 and both M-2 schedules. Exclude these payments from distributions, tax capital and Statement A.");
             output.AppendLine("Check Schedule K line 16b separately from Schedule B. Review the K-2 filing exception, standing requests and each partner’s K-3 notice in Start.html. If a partner requested information, review the required schedules and response date separately. No notices are sent.");

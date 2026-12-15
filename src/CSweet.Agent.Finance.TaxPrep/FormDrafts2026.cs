@@ -79,14 +79,17 @@ internal sealed partial class ReturnFile
         return output.Append($"End of review · {Label} · {States.Count.ToString(CultureInfo.InvariantCulture)} state worksheets").ToString();
     }
 
+    private decimal TradeGrossIncome => Income("receipts") - Income("returns") - Income("cogs") + Income("other");
+    private decimal TradeDeductions => Income("expenses") + Income("depreciation");
+
     private void PartnershipForms(ReviewForms forms)
     {
         decimal N(string field) => Amounts[field];
         var balance = N("receipts") - N("returns");
         var gross = balance - N("cogs");
         List<(string, decimal?)> entries = [("1a", N("receipts")), ("1b", N("returns")), ("1c", balance),
-            ("2", N("cogs")), ("3", gross), ("7", N("other")), ("8", gross + N("other")),
-            ("10", N("guaranteed")), ("16c", N("depreciation")), ("22", N("expenses") + N("depreciation")),
+            ("2", N("cogs")), ("3", gross), ("7", N("other")), ("8", TradeGrossIncome),
+            ("10", N("guaranteed")), ("16c", N("depreciation")), ("22", TradeDeductions),
             ("23", PartnershipResult), ("K1", PartnershipResult), ("K4c", N("guaranteed"))];
         if (DeductionLines.Count == 0)
             forms.Notes.AppendLine($"Form 1065 · allocate {Money(N("expenses") - N("guaranteed"))} of remaining costs with “deductions”.");

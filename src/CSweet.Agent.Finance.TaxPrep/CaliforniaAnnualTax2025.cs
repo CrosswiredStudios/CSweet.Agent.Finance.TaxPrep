@@ -39,11 +39,8 @@ internal sealed partial class ReturnFile
         if (tax == 0) return new decimal[members.Length];
         // Allocate the residual whole dollars to the largest fractions, breaking ties
         // by the roster's ordinal alias order. The filer checks the actual shares.
-        var exact = members.Select(p => tax * (PartnershipResult < 0 ? p.Value.Terms!.Loss : p.Value.Terms!.Profit) / 100m).ToArray();
-        var shares = exact.Select(decimal.Floor).ToArray();
-        foreach (var i in Enumerable.Range(0, shares.Length).OrderByDescending(i => exact[i] - shares[i])
-            .ThenBy(i => i).Take((int)(tax - shares.Sum()))) shares[i]++;
-        return shares;
+        return AgreementSplit.Dollars(tax, members.Select(p =>
+            PartnershipResult < 0 ? p.Value.Terms!.Loss : p.Value.Terms!.Profit).ToArray());
     }
 
     private void WriteAnnualShares(StringBuilder output, KeyValuePair<string, Allocation>[] members)

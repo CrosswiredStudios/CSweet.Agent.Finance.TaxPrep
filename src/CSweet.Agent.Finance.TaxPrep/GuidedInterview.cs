@@ -63,10 +63,17 @@ internal sealed partial class ReturnFile
         if (Business)
         {
             if (Form != "1065") yield break;
+            if (PendingSplit is { } offer)
+            {
+                yield return SplitQuestion(offer);
+                yield break;
+            }
             if (plan.Members == null || plan.Members < Partners.Count)
                 yield return ("members", $"How many members need a K-1 from this partnership? Include every member. Use “members 2” for two. Already entered {Partners.Count}.");
-            else if (plan.Members > Partners.Count)
-                yield return ("add partner", $"Enter member {Partners.Count + 1} of {plan.Members} using a new alias. Use “partner” for instructions. Review the allocation against the partnership agreement.");
+            // A fixed-share proposal requires the operating result first.
+            else if (plan.Members > Partners.Count && (!CanSplit || Partners.Count > 0 ||
+                Fields().All(f => Amounts.ContainsKey(f.Field))))
+                yield return ("add partner", (CanSplit && Partners.Count == 0 ? SplitHelp + " " : "") + $"Enter member {Partners.Count + 1} of {plan.Members} using a new alias. Use “partner” for instructions. Review the allocation against the partnership agreement.");
             yield break;
         }
         if (plan.Jobs == null || plan.Jobs < ConfirmedW2.Count)

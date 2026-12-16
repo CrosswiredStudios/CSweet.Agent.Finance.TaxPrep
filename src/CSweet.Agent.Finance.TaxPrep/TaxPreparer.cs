@@ -7,7 +7,7 @@ namespace CSweet.Agent.Finance.TaxPrep;
 public sealed partial class TaxPreparer : CSweetAgentBase
 {
     public override string AgentId => "com.csweet.finance.tax-prep";
-    public override string Version => "0.47.0";
+    public override string Version => "0.48.0";
     private const string Help = "For a prior return start with “personal 2025” or “business 2025”. Start with “personal 2026” or “business 2026”. Include the tax year. Use “status”, “questions”, “savings”, “draft”, “sources” or “help”. Keep SSNs, EINs, credentials, addresses and bank numbers out of chat.";
     private const string Commands = """
         Answer one question at a time or use the field names from “questions”. Repeat a field to correct it. Enter 0 only when verified.
@@ -143,7 +143,7 @@ public sealed partial class TaxPreparer : CSweetAgentBase
         }
         var start = Regex.Match(text, @"\b(personal|individual|business|company)\b");
         var year = Regex.Match(text, @"\b20[0-9]{2}\b");
-        bool opening = !scoped.Success && start.Success && year.Success && !Regex.IsMatch(text, @"^(fetch|refresh|latest|lookup|research|local|state|rental|trade|family|k1|partner) ");
+        bool opening = !scoped.Success && start.Success && year.Success && !Regex.IsMatch(text, @"^(fetch|refresh|latest|lookup|research|local|state|rental|trade|family|k1|partner|allocation) ");
         if (opening || scoped.Success)
         {
             if (scoped.Success && start.Success && year.Success) return Help;
@@ -193,6 +193,13 @@ public sealed partial class TaxPreparer : CSweetAgentBase
         {
             file.Interview.Active = false;
             result = "Guided view closed. Your answers and checklist are saved. Send “interview” to resume.\n" + file.Status();
+        }
+        else if (text == "allocation" || text.StartsWith("allocation ", StringComparison.Ordinal))
+        {
+            if (!file.Guided) return "Open the partnership interview to calculate or review fixed shares.";
+            if (file.ReviewSplit(text, turn) is { } error) return error;
+            result = file.InterviewStep(text == "allocation cancel" ? "Allocation preview cleared. Recorded members are unchanged." :
+                file.PendingSplit == null ? file.OrganizerStatus() : null);
         }
         else if (text == "k1 cancel" && file.CanImportMember)
         {

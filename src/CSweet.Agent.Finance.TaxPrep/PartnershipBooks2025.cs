@@ -15,7 +15,7 @@ internal sealed partial class ReturnFile
     private const string BooksHelp = "Use “balance cash OPEN END NET SHORT_OPEN SHORT_END LONG_OPEN LONG_END” from the books, or “balance clear”. Enter whole dollars for cash, signed book income or loss and third-party recourse notes due in less than one year and in one year or more. Cash must be the only asset. Use only matching book, federal and California amounts with cash contributions. Check Schedule M-3, prior closing balances and filing exceptions separately.";
     private const string ClosingHelp = "Use “partner alpha closing CODE DEEMED CLASS” after capital and terms. For box 19 cash withdrawals use A for no services or F for qualifying partner services. Use none for no cash. Verify the separate section 752(b) code D amount from transactions, including zero. For the individual net income analysis enter active or passive after reviewing the LLC rules. Exclude property, securities, service fees, multiple debt shifts and partner-level basis exceptions. Use “partner alpha closing clear” to remove the review.";
 
-    private bool ReviewingBooks => Year == 2025 && (Books != null || Partners.Values.Any(x => x.Closing != null));
+    private bool ReviewingBooks => Year == 2025 && (FixedRoster || Books != null || Partners.Values.Any(x => x.Closing != null));
 
     private string? AnswerBalance(string text)
     {

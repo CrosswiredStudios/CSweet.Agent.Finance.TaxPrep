@@ -56,12 +56,17 @@ public partial class IntakeTests
                 "state CA nexus", "state CA activity llc", "state CA revenue 30000", "llctax calculate",
                 "state CA paid 800", "receipts 30000", "returns 0", "cogs 0", "expenses 10000", "other 0",
                 "depreciation 0", "guaranteed 0", "deductions 13=9000 14=1000", "state CA annualtax 800",
-                "review owners", "partner alpha 12000 0", "partner beta 8000 0 0",
-                "partner alpha se 12000 18000", "partner beta se 8000 12000",
-                "partner alpha statement ordinary 0 0", "partner beta statement ordinary 0 0",
-                "partner alpha capital 6000 1200 12000 0 3600", "partner beta capital 4000 800 8000 0 2400",
-                "partner alpha terms 60 60 60 0 0 0 0 600 480", "partner beta terms 40 40 40 0 0 0 0 400 320",
-                "partner alpha closing a 120 active", "partner beta closing a 80 passive",
+                "review owners");
+            var step = await Say("interview");
+            Assert.EndsWith("Next field · add partner", step);
+            var split = await Say(FixedRows);
+            var action = SplitAction(split);
+            if (alias == "north")
+            {
+                await TransferDraft("split-start25", step);
+                await TransferDraft("split-preview25", split);
+            }
+            await Enter(action, "partner alpha closing a 120 active", "partner beta closing a 80 passive",
                 "balance cash 11000 26800 20000 400 300 600 500", "records checked");
             var business = await Say("official forms");
             Assert.Contains("K1 1=12000 4c=0 4a=0 4b=0", business);

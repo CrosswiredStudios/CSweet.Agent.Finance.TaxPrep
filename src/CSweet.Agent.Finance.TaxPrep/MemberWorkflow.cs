@@ -8,7 +8,8 @@ namespace CSweet.Agent.Finance.TaxPrep;
 
 internal sealed record RentalQbiRules(string Method, int RentalLimit, int RowLimit, string Instructions);
 
-internal sealed record MemberWorkflow(int Year, int RulesRevision, string Projection, string? Qbi, RentalQbiRules? RentalQbi = null)
+internal sealed record MemberWorkflow(int Year, int RulesRevision, string Projection, string? Qbi, RentalQbiRules? RentalQbi = null,
+    string? Agreement = null)
 {
     private static readonly Lazy<FrozenDictionary<int, MemberWorkflow>> Approved = new(() =>
     {
@@ -29,6 +30,7 @@ internal sealed record MemberWorkflow(int Year, int RulesRevision, string Projec
             if (row == null || !TaxEdition.Years.Contains(row.Year) ||
                 row.RulesRevision != TaxEdition.For(row.Year).Revision ||
                 !TaxEdition.For(row.Year).SupportsSimplifiedQbi ||
+                row.Agreement is not (null or "fixed-cash-full-se") ||
                 row.Projection != "ca-ordinary-1065" || row.Qbi is not (null or "single-business-per-filer" or "gross-income-by-filer") ||
                 row.RentalQbi is { } rental && (rental.Method != "direct-162-current-year" ||
                     rental.RentalLimit is < 1 or > 3 || rental.RowLimit is < 1 or > 5 ||

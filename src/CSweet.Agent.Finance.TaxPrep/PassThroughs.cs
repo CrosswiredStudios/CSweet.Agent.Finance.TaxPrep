@@ -84,6 +84,7 @@ internal sealed partial class ReturnFile
         if (w[0] == "partner")
         {
             if (!Business || Form != "1065") return PartnerHelp;
+            if (PendingSplit != null) return "Use “allocation cancel” to discard the preview before entering members manually.";
             if (w[2] == "closing") return AnswerClosing(w);
             if (w[2] == "statement") return SetStatement(w);
             if (w[2] == "se") return SetMemberEarnings(w);
@@ -91,6 +92,7 @@ internal sealed partial class ReturnFile
             if (w is [_, _, "remove"])
             {
                 if (!Partners.Remove(w[1])) return PartnerHelp;
+                if (Partners.Count == 0) FixedRoster = false;
             }
             else if (w.Length == 8 && w[2] == "capital" && Partners.TryGetValue(w[1], out var member) &&
                 PartnershipAmount(w[3], out var start, true) && PartnershipAmount(w[4], out var contributions) &&

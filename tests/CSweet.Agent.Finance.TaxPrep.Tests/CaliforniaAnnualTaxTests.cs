@@ -194,6 +194,8 @@ public partial class IntakeTests
             "state CA paid 1800", "records checked");
         var home = await Say("official forms");
         Assert.Contains("|annual=480,480", home);
+        if (linked || importMembers)
+            Assert.Contains("|qbiMembers=north:primary,south:spouse", home);
         Assert.Contains("federal=171951 sub=0 add=960 agi=172911", home);
         Assert.Contains("11b=171951", home);
         return home;
@@ -228,7 +230,7 @@ public partial class IntakeTests
     public async Task CaliforniaAnnualTax2025TwoLlcAdjustmentsReachOnlyTheResidentReturn()
     {
         var home = await AnnualTaxHousehold();
-        await TransferDraft("annual-household25", home);
+        Assert.DoesNotContain("|qbiMembers=", home);
         await Enter("k1 north primary caannual 0");
         Assert.DoesNotContain("CA-E/", await Say("official forms"));
         await Enter("k1 north primary confirm services", "qbi simplified 0 10940 11011", "qbi confirm",

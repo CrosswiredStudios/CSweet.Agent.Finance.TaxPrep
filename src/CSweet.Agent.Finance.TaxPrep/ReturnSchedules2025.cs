@@ -154,6 +154,10 @@ internal sealed partial class ReturnFile
         if (Qbi is { AllocationReview: not null, MemberKeys: { } keys })
             output.Append("|qbiGross=").Append(string.Join(',', keys.Select(key =>
                 key.Replace(' ', ':') + ":" + Interests[key].Link!.CodeC!.Value.ToString(CultureInfo.InvariantCulture))));
+        // Preserve the user's Statement A order even when each filer owns
+        // just one business. A matching manual total cannot establish a link.
+        else if (Qbi is { Confirmed: true, RentalChoices: null, MemberKeys: { Length: > 0 } linked })
+            output.Append("|qbiMembers=").Append(string.Join(',', linked.Select(key => key.Replace(' ', ':'))));
         if (Qbi?.RentalChoices is { } choices)
             output.Append("|qbiRent=").Append(string.Join(',', choices));
         output.AppendLine();

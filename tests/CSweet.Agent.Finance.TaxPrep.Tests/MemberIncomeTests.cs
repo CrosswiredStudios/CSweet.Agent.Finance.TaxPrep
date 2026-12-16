@@ -94,6 +94,8 @@ public partial class IntakeTests
         var initial = await AnnualTaxHousehold(importMembers: true);
         Assert.Contains("8995 B1=10940 B2=11011 2=21951", initial);
         Assert.Contains("13a=4390", initial);
+        Assert.DoesNotContain("|qbiGross=", initial);
+        await TransferDraft("annual-household25", initial);
         var writes = Saved.Count();
         Assert.Contains("cannot supply", await Say("qbi linked 0.25"));
         Assert.Equal(writes, Saved.Count());

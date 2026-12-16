@@ -58,7 +58,7 @@ public partial class IntakeTests
         Assert.StartsWith("# 2026 form drafts · business 2026 north", result);
         Assert.Contains("8=35000 10=500 16c=3000 22=15000 23=20000 K1=20000 K4c=500", result);
         Assert.Contains("combined 800.00 USD", result);
-        Assert.Contains("K1 1=12000 4c=500\nK1 1=8000 4c=0", result.ReplaceLineEndings("\n"));
+        Assert.Contains("K1 1=12000 4c=500\nK1 1=8000 4c=0 4a=0 4b=0", result.ReplaceLineEndings("\n"));
         Assert.DoesNotContain("CSWEET-2026", await Say("[business 2026 south] form drafts"));
         await TransferDraft("partnership", result);
         await Enter("[business 2026 north] state CA revenue 250000", "records checked");

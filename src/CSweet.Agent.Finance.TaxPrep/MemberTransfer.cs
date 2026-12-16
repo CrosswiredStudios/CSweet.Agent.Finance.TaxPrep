@@ -78,6 +78,9 @@ internal sealed partial class ReturnFile
             var action = $"k1 {key} import {member} {nonce}";
             var note = $"Preview only · {Year} · LLC {company} · member {member} → {recipient}\n" +
                 $"Form 1065 K-1 · box 1 {Money(allocation.Ordinary)} · box 2 zero · service payments 4a/4c {Money(allocation.Guaranteed)} · 14A {Money(net)} · 14C {Money(gross)}\n" +
+                (allocation.Guaranteed == 0 && allocation.Ordinary > 0 && net == allocation.Ordinary
+                    ? "Check boxes 4a, 4b and 4c are blank or zero. Box 14A repeats the ordinary share for self-employment review. Do not add it to box 1.\n"
+                    : "") +
                 $"California K-1 · line 1(c) annual tax adjustment {Money(current.Addition)} · line 1(d) {Money(allocation.Ordinary + current.Addition)}\n" +
                 (allocation.Statement == null ? "Verify QBI separately. " : $"Statement A · ordinary {Money(allocation.Ordinary)} before partner adjustments. ") +
                 (prior == null ? "This creates one unconfirmed entry. " : "This replaces the earlier entry and resets its loss and activity review. ") +

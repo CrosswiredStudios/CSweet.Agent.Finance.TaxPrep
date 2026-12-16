@@ -35,6 +35,64 @@ public partial class IntakeTests
         return (reply, reply.Split("|annual=")[1].Split(',')[0]);
     }
 
+    private async Task StartTwoRentalHousehold(bool scan)
+    {
+        await Photo2025(120000, 16500, scan);
+        await Enter("interview", "jobs 1", "properties 2", "k1s 2");
+        foreach (var name in new[] { "birch", "loft" })
+        {
+            await Property(name);
+            await Enter($"rental {name} improvements 0", $"rental {name} costs 9=600 16=1200 17=200",
+                $"rental {name} building 330000 2025 7", $"rental {name} rented 180", $"rental {name} confirm");
+        }
+    }
+
+    [Fact]
+    public async Task MemberImport2025OrdinarySharesReachBothSpousesWithoutGuaranteedPayments()
+    {
+        foreach (string alias in new[] { "north", "south" })
+        {
+            await Enter($"business 2025 {alias}", "interview", "entity partnership", "members 2", "states CA",
+                "state CA nexus", "state CA activity llc", "state CA revenue 30000", "llctax calculate",
+                "state CA paid 800", "receipts 30000", "returns 0", "cogs 0", "expenses 10000", "other 0",
+                "depreciation 0", "guaranteed 0", "deductions 13=9000 14=1000", "state CA annualtax 800",
+                "review owners", "partner alpha 12000 0", "partner beta 8000 0 0",
+                "partner alpha se 12000 18000", "partner beta se 8000 12000",
+                "partner alpha statement ordinary 0 0", "partner beta statement ordinary 0 0",
+                "partner alpha capital 6000 1200 12000 0 3600", "partner beta capital 4000 800 8000 0 2400",
+                "partner alpha terms 60 60 60 0 0 0 0 600 480", "partner beta terms 40 40 40 0 0 0 0 400 320",
+                "partner alpha closing a 120 active", "partner beta closing a 80 passive",
+                "balance cash 11000 26800 20000 400 300 600 500", "records checked");
+            var business = await Say("official forms");
+            Assert.Contains("K1 1=12000 4c=0 4a=0 4b=0", business);
+            Assert.Contains("|se=12000:18000,8000:12000", business);
+            Assert.Contains("|annual=480,320", business);
+            await TransferDraft($"ordinary-{alias}25", business);
+        }
+        await StartTwoRentalHousehold(!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(LinkedOcrVariable)));
+        foreach (var (alias, owner) in new[] { ("north", "primary"), ("south", "spouse") })
+        {
+            var key = $"k1 {alias} {owner}";
+            Assert.Contains("Do not add it to box 1", await Say(key + " preview alpha"));
+            await Enter(await PreviewMember(alias, owner, "alpha"), key + " treatment nonpassive passive", key + " confirm");
+            var saved = PersonalShares.GetProperty(alias + " " + owner);
+            Assert.True(saved.GetProperty("confirmed").GetBoolean());
+            Assert.Equal(0, saved.GetProperty("guaranteed").GetDecimal());
+            Assert.Equal(12000, saved.GetProperty("ordinary").GetDecimal());
+            Assert.Equal(12000, saved.GetProperty("earnings").GetDecimal());
+        }
+        await Enter("sswages 120000", "spousewages 0");
+        var proposal = await Say("qbi rentals 0 birch:162 loft:162");
+        await Enter(RentalConfirmation(proposal), "family 2 0", "family earned 142304", "family confirm",
+            "resident CA standard 2", "state CA paid 1800", "records checked");
+        var home = await Say("official forms");
+        Assert.Contains("|earn=12000,12000|annual=480,480", home);
+        Assert.DoesNotContain("|services=", home);
+        Assert.Contains("8995 B1=11152 B2=11152 B3=12500 B4=12500", home);
+        Assert.Contains("federal=167304 sub=0 add=960 agi=168264", home);
+        await TransferDraft("ordinary25", home);
+    }
+
     private async Task<string> AnnualTaxHousehold(bool linkedOcr = false, bool importMembers = false)
     {
         var north = await AnnualTaxCase("north", 3000);
@@ -48,14 +106,7 @@ public partial class IntakeTests
         // fixture for member corrections and allocations on Windows runs.
         bool scan = linkedOcr || importMembers &&
             !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(LinkedOcrVariable));
-        await Photo2025(120000, 16500, scan);
-        await Enter("interview", "jobs 1", "properties 2", "k1s 2");
-        foreach (var name in new[] { "birch", "loft" })
-        {
-            await Property(name);
-            await Enter($"rental {name} improvements 0", $"rental {name} costs 9=600 16=1200 17=200",
-                $"rental {name} building 330000 2025 7", $"rental {name} rented 180", $"rental {name} confirm");
-        }
+        await StartTwoRentalHousehold(scan);
         foreach (var (alias, owner, entity) in new[] { ("north","primary",north), ("south","spouse",south) })
         {
             var fields = entity.Entity.Split('\n').First(l => l.StartsWith("K1 1=")).Trim().Split(' ').Skip(1)

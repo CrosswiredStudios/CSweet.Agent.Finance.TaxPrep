@@ -114,8 +114,11 @@ internal sealed partial class ReturnFile
         {
             forms.Notes.AppendLine($"K-1 copy {++index} · {alias}");
             var c = share.Capital;
+            // Both components are nonnegative. A confirmed zero total settles
+            // both boxes even on a saved entry made without a separate split.
+            decimal? servicesPaid = share.Guaranteed == 0 ? 0 : share.Services;
             forms.Add("K1", ("1", share.Ordinary), ("4c", share.Guaranteed),
-                ("4a", share.Services), ("4b", share.Guaranteed - share.Services),
+                ("4a", servicesPaid), ("4b", share.Guaranteed - servicesPaid),
                 ("L1", c?.Start), ("L2", c?.Contributions), ("L3", c?.Income),
                 ("L4", c?.Other), ("L5", c?.Withdrawals), ("L6", c?.End));
         }

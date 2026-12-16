@@ -7,14 +7,13 @@ internal sealed partial class ReturnFile
 {
     internal sealed record StateWages(string Code, decimal? Wages, decimal? Withheld);
     internal sealed record WageBoxes(string Form, int? TaxYear, decimal? Wages, decimal? Withheld, StateWages[] States, bool Unclear);
-    internal sealed record WageProposal(string Digest, WageBoxes Boxes);
     public WageProposal? PendingW2 { get; set; }
     public List<WageProposal> ConfirmedW2 { get; set; } = [];
 
     private static readonly AgentAttachmentRequest W2Request = new(
         "Redact names, addresses, SSNs, EINs, barcodes and account numbers first. The original stays in chat history and the configured vision provider receives the entire upload. " +
         "To authorize extraction, attach one clear redacted W-2 image or supported PDF with the message “read w2”. " +
-        "Alternatively enter combined “wages” from box 1 and total “paid” including box 2 manually.",
+        "Combined “wages” and “paid” alone will not supply the individual statements needed for forms.",
         ["image/jpeg", "image/png", "image/webp", "application/pdf"]);
 
     private static bool AmountOk(decimal? value) => value is >= 0 and <= 99999999.99m && decimal.Round(value.Value, 2) == value;
@@ -35,26 +34,28 @@ internal sealed partial class ReturnFile
     }
 
     private const int MaxWageStatements = 16;
-    private bool PossibleDuplicate => PendingW2 is { } next && ConfirmedW2.Any(f =>
-        f.Boxes.Wages == next.Boxes.Wages && f.Boxes.Withheld == next.Boxes.Withheld);
-
-    private string Confirmation =>
-        (PossibleDuplicate
-            ? "Possible duplicate. Boxes 1 and 2 match a confirmed form. Only for a separate job, use “confirm distinct w2”."
-            : "Compare each field with the source. Use “confirm w2” to accept.") +
-        " Confirmation replaces wages and paid with totals from all confirmed forms. Re-enter any other payments in the combined paid total. Use “discard w2” to reject.";
     internal static string W2Help => W2Request.Prompt;
 
     internal async Task<(bool Changed, string Reply)> WageIntake(string command, CommunicationMessageReceivedEvent turn, AgentRuntimeContext context, CancellationToken ct)
     {
         if (Business) return (false, "Open a personal case first. Employee forms do not belong in company workpapers.");
         if (turn.Attachments.Count > 0 && command != "read w2") return (false, W2Help);
+        if (command.StartsWith("w2 ", StringComparison.Ordinal)) return EnterWage(command, turn.TurnId);
         if (command == "review w2s")
         {
             var report = new StringBuilder();
             if (ConfirmedW2.Count == 0) report.AppendLine("No confirmed W-2s for this case.");
             WageDraft(report);
-            if (PendingW2 != null) report.AppendLine("Excluded unconfirmed proposal. " + Confirmation);
+            if (PendingW2 != null)
+            {
+                if (Guided) return (false, InterviewStep(report.AppendLine("Excluded unconfirmed proposal.").ToString()));
+                report.AppendLine("Excluded unconfirmed proposal. " + ProposalText);
+            }
+            else if (HasReturnEdition)
+            {
+                report.AppendLine(EntryHelp);
+                if (Guided && ConfirmedW2.Count > 0) return (false, InterviewStep(report.ToString(), "w2 replace"));
+            }
             return (false, report.ToString());
         }
         if (command == "clear w2s" && ConfirmedW2.Count > 0 && PendingW2 == null)
@@ -62,6 +63,7 @@ internal sealed partial class ReturnFile
             foreach (var code in WageCodes)
                 if (States.TryGetValue(code, out var sheet)) sheet.InvalidateWageReview();
             ConfirmedW2.Clear();
+            InvalidateWageDependents();
             WorkPaySource = null;
             if (Payments != null) PaymentReviewPending = true;
             Amounts.Remove("wages");
@@ -77,17 +79,29 @@ internal sealed partial class ReturnFile
         }
         if (PendingW2 is { } proposed)
         {
-            if (command != (PossibleDuplicate ? "confirm distinct w2" : "confirm w2"))
-                return (false, Describe(proposed.Boxes) + "\n" + Confirmation);
-            if (!Valid(proposed.Boxes) || ConfirmedW2.Any(f => f.Digest == proposed.Digest))
+            if (command != WageApproval) return (false, Guided ? InterviewStep() : ProposalText);
+            int index = proposed.Replace is int n ? n-1 : ConfirmedW2.Count;
+            if (!Valid(proposed.Boxes) || index < 0 || index >= MaxWageStatements ||
+                proposed.Replace != null && (index >= ConfirmedW2.Count || proposed.Review == null ||
+                    ConfirmedW2[index].Digest != proposed.Digest) ||
+                ConfirmedW2.Where((_, i) => i != index).Any(f => f.Digest == proposed.Digest))
                 return (false, "Discard the unverified form and enter reviewed totals manually.");
-            decimal wages = ConfirmedW2.Sum(f => f.Boxes.Wages!.Value) + proposed.Boxes.Wages!.Value;
-            decimal paid = ConfirmedW2.Sum(f => f.Boxes.Withheld!.Value) + proposed.Boxes.Withheld!.Value;
+            var retained = ConfirmedW2.Where((_, i) => i != index);
+            decimal wages = retained.Sum(f => f.Boxes.Wages!.Value) + proposed.Boxes.Wages!.Value;
+            decimal paid = retained.Sum(f => f.Boxes.Withheld!.Value) + proposed.Boxes.Withheld!.Value;
             if (!AmountOk(wages) || !AmountOk(paid)) return (false, "Combined amount exceeds the supported range. Discard this proposal and review manually.");
-            ConfirmedW2.Add(proposed);
+            if (proposed.Replace != null)
+            {
+                foreach (var old in ConfirmedW2[index].Boxes.States)
+                    if (States.TryGetValue(old.Code, out var sheet)) sheet.InvalidateWageReview();
+                ConfirmedW2[index] = proposed with { Replace = null };
+                StatesConfirmed = false;
+            }
+            else ConfirmedW2.Add(proposed);
             WorkPaySource = null;
             if (Payments != null) PaymentReviewPending = true;
             PendingW2 = null;
+            InvalidateWageDependents();
             Amounts["wages"] = wages;
             Amounts["paid"] = paid;
             foreach (var code in proposed.Boxes.States.Select(row => row.Code).Distinct())
@@ -100,11 +114,13 @@ internal sealed partial class ReturnFile
             RecordsChecked = false;
             return (true, $"Confirmed {ConfirmedW2.Count} W-2 form(s). Wages {Money(wages)} and withholding {Money(paid)}. Verify total payments, other boxes and state sourcing separately." + (Guided ? "" : "\n" + Status()));
         }
-        if (command != "read w2" || !W2Request.Accepts(turn)) return (false, W2Help);
+        if (command != "read w2" || !W2Request.Accepts(turn)) return (false, HasReturnEdition ? W2Help + " " + EntryHelp : W2Help);
         if (ConfirmedW2.Count >= MaxWageStatements) return (false, "Use reviewed combined totals for additional forms.");
         string digest = turn.Attachments[0].Sha256.ToUpperInvariant();
         if (ConfirmedW2.Any(f => f.Digest == digest)) return (false, "Already confirmed this upload. No amounts changed.");
-        const string manual = "I could not verify one clear W-2 for this year. Check the year, image and vision settings or enter wages and paid manually. No amounts changed.";
+        string manual = "I could not verify one clear W-2 for this year. Check the year, image and vision settings. No amounts changed. " +
+            (HasReturnEdition ? EntryHelp : W2Help);
+        if (Guided && HasReturnEdition) manual = InterviewStep(manual, "upload");
         WageBoxes? boxes;
         try
         {
@@ -121,7 +137,7 @@ internal sealed partial class ReturnFile
         if (boxes == null) return (false, manual);
         PendingW2 = new(digest, boxes);
         RecordsChecked = false;
-        return (true, "Proposal only. " + Describe(boxes) + "\n" + Confirmation);
+        return (true, ProposalText);
     }
 
     private bool WageMismatch => ConfirmedW2.Count > 0 &&
@@ -132,7 +148,8 @@ internal sealed partial class ReturnFile
     {
         if (ConfirmedW2.Count == 0) return;
         output.AppendLine("### Confirmed wage statements");
-        foreach (var form in ConfirmedW2) output.AppendLine(Describe(form.Boxes));
+        foreach (var (i, form) in ConfirmedW2.Index())
+            output.AppendLine($"W-2 {i+1} · " + (form.Review == null ? "" : "Reviewed entry · ") + Describe(form.Boxes));
         output.AppendLine($"Federal totals · box 1 {Money(ConfirmedW2.Sum(f => f.Boxes.Wages!.Value))} · box 2 {Money(ConfirmedW2.Sum(f => f.Boxes.Withheld!.Value))}");
         foreach (var code in WageCodes)
         {

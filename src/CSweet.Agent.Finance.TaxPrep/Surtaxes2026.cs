@@ -42,7 +42,7 @@ internal sealed partial class ReturnFile
             Amount(w5, out var wages) && Amount(w6, out var withheld) && Amount(rr, out var rail) &&
             Amount(rw, out var rrWithheld) && withheld <= wages && rrWithheld <= rail)
             Medicare = new(wages, withheld, rail, rrWithheld, Filing, Income("wages"), PrimaryProfit, SpouseProfit,
-                ConfirmedW2.Select(x => x.Digest).ToArray());
+                ConfirmedW2.Select(WageEvidence).ToArray());
         else if (w is ["niit", var adj, var i, var t, var e, var mod] && Signed(adj, out var adjustment) &&
             Amount(i, out var interest) && Amount(t, out var taxes) && Amount(e, out var expenses) && Signed(mod, out var changes))
             Investment = new(adjustment, interest, taxes, expenses, changes, Filing, Income("interest"), Income("profit"), RentalIncome, Shares, InvestmentActivities());
@@ -56,7 +56,7 @@ internal sealed partial class ReturnFile
         if (Medicare is { } m)
         {
             if (m.Status != Filing || m.BoxOne != Income("wages") || m.Primary != PrimaryProfit || m.Spouse != SpouseProfit ||
-                !m.Statements.SequenceEqual(ConfirmedW2.Select(x => x.Digest)))
+                !m.Statements.SequenceEqual(ConfirmedW2.Select(WageEvidence)))
                 yield return ("medicare", "Wages, filing status or self-employment changed. Review and enter “medicare” again.");
             if (AdditionalWithholding(m) > (Payments?.Other ?? 0))
                 yield return ("payments", $"Include Form 8959 line 24 of {Money(AdditionalWithholding(m))} once in 25c with “payments”.");

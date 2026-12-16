@@ -7,7 +7,7 @@ namespace CSweet.Agent.Finance.TaxPrep;
 public sealed partial class TaxPreparer : CSweetAgentBase
 {
     public override string AgentId => "com.csweet.finance.tax-prep";
-    public override string Version => "0.45.1";
+    public override string Version => "0.46.0";
     private const string Help = "For a prior return start with “personal 2025” or “business 2025”. Start with “personal 2026” or “business 2026”. Include the tax year. Use “status”, “questions”, “savings”, “draft”, “sources” or “help”. Keep SSNs, EINs, credentials, addresses and bank numbers out of chat.";
     private const string Commands = """
         Answer one question at a time or use the field names from “questions”. Repeat a field to correct it. Enter 0 only when verified.
@@ -27,7 +27,7 @@ public sealed partial class TaxPreparer : CSweetAgentBase
         • For 2025 or 2026 use “surtaxes” for Medicare and investment income, “resident” for state reconciliation and “llctax” for a regular California LLC.
         • “business 2026 north” opens a separate case for one entity using an alias. “business 2026” selects the original business case. Use “cases” to list your cases.
         • “states CA NV”, “filing single”, “wages 50000”, “paid 4300”
-        • “w2” explains private image review. Redact identifiers first. Follow the confirmation instructions or use “discard w2”. “review w2s” compares confirmed totals by jurisdiction. “clear w2s” removes confirmed forms, wages and paid.
+        • “w2” explains photo review and typing boxes from an original. Redact identifiers before uploading. Follow the confirmation instructions or use “discard w2”. “review w2s” compares confirmed totals by jurisdiction. “clear w2s” removes confirmed forms, wages and paid.
         • “bank” shows personal connection settings or the company summary. “review bank” examines selected transactions. “review bank 2” opens another page.
         • “rental cabin” or “trade design” opens a personal worksheet. Use an alias. Try “rental cabin rent 24000”, then “questions”. Use “rental cabin confirm” after review or “rental cabin remove” to remove the worksheet.
         • “entity s corp”, “receipts 95000”, “expenses 46000”
@@ -176,11 +176,10 @@ public sealed partial class TaxPreparer : CSweetAgentBase
                 return "Bank and CFO summaries cover the organization. Use “documents” and attach only a report verified for this entity.";
         }
         string result;
-        if (!opening && (received.Attachments.Count > 0 || text is "w2" or "read w2" or "confirm w2" or "confirm distinct w2" or "discard w2" or "clear w2s" or "review w2s"))
+        if (!opening && (received.Attachments.Count > 0 || ReturnFile.WageCommand(text)))
         {
             var (changed, reply) = await file.WageIntake(text, received, c, ct);
             if (!changed) return reply;
-            file.InvalidateDependentReview();
             result = file.Guided ? file.InterviewStep(file.PendingW2 == null ? reply : null) : reply;
         }
         else if (opening && file.Guided) result = file.InterviewStep();

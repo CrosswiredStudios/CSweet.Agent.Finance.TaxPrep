@@ -4,6 +4,8 @@ Elena supports calendar-year income tax preparation and evidence review. Start w
 
 ## Verify the W-2 draft
 
+The personal interview also supports [entry and corrections](coverage-2025.md#enter-or-correct-a-w-2) without a vision provider. Use the year on the original, for example `w2 enter 2026 60000 6000 none` for one fictional statement with no state row. Use the latest approval shown, then review any reopened worksheets, including Medicare amounts. This does not enable the 2025 official forms guide for 2026.
+
 After confirming the redacted wages in a supported case, ask for `1040 worksheet`. Check the year, filing status, count and each amount before importing into Finance. Adding rental or partnership income invalidates this narrow worksheet. Use the broader review below. The draft cannot be filed.
 
 On Windows, run `./scripts/Test-TaxEdition.ps1 -Year 2026 -TaxPrepRoot ../CSweet.Agent.Finance.TaxPrep -WindowsOcr -DownloadPublicForms` in the matching C-Sweet checkout with its annual test dependencies. The test reads only the fixed synthetic 2026 PNG. It verifies the attachment digest and a pending proposal, confirms it through the agent, then passes the actual worksheet to Finance and checks every field on the resulting federal draft. It also checks that two rentals and two K-1s close the wages-only path. Run `LiveSyntheticWageImageBecomesAProposalThenConfirmedIncome` separately with a configured local vision provider to exercise the model. The OCR test adapter cannot process user documents.

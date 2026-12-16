@@ -91,6 +91,24 @@ public partial class IntakeTests
         Assert.Contains("8995 B1=11152 B2=11152 B3=12500 B4=12500", home);
         Assert.Contains("federal=167304 sub=0 add=960 agi=168264", home);
         await TransferDraft("ordinary25", home);
+
+        // Recheck the complete household after replacing its W-2. The two
+        // separate partnership returns, imported shares and rentals survive.
+        string revised = await Say("w2 replace 1 2025 120000 16400 CA 120000 1750");
+        await Enter(WageConsent(revised));
+        Assert.DoesNotContain("|earn=12000,12000", await Say("official forms"));
+        Assert.Contains("sswages", await Say("questions"));
+        await Enter("states CA", "payments 16400 0 0 0", "sswages 120000", "spousewages 0");
+        proposal = await Say("qbi rentals 0 birch:162 loft:162");
+        await Enter(RentalConfirmation(proposal), "family earned 142304", "family confirm",
+            "resident CA standard 2", "state CA paid 1750", "records checked");
+        string corrected = await Say("official forms");
+        Assert.Contains("25a=16400 25b=0 25c=0 25d=16400", corrected);
+        Assert.Contains("33=16400 37=213.46", corrected);
+        Assert.Contains("paid=1750 over=0 due=4459 wages=120000 withheld=1750", corrected);
+        Assert.Contains("|earn=12000,12000|annual=480,480", corrected);
+        Assert.Contains("federal=167304 sub=0 add=960 agi=168264", corrected);
+        await TransferDraft("ordinary-corrected25", corrected);
     }
 
     private async Task<string> AnnualTaxHousehold(bool linkedOcr = false, bool importMembers = false)

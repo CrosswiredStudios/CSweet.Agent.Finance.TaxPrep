@@ -70,13 +70,13 @@ internal sealed partial class ReturnFile
             yield break;
         }
         if (plan.Jobs == null || plan.Jobs < ConfirmedW2.Count)
-            yield return ("jobs", $"How many W-2 images will you verify, including those already confirmed ({ConfirmedW2.Count})? Use “jobs 1” for one or “jobs 0” for manual totals only. Count both spouses on a joint return.");
+            yield return ("jobs", $"How many W-2 statements do you have, including those already confirmed ({ConfirmedW2.Count})? Count both spouses and include typed entries. Use “jobs 1” for one or “jobs 0” for none.");
         if (plan.Properties == null || plan.Properties < PropertyCount)
             yield return ("properties", $"How many rental properties will you report directly? Exclude rentals reported through a K-1. Use “properties 0” for none. Already entered {PropertyCount}.");
         if (plan.Shares == null || plan.Shares < Interests.Count)
             yield return ("k1s", $"How many partnership or S corporation K-1s will you report? Count each recipient separately. Use “k1s 0” for none. Already entered {Interests.Count}.");
         if (plan.Jobs > ConfirmedW2.Count && PendingW2 == null)
-            yield return ("upload", $"Attach redacted W-2 {ConfirmedW2.Count + 1} of {plan.Jobs} with “read w2”. Remove names, addresses, IDs, barcodes and account numbers. The configured provider receives the file and chat retains it.");
+            yield return ("upload", $"Attach redacted W-2 {ConfirmedW2.Count + 1} of {plan.Jobs} with “read w2”. Remove names, addresses, IDs, barcodes and account numbers. The configured provider receives the file and chat retains it. " + EntryHelp);
     }
 
     private IEnumerable<(string Key, string Prompt)> RemainingWorksheets()
@@ -108,8 +108,8 @@ internal sealed partial class ReturnFile
             prompt += " Check last year’s suspended passive losses before finishing this return. " + PriorHelp;
         if (PendingW2 != null)
         {
-            key = PossibleDuplicate ? "distinct w2" : "confirm w2";
-            prompt = "Proposal only. " + Describe(PendingW2.Boxes) + "\n" + Confirmation;
+            key = PendingW2.Review != null ? WageApproval : PossibleDuplicate ? "distinct w2" : "confirm w2";
+            prompt = ProposalText;
         }
         if (Year == 2025 && !Business && key == "interest") prompt += " " + BankHelp;
         if (Year == 2025 && !Business && key == "itemized") prompt += " " + ScheduleAHelp;
@@ -144,7 +144,12 @@ internal sealed partial class ReturnFile
         if (reviewAction != null)
         {
             key = reviewAction;
-            prompt = "Compare both K-1s with the preview above before adding the member to this return.";
+            prompt = reviewAction switch
+            {
+                "upload" => "Attach a clearer redacted copy or enter the boxes from the original.",
+                "w2 replace" => "Choose a confirmed form number to correct or use “interview” to resume.",
+                _ => "Compare both K-1s with the preview above before adding the member to this return."
+            };
         }
         var lead = string.IsNullOrEmpty(note) ? "" : note + "\n\n";
         return $"# Tax interview · {Label}\n\n{lead}{summary} · {pending.Count} open items\n\n" +

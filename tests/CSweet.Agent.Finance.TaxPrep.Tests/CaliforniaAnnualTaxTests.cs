@@ -66,11 +66,14 @@ public partial class IntakeTests
                 await TransferDraft("split-start25", step);
                 await TransferDraft("split-preview25", split);
             }
-            await Enter(action, "partner alpha closing a 120 active", "partner beta closing a 80 passive",
+            // The manager worked in this business without guaranteed pay.
+            // The second partner received only an allocation and distributions.
+            await Enter(action, "partner alpha closing services 120 active", "partner beta closing no-services 80 passive",
                 "balance cash 11000 26800 20000 400 300 600 500", "records checked");
             var business = await Say("official forms");
             Assert.Contains("K1 1=12000 4c=0 4a=0 4b=0", business);
             Assert.Contains("|se=12000:18000,8000:12000", business);
+            Assert.Contains("|close=f:3600:120:active,a:2400:80:passive", business);
             Assert.Contains("|annual=480,320", business);
             await TransferDraft($"ordinary-{alias}25", business);
         }
@@ -80,7 +83,7 @@ public partial class IntakeTests
             var key = $"k1 {alias} {owner}";
             var preview = await Say(key + " preview alpha");
             Assert.Contains("Do not add it to box 1", preview);
-            Assert.Contains("Box 19 · cash A 3,600.00 USD · debt reduction D 120.00 USD · total 3,720.00 USD", preview);
+            Assert.Contains("Box 19 · cash F 3,600.00 USD · debt reduction D 120.00 USD · total 3,720.00 USD", preview);
             Assert.Contains("Keep opening basis offline", preview);
             Assert.DoesNotContain("2,400.00 USD", preview);
             await Enter(await PreviewMember(alias, owner, "alpha"), key + " treatment nonpassive passive", key + " confirm");

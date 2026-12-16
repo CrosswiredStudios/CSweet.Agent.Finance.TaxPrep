@@ -19,6 +19,14 @@ public partial class IntakeTests
         Assert.Contains("|close=f:600:0:active,a:400:0:passive", original);
         Assert.Contains("whole dollars", await Say("balance cash 10000 29000.99 20000 0 0 0 0"));
         Assert.Equal(original, await Say("official forms"));
+        Assert.Contains("zero guaranteed pay", await Say("partner alpha closing unknown 0 active"));
+        Assert.Equal(original, await Say("official forms"));
+        await Enter("partner alpha closing services 0 passive", "partner beta closing no-services 0 active");
+        Assert.DoesNotContain("CA-LLC/1", await Say("official forms"));
+        await Enter("records checked");
+        Assert.Contains("|close=f:600:0:passive,a:400:0:active", await Say("official forms"));
+        await Enter("partner alpha closing services 0 active", "partner beta closing no-services 0 passive", "records checked");
+        Assert.Equal(original, await Say("official forms"));
         await Enter("partner alpha capital 6000 0 12000 0 1200");
         Assert.EndsWith("Next field · partner closing", await Say("interview"));
         await Enter("partner alpha closing f 0 active");

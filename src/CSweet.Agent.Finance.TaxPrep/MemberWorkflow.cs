@@ -6,10 +6,23 @@ using System.Text.Json.Serialization;
 
 namespace CSweet.Agent.Finance.TaxPrep;
 
+internal sealed record CashDistributionRules(string Method, string Instructions)
+{
+    // Store and transmit the original box 19 code so reviewed records survive
+    // upgrades. The facts are independent of guaranteed pay and participation.
+    internal string? Code(string answer) => answer switch
+    {
+        "services" or "f" => "f",
+        "no-services" or "a" => "a",
+        "none" => "none",
+        _ => null
+    };
+}
+
 internal sealed record RentalQbiRules(string Method, int RentalLimit, int RowLimit, string Instructions);
 
 internal sealed record MemberWorkflow(int Year, int RulesRevision, string Projection, string? Qbi, RentalQbiRules? RentalQbi = null,
-    string? Agreement = null)
+    string? Agreement = null, CashDistributionRules? CashDistributions = null)
 {
     private static readonly Lazy<FrozenDictionary<int, MemberWorkflow>> Approved = new(() =>
     {
@@ -31,6 +44,8 @@ internal sealed record MemberWorkflow(int Year, int RulesRevision, string Projec
                 row.RulesRevision != TaxEdition.For(row.Year).Revision ||
                 !TaxEdition.For(row.Year).SupportsSimplifiedQbi ||
                 row.Agreement is not (null or "fixed-cash-full-se") ||
+                row.CashDistributions is { } cash && (cash.Method != "partner-services-v1" ||
+                    cash.Instructions != $"https://www.irs.gov/pub/irs-prior/i1065--{row.Year}.pdf#page=50") ||
                 row.Projection != "ca-ordinary-1065" || row.Qbi is not (null or "single-business-per-filer" or "gross-income-by-filer") ||
                 row.RentalQbi is { } rental && (rental.Method != "direct-162-current-year" ||
                     rental.RentalLimit is < 1 or > 3 || rental.RowLimit is < 1 or > 5 ||

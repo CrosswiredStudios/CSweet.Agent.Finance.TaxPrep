@@ -76,6 +76,15 @@ public sealed class TaxEditionTests
         Assert.Null(MemberWorkflow.Read(Rules(row))[2025].Agreement);
         Assert.Equal("fixed-cash-full-se", MemberWorkflow.For(2025)!.Agreement);
         Assert.Throws<InvalidDataException>(() => MemberWorkflow.Read(Rules(row[..^1] + ",\"Agreement\":\"guess\"}")));
+        var cash = MemberWorkflow.For(2025)!.CashDistributions!;
+        Assert.Equal("f", cash.Code("services"));
+        Assert.Equal("a", cash.Code("no-services"));
+        Assert.Null(cash.Code("active"));
+        foreach (var invalid in new[] { cash with { Method = "auto" }, cash with { Instructions = "prior" } })
+        {
+            var broken = row[..^1] + ",\"CashDistributions\":" + System.Text.Json.JsonSerializer.Serialize(invalid) + "}";
+            Assert.Throws<InvalidDataException>(() => MemberWorkflow.Read(Rules(broken)));
+        }
         var policy = MemberWorkflow.For(2025)!.RentalQbi!;
         Assert.Equal(5, policy.RowLimit);
         Assert.Equal(3, policy.RentalLimit);

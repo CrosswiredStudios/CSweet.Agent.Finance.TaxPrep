@@ -4,6 +4,10 @@
     "RulesRevision": 7,
     "Projection": "ca-ordinary-1065",
     "Agreement": "fixed-cash-full-se",
+    "CashDistributions": {
+      "Method": "partner-services-v1",
+      "Instructions": "https://www.irs.gov/pub/irs-prior/i1065--2025.pdf#page=50"
+    },
     "Qbi": "gross-income-by-filer",
     "RentalQbi": {
       "Method": "direct-162-current-year",

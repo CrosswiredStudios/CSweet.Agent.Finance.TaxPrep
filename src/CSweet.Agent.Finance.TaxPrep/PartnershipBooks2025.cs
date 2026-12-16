@@ -13,7 +13,11 @@ internal sealed partial class ReturnFile
     public CashBooks? Books { get; set; }
 
     private const string BooksHelp = "Use “balance cash OPEN END NET SHORT_OPEN SHORT_END LONG_OPEN LONG_END” from the books, or “balance clear”. Enter whole dollars for cash, signed book income or loss and third-party recourse notes due in less than one year and in one year or more. Cash must be the only asset. Use only matching book, federal and California amounts with cash contributions. Check Schedule M-3, prior closing balances and filing exceptions separately.";
-    private const string ClosingHelp = "Use “partner alpha closing CODE DEEMED CLASS” after capital and terms. For box 19 cash withdrawals use A for no services or F for qualifying partner services. Use none for no cash. Verify the separate section 752(b) code D amount from transactions, including zero. For the individual net income analysis enter active or passive after reviewing the LLC rules. Exclude property, securities, service fees, multiple debt shifts and partner-level basis exceptions. Use “partner alpha closing clear” to remove the review.";
+    private string ClosingHelp => ClosingPrompt("alpha");
+
+    private string ClosingPrompt(string alias) =>
+        $"Did {alias} perform services for the partnership? For box 19 cash withdrawals after an income allocation, choose services (F) or no-services (A). A member can perform services even with zero guaranteed pay. Review what the member did separately from the active or passive classification. " +
+        $"Use “partner {alias} closing services DEEMED CLASS” after capital and terms. Replace services with no-services when applicable or none for no cash. Verify the separate section 752(b) code D amount from transactions, including zero. For the individual net income analysis enter active or passive after reviewing the LLC rules. Exclude property, securities, service fees, multiple debt shifts and partner-level basis exceptions. Use “partner {alias} closing clear” to remove the review. See {MemberWorkflow.For(Year)?.CashDistributions?.Instructions}";
 
     private bool ReviewingBooks => Year == 2025 && (FixedRoster || Books != null || Partners.Values.Any(x => x.Closing != null));
 
@@ -40,16 +44,19 @@ internal sealed partial class ReturnFile
         MemberClosing? next = null;
         if (words is not [_, _, _, "clear"])
         {
-            if (words is not [_, _, _, "a" or "f" or "none", var raw, "active" or "passive"] ||
+            if (words is not [_, _, _, var answer, var raw, "active" or "passive"] ||
+                MemberWorkflow.For(Year)?.CashDistributions?.Code(answer) is not { } code ||
                 member.Capital is not { } capital || member.Terms is not { } terms ||
                 !Amount(raw, out decimal deemed) || deemed != Dollars(deemed) ||
                 capital.Withdrawals != Dollars(capital.Withdrawals) ||
-                (words[3] == "none") != (capital.Withdrawals == 0)) return ClosingHelp;
+                (code == "none") != (capital.Withdrawals == 0)) return ClosingPrompt(words[1]);
+            if (code == "a" && member.Guaranteed > 0)
+                return "Code A for a member providing no services conflicts with box 4a. Check the service payment and the cash distribution separately.";
             // A change in year-end balances is not proof of a deemed distribution.
             // Require a separately reviewed amount and support only one direction.
             if (deemed != Math.Max(0, terms.RecourseStart - terms.RecourseEnd))
                 return "Recheck code D from the transaction history against the member’s recourse debt. Changes that do not reconcile require separate preparation.";
-            next = new(words[3], capital.Withdrawals, deemed, words[5]);
+            next = new(code, capital.Withdrawals, deemed, words[5]);
         }
         Partners[words[1]] = member with { Closing = next };
         RecordsChecked = false;
@@ -74,7 +81,7 @@ internal sealed partial class ReturnFile
                 return ("partner closing", $"Review {alias}. Code A for a member providing no services conflicts with box 4a. Review distribution codes separately.");
             if (member.Closing is not { } row || row.Cash != c.Withdrawals ||
                 row.Deemed != Math.Max(0, terms.RecourseStart - terms.RecourseEnd))
-                return ("partner closing", $"Review {alias} · recorded cash withdrawals {Money(c.Withdrawals)}. " + ClosingHelp);
+                return ("partner closing", $"Review {alias} · recorded cash withdrawals {Money(c.Withdrawals)}. " + ClosingPrompt(alias));
         }
         if (Books is not { } b) return ("balance", BooksHelp);
         foreach (var (alias, member) in Partners.OrderBy(p => p.Key, StringComparer.Ordinal))

@@ -19,8 +19,10 @@ public partial class IntakeTests
             "partner alpha statement ordinary 0 0", "partner beta statement ordinary 0 0",
             "partner alpha capital 6000 1200 12000 0 3600", "partner beta capital 4000 800 8000 0 2400",
             "partner alpha terms 60 60 60 0 0 0 0 600 480", "partner beta terms 40 40 40 0 0 0 0 400 320",
-            "partner alpha closing a 120 active", "partner beta closing a 80 passive");
-        Assert.Contains("conflicts with box 4a", await Say("questions"));
+            "partner beta closing no-services 80 passive");
+        Assert.Contains("conflicts with box 4a", await Say("partner alpha closing no-services 120 active"));
+        Assert.Contains("conflicts with box 4a", await Say("partner alpha closing a 120 active"));
+        Assert.Contains("Did alpha perform services", await Say("questions"));
         await Enter("partner alpha closing f 120 active", $"balance cash 11000 26800 {20000+payment} 400 300 600 500");
         Assert.Contains("Book income", await Say("records checked"));
         await Enter("balance cash 11000 26800 20000 400 300 600 500", "records checked");

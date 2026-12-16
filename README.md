@@ -1,6 +1,8 @@
 # Elena Morales · Tax Preparer
 
-The [2025 six-return example](docs/coverage-2025.md#joint-return-with-two-rentals-and-two-llcs) pairs TaxPrep 0.46.0 with Finance forms revision 43. Use fictional information in the example. The annual test checks private member copies and the personal return together.
+TaxPrep 0.47.0 and Finance forms revision 44 support [checking a member's distribution](docs/coverage-2025.md#check-a-members-distribution) against their federal and California outside basis in the household guide.
+
+The [2025 six-return example](docs/coverage-2025.md#joint-return-with-two-rentals-and-two-llcs) pairs TaxPrep 0.47.0 with Finance forms revision 44. Use fictional information in the example. The annual test checks private member copies and the personal return together.
 
 For an eligible California LLC prepared in the same private chat, [preview one member’s K-1](docs/coverage-2025.md#import-a-members-2025-k-1-from-a-california-llc) and approve the transfer to the primary filer or spouse. Corrections reopen the household review.
 
@@ -10,17 +12,17 @@ If one filer has interests in several LLCs, [review one Schedule SE and its Form
 
 Elena prepares US calendar-year income tax workpapers for human review. She keeps individual and business interviews separate, requests missing information and checks financial evidence. She does not file, sign, pay, amend, provide an audit opinion or guarantee a refund.
 
-TaxPrep 0.46.0 transfers [fully covered nonpassive K-1 losses](docs/coverage-2025.md#nonpassive-losses-and-spouses) to Schedule E and keeps the spouses’ self-employment calculations separate. Use Finance forms revision 43.
+TaxPrep 0.47.0 transfers [fully covered nonpassive K-1 losses](docs/coverage-2025.md#nonpassive-losses-and-spouses) to Schedule E and keeps the spouses’ self-employment calculations separate. Use Finance forms revision 44.
 
-TaxPrep 0.46.0 supports verified net losses and gross nonfarm income on partnership K-1s. Use Finance forms revision 43 to review the transfers and download the two private instruction sheets with each member's K-1s.
+TaxPrep 0.47.0 supports verified net losses and gross nonfarm income on partnership K-1s. Use Finance forms revision 44 to review the transfers and download the two private instruction sheets with each member's K-1s.
 
-TaxPrep 0.46.0 handles [annual LLC tax on eligible passive loss shares](docs/coverage-2025.md#example-with-a-passive-loss). Use Finance forms revision 43 for the separate California expense and loss balances.
+TaxPrep 0.47.0 handles [annual LLC tax on eligible passive loss shares](docs/coverage-2025.md#example-with-a-passive-loss). Use Finance forms revision 44 for the separate California expense and loss balances.
 
-TaxPrep 0.46.0 uses all five allocation rows in the [2025 loss worksheets](docs/coverage-2025.md#rental-losses-and-passive-income). Use Finance forms revision 43 to include every row.
+TaxPrep 0.47.0 uses all five allocation rows in the [2025 loss worksheets](docs/coverage-2025.md#rental-losses-and-passive-income). Use Finance forms revision 44 to include every row.
 
-TaxPrep 0.46.0 supports [separate federal and California outside basis](docs/coverage-2025.md#partnership-losses-and-outside-basis) for eligible continuing passive interests. Use the matching Finance client for the dual calculation.
+TaxPrep 0.47.0 supports [separate federal and California outside basis](docs/coverage-2025.md#partnership-losses-and-outside-basis) for eligible continuing passive interests. Use the matching Finance client for the dual calculation.
 
-TaxPrep 0.46.0 supports the [California annual LLC tax adjustment](docs/coverage-2025.md#california-annual-llc-tax) and [reviewed guaranteed payments for services](docs/coverage-2025.md#guaranteed-payments-for-services) in eligible 2025 California LLC and personal review packets. Use a Finance client with 2025 forms revision 21 or later.
+TaxPrep 0.47.0 supports the [California annual LLC tax adjustment](docs/coverage-2025.md#california-annual-llc-tax) and [reviewed guaranteed payments for services](docs/coverage-2025.md#guaranteed-payments-for-services) in eligible 2025 California LLC and personal review packets. Use a Finance client with 2025 forms revision 21 or later.
 
 For qualifying California residents, the [passive loss review](docs/coverage-2025.md#rental-losses-and-passive-income) now reconciles different federal and California carryovers and LLC additions. Recheck saved cases with service payments before preparing new drafts.
 
@@ -34,13 +36,13 @@ Start a private `personal 2025` interview with `w2`. Follow the [photo, family, 
 
 ## Prepare multiple 2026 returns
 
-TaxPrep 0.46.0 and the matching Finance client transfer [reviewed 2025 additional taxes and withholding](docs/coverage-2025.md#medicare-and-investment-income-for-2025) and apply the qualifying child credit phaseout in the California household workflow.
+TaxPrep 0.47.0 and the matching Finance client transfer [reviewed 2025 additional taxes and withholding](docs/coverage-2025.md#medicare-and-investment-income-for-2025) and apply the qualifying child credit phaseout in the California household workflow.
 
-TaxPrep 0.46.0 prompts users with multiple W-2s to check [excess Social Security withholding](docs/coverage-2025.md#social-security-withholding-from-multiple-employers) in the matching 2025 offline guide. Complete that review before allocating a refund or paying a balance.
+TaxPrep 0.47.0 prompts users with multiple W-2s to check [excess Social Security withholding](docs/coverage-2025.md#social-security-withholding-from-multiple-employers) in the matching 2025 offline guide. Complete that review before allocating a refund or paying a balance.
 
-TaxPrep 0.46.0 prompts eligible California families to check [work-related child care](docs/coverage-2025.md#child-care) and W-2 benefits in the private forms kit.
+TaxPrep 0.47.0 prompts eligible California families to check [work-related child care](docs/coverage-2025.md#child-care) and W-2 benefits in the private forms kit.
 
-TaxPrep 0.46.0 includes [verified employee tips and overtime](docs/coverage-2025.md#employee-tips-and-overtime) to the 2025 California household forms kit. Use `workpay` for review instructions.
+TaxPrep 0.47.0 includes [verified employee tips and overtime](docs/coverage-2025.md#employee-tips-and-overtime) to the 2025 California household forms kit. Use `workpay` for review instructions.
 
 The agent includes [domestic bank interest and backup withholding](docs/coverage-2025.md#bank-interest-and-federal-withholding) and supports selected higher-wage California cases. It also includes a [2025 federal and California personal deduction comparison](docs/coverage-2025.md#compare-federal-and-california-deductions). The shared calculation project is distributed from CSweet.TaxEngine for independent builds.
 
@@ -48,7 +50,7 @@ For a 2025 partnership LLC, [itemize operating expenses](docs/coverage-2025.md#o
 
 For California LLCs, [check business activity and prior property balances](docs/coverage-2025.md#review-business-activity-and-prior-property-balances) in the new kit before using the member copies.
 
-TaxPrep 0.46.0 includes [guided 2025 rental and partnership loss reviews and member liability worksheets](docs/coverage-2025.md#rental-losses-and-passive-income). Use `official forms` for the [limited California rental and partnership transfers](docs/coverage-2025.md#transferring-activities-to-original-forms). Check [earlier rental assets](docs/coverage-2025.md#prior-rental-assets) before transferring depreciation. Use the [payment worksheets](docs/coverage-2025.md#personal-payments-and-refunds) to review estimates, applied amounts and extension payments. Check [LLC payments, disclosures and Schedule B](docs/coverage-2025.md#california-llc-payments-and-disclosures) separately for each business. In the matching Finance client, open the extracted **Start.html** offline, check the assumptions and choose **Show form entries** to save editable federal and California review PDFs. For the broader review workflow, request `form drafts` after the interview and `records checked`. In a compatible Finance client choose **Download draft forms (.zip)**. The PDF drafts and separate state worksheets are for checking amounts. Read the accompanying notes for totals that still need line allocation. Keep the unencrypted ZIP private and regenerate it after every correction. Do not sign, submit or issue these copies.
+TaxPrep 0.47.0 includes [guided 2025 rental and partnership loss reviews and member liability worksheets](docs/coverage-2025.md#rental-losses-and-passive-income). Use `official forms` for the [limited California rental and partnership transfers](docs/coverage-2025.md#transferring-activities-to-original-forms). Check [earlier rental assets](docs/coverage-2025.md#prior-rental-assets) before transferring depreciation. Use the [payment worksheets](docs/coverage-2025.md#personal-payments-and-refunds) to review estimates, applied amounts and extension payments. Check [LLC payments, disclosures and Schedule B](docs/coverage-2025.md#california-llc-payments-and-disclosures) separately for each business. In the matching Finance client, open the extracted **Start.html** offline, check the assumptions and choose **Show form entries** to save editable federal and California review PDFs. For the broader review workflow, request `form drafts` after the interview and `records checked`. In a compatible Finance client choose **Download draft forms (.zip)**. The PDF drafts and separate state worksheets are for checking amounts. Read the accompanying notes for totals that still need line allocation. Keep the unencrypted ZIP private and regenerate it after every correction. Do not sign, submit or issue these copies.
 
 For 2026 use `payments 10268 0 0 1500` to replace the personal payment total with W-2, 1099, other withholding and estimates. Recheck it after correcting wages. In a partnership case use `deductions 9=5000 13=6000 bank=500` to replace itemized expenses. Costs plus guaranteed payments must equal expenses. Use `partner west 12000 300 100` for ordinary income and guaranteed payments for services and capital. Then `partner west capital 9000 0 12000 0 2000` records beginning tax capital, contributions, current net, other changes and withdrawals. Verify capital and basis separately. Use thousands separators above 99,999,999.99 in partnership entries.
 

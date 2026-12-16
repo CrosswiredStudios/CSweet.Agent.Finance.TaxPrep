@@ -73,7 +73,11 @@ public partial class IntakeTests
         foreach (var (alias, owner) in new[] { ("north", "primary"), ("south", "spouse") })
         {
             var key = $"k1 {alias} {owner}";
-            Assert.Contains("Do not add it to box 1", await Say(key + " preview alpha"));
+            var preview = await Say(key + " preview alpha");
+            Assert.Contains("Do not add it to box 1", preview);
+            Assert.Contains("Box 19 · cash A 3,600.00 USD · debt reduction D 120.00 USD · total 3,720.00 USD", preview);
+            Assert.Contains("Keep opening basis offline", preview);
+            Assert.DoesNotContain("2,400.00 USD", preview);
             await Enter(await PreviewMember(alias, owner, "alpha"), key + " treatment nonpassive passive", key + " confirm");
             var saved = PersonalShares.GetProperty(alias + " " + owner);
             Assert.True(saved.GetProperty("confirmed").GetBoolean());

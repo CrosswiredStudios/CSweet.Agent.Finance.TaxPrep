@@ -33,6 +33,18 @@ internal sealed partial class ReturnFile
         return new(alias, roster[index].Value, AnnualTaxShares(roster, tax)[index], Edition.Fingerprint);
     }
 
+    private static string DistributionPreview(Allocation allocation)
+    {
+        if (allocation.Closing is not { } row || row.Cash + row.Deemed == 0) return "";
+        string cash = row.Cash == 0 ? "" : $"cash {row.Code.ToUpperInvariant()} {Money(row.Cash)} · ";
+        string debt = row.Deemed == 0 ? "" : $"debt reduction D {Money(row.Deemed)} · ";
+        string guide = allocation.Ordinary > 0 && allocation.SelfEmployment!.Net == allocation.Ordinary + allocation.Guaranteed
+            ? "For a matching year-end distribution, open Match LLC member copies in the household guide. " : "";
+        return $"Box 19 · {cash}{debt}total {Money(row.Cash + row.Deemed)}. " +
+            "Check the total against this partner’s outside basis before the distribution. Count code D only once. " +
+            guide + "Use your own federal and California records. Keep opening basis offline.\n";
+    }
+
     internal static readonly Regex MemberRequest = new(
         @"\Ak1 (?<company>[a-z][a-z-]{0,19}) (?<recipient>primary|spouse) (?<action>preview|import) (?<member>[a-z][a-z-]{0,19})(?: (?<code>[a-p]{16}))?\z",
         RegexOptions.CultureInvariant);
@@ -82,6 +94,7 @@ internal sealed partial class ReturnFile
                     ? "Check boxes 4a, 4b and 4c are blank or zero. Box 14A repeats the ordinary share for self-employment review. Do not add it to box 1.\n"
                     : "") +
                 $"California K-1 · line 1(c) annual tax adjustment {Money(current.Addition)} · line 1(d) {Money(allocation.Ordinary + current.Addition)}\n" +
+                DistributionPreview(allocation) +
                 (allocation.Statement == null ? "Verify QBI separately. " : $"Statement A · ordinary {Money(allocation.Ordinary)} before partner adjustments. ") +
                 (prior == null ? "This creates one unconfirmed entry. " : "This replaces the earlier entry and resets its loss and activity review. ") +
                 "Import only if authorized, the final federal and California K-1s match this recipient, box 14A needs no adjustment and income is not duplicated. Verify distributions, basis, passive limits and QBI separately. Chat retains this preview.\n" +

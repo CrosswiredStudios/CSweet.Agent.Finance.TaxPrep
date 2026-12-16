@@ -18,7 +18,12 @@ public partial class IntakeTests
         var command = Regex.Match(preview, key + " import " + member + " [a-p]{16}").Value;
         Assert.NotEmpty(command);
         Assert.EndsWith("Next field · " + command, preview);
-        if (export) await TransferDraft($"import-{company}25", preview);
+        if (export)
+        {
+            Assert.Contains("Box 19 · cash F 3,600.00 USD · debt reduction D 120.00 USD · total 3,720.00 USD", preview);
+            Assert.Contains("Match LLC member copies", preview);
+            await TransferDraft($"import-{company}25", preview);
+        }
         return command;
     }
 

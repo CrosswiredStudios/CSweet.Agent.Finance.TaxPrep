@@ -192,6 +192,8 @@ public partial class IntakeTests
         Assert.Contains("Proposal only", proposal);
         if (source != PhotoSource.Scripted)
         {
+            if (source == PhotoSource.Live)
+                Assert.Contains("Social Security · box 3 120,000.00 USD · box 7 0.00 USD", proposal);
             Assert.Contains("box 1 120,000.00", proposal);
             Assert.Contains("box 2 16,500.00", proposal);
             Assert.Contains("CA · box 16 120,000.00", proposal);

@@ -136,7 +136,7 @@ internal sealed partial class ReturnFile
         if (Year == 2025 && Business && Form == "1065" && key == "expenses")
             prompt += " For original forms, also itemize operating costs with the deductions worksheet.";
         if (Year == 2025 && key is "sswages" or "spousewages")
-            prompt += " For the official transfer use only that person's W-2 boxes 3 and 7. Check Form 4137, Form 8919 and railroad pay separately.";
+            prompt += " For the official transfer use only that person's W-2 boxes 3 and 7. Check Form 4137, Form 8919 and railroad pay separately." + SocialReviewPrompt(key);
         if (WholeMemberTax && key == "family earned")
             prompt += $" Check the proposed earned income of {Money(ReviewedEarnedIncome(Income("wages")))} from wages and adjusted box 14 code A earnings less the Schedule SE deduction.";
         if (WholeMemberTax && key == "qbi")

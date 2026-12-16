@@ -165,7 +165,14 @@ public partial class IntakeTests
                 await Enter($"{key} caannual {entity.Addition}", key + " confirm services");
             }
         }
-        await Enter("sswages 120000", "spousewages 0");
+        if (source == PhotoSource.Live)
+        {
+            string question = await Say("interview");
+            Assert.Contains("120000.00,120000.00,0.00", question);
+            await TransferDraft("social-live25", question);
+            await Enter(SocialChoice(question, "p"));
+        }
+        else await Enter("sswages 120000", "spousewages 0");
         if (linked || importMembers)
         {
             var choice = await Say("interview");

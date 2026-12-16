@@ -139,6 +139,7 @@ internal sealed partial class ReturnFile
             yield return ($"k1 {offer.Key} preview {offer.Member}", $"A K-1 preview for {offer.Key} is waiting. Use the import command in the preview, request a fresh preview or send “k1 cancel” to discard it.");
         foreach (var q in SurtaxQuestions()) yield return q;
         if (PaymentReviewPending) yield return ("payments", "The W-2 inputs changed. Review each component again with “payments” or replace the combined total using “paid AMOUNT”.");
+        if (CoveredWageConflict() is { } conflict) yield return conflict;
         if (WageMismatch) yield return ("w2", "Resolve conflicting wages and paid totals, or use “clear w2s” to remove the forms and both amounts.");
         if (WageCodes.Except(States.Keys).Any()) yield return ("states", RestoreWageStates());
         else if (!StatesConfirmed) yield return ("states", Business ? "Where was the business formed and where did it have sales, staff or property? Use “states CA OR”." :
@@ -240,6 +241,7 @@ internal sealed partial class ReturnFile
         if (text == "state ca annualtax" || text.StartsWith("state ca annualtax ")) return RecordAnnualTax(text);
         if (text == "state ca llcpayments" || text.StartsWith("state ca llcpayments ")) return RecordLlcPayments(text);
         if (text == "state ca payments" || text.StartsWith("state ca payments ")) return RecordCaliforniaPayments(text);
+        if (text.StartsWith("se wages ", StringComparison.Ordinal)) return ApproveSocialWages(text);
         if (text.StartsWith("payments only ", StringComparison.Ordinal)) return ReviewWithholdingOnly(text);
         if (text.StartsWith("payments ") || text.StartsWith("deductions ")) return AnswerDetail(text);
         if (Regex.IsMatch(text, @"^(rental|trade)( |$)")) return ChangeActivity(text);

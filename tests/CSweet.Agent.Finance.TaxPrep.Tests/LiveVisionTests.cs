@@ -292,15 +292,16 @@ public partial class IntakeTests
         Assert.Single(Calls(PlatformCapabilities.LlmChatStream));
     }
 
-    private async Task<(Guid Id, CommunicationAttachment Image)> RegisterLiveFixture(int year, bool linked = false, Action<string>? observe = null)
+    private async Task<(Guid Id, CommunicationAttachment Image)> RegisterLiveFixture(int year, bool linked = false, Action<string>? observe = null, bool tips = false)
     {
         var url = new Uri(Environment.GetEnvironmentVariable("CSWEET_TAX_VISION_URL")!);
         Assert.True(url.IsLoopback && url.Scheme is "http" or "https" && url.UserInfo.Length == 0);
-        var (fixture, digest) = (year, linked) switch
+        var (fixture, digest) = (year, linked, tips) switch
         {
-            (2025, true) => ("synthetic-wages-linked-2025.png", "3A72F313DA46B5121A359C7523743731CDE3B7E59CA69382FC6FEFC8360F5A13"),
-            (2025, false) => ("synthetic-wages-2025.png", "0B9457ABAAB8FD5C53D56975672EE81D4164AF24F5C4277EF5BB17939FFEB056"),
-            (2026, false) => ("synthetic-wages.png", "FBE945E3D06E375A208B548283C5BD8AB8AB7EF0E04283DAD039DA68F0BA9B53"),
+            (2025, false, true) => ("synthetic-wages-tips-2025.png", "BF896C6A814938B018FAAB4402004E3152C13D70AA491171793C8065E5B5EA32"),
+            (2025, true, false) => ("synthetic-wages-linked-2025.png", "3A72F313DA46B5121A359C7523743731CDE3B7E59CA69382FC6FEFC8360F5A13"),
+            (2025, false, false) => ("synthetic-wages-2025.png", "0B9457ABAAB8FD5C53D56975672EE81D4164AF24F5C4277EF5BB17939FFEB056"),
+            (2026, false, false) => ("synthetic-wages.png", "FBE945E3D06E375A208B548283C5BD8AB8AB7EF0E04283DAD039DA68F0BA9B53"),
             _ => throw new ArgumentOutOfRangeException(nameof(year))
         };
         var bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, fixture));

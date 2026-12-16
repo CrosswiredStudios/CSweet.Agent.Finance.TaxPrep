@@ -2,7 +2,7 @@
 
 ## Enter or correct a W-2
 
-In a private personal interview with TaxPrep 0.49.0, select **Enter W-2 boxes without an upload**. Check the year against the original. Type the amounts separately for each job. Select **Review W-2 boxes**, check the prepared chat message and send it. Compare the proposal with the original before sending the approval shown. When two forms have the same federal amounts, confirm as distinct only after verifying both originals.
+In a private personal interview with TaxPrep 0.50.0, select **Enter W-2 boxes without an upload**. Check the year against the original. Type the amounts separately for each job. Select **Review W-2 boxes**, check the prepared chat message and send it. Compare the proposal with the original before sending the approval shown. When two forms have the same federal amounts, confirm as distinct only after verifying both originals.
 
 For chat, `w2 enter 2025 41000.36 500.29 CA 41000.36 150.25` is a fictional example using boxes 1, 2, the state code from 15, 16 and 17 on [Form W-2](https://www.irs.gov/pub/irs-prior/fw2--2025.pdf). For an original without a state row, replace the last three fields with `none`. Keep names, addresses and identification numbers offline. Chat retains the amounts. One state row at most is supported for typed entries. Check multiple rows and employer-issued corrections separately.
 
@@ -20,7 +20,7 @@ To recreate the test image from the [public IRS 2025 blank](https://www.irs.gov/
 
 ### Calculate fixed member shares
 
-Use the business interview in Finance with TaxPrep 0.49.0. Enter the count and operating totals, then itemize expenses. Use the fixed agreement worksheet only if cash is the only asset, any debt consists of third-party recourse notes, interests stay fixed all year and one percentage per member applies to profit, loss, gross income and capital. Check [Form 1065 instructions](https://www.irs.gov/pub/irs-prior/i1065--2025.pdf) for each member, including the net earnings worksheet and Statement A. Verify that every member includes the full ordinary share and guaranteed services in 14A. Verify that only ordinary income or loss qualifies for one Statement A business, with zero W-2 wages and qualified property. Use individual entry for different facts.
+Use the business interview in Finance with TaxPrep 0.50.0. Enter the count and operating totals, then itemize expenses. Use the fixed agreement worksheet only if cash is the only asset, any debt consists of third-party recourse notes, interests stay fixed all year and one percentage per member applies to profit, loss, gross income and capital. Check [Form 1065 instructions](https://www.irs.gov/pub/irs-prior/i1065--2025.pdf) for each member, including the net earnings worksheet and Statement A. Verify that every member includes the full ordinary share and guaranteed services in 14A. Verify that only ordinary income or loss qualifies for one Statement A business, with zero W-2 wages and qualified property. Use individual entry for different facts.
 
 With $30,000 in receipts and $10,000 of expenses including zero guaranteed payments, this fictional example produces box 1 amounts of $12,000 and $8,000.
 
@@ -52,7 +52,7 @@ See the [IRS partner basis worksheet](https://www.irs.gov/pub/irs-prior/i1065sk1
 
 ### Include qualifying rentals with the LLCs
 
-Request an updated interview using TaxPrep 0.49.0 with Finance forms revision 48. In the personal case, confirm the W-2, both property worksheets and each final K-1 before deciding which income qualifies. At **Qualified business income**, choose **Review rentals with any imported Statements A**. Use the prior qualified business loss as a positive whole amount, or zero if none. Review all properties in the displayed order.
+Request an updated interview using TaxPrep 0.50.0 with Finance forms revision 48. In the personal case, confirm the W-2, both property worksheets and each final K-1 before deciding which income qualifies. At **Qualified business income**, choose **Review rentals with any imported Statements A**. Use the prior qualified business loss as a positive whole amount, or zero if none. Review all properties in the displayed order.
 
 The 2025 [Form 8995 instructions](https://www.irs.gov/pub/irs-prior/i8995--2025.pdf) distinguish rental ownership from a qualifying trade or business. Include a direct rental only after establishing a separate section 162 business with regular and continuous activity for profit. Use the exclusion option only for a verified exclusion. If unsure, resolve eligibility before continuing. Aggregation, common control, the [rental safe harbor and its statement](https://www.irs.gov/pub/irs-drop/rp-19-38.pdf), prior passive suspensions and additional adjustments require separate review.
 
@@ -74,11 +74,11 @@ For two or more eligible partnerships on one person’s Schedule SE, choose **Pr
 
 [Schedule SE instructions](https://www.irs.gov/pub/irs-prior/i1040sse--2025.pdf#page=2) call for combining businesses by earner. Check the split under [26 CFR 1.199A-3(b)(1)(vi)](https://www.law.cornell.edu/cfr/text/26/1.199A-3). The preview uses code C only when you verify those gross amounts are the amounts taken into account for this deduction. [The IRS describes code C](https://www.irs.gov/pub/irs-prior/i1065--2025.pdf#page=44) in connection with the nonfarm optional method. Its presence alone does not establish the allocation. This worksheet uses the regular method. If the gross amounts differ, use the manual calculation.
 
-Review the totals by filer, then check each row before sending the matching confirmation. In the example, $18,000 and $21,000 of gross income divide one $2,049 deduction into $946 and $1,103. The two $12,000 Statements A produce $11,054 and $10,897 on Form 8995. The guide copies the matching partnership names and EINs from Schedule E locally. A gross income correction requires a new import and review even if the net earnings stayed the same. For imports saved before TaxPrep 0.49.0, preview each member again to add code C, then recheck each entry.
+Review the totals by filer, then check each row before sending the matching confirmation. In the example, $18,000 and $21,000 of gross income divide one $2,049 deduction into $946 and $1,103. The two $12,000 Statements A produce $11,054 and $10,897 on Form 8995. The guide copies the matching partnership names and EINs from Schedule E locally. A gross income correction requires a new import and review even if the net earnings stayed the same. For imports saved before TaxPrep 0.50.0, preview each member again to add code C, then recheck each entry.
 
 ## Setup
 
-Use TaxPrep 0.49.0 with a Finance client that supports the 2025 edition. The agent includes the reviewed tables and rules. Finance includes PDF templates. Neither needs a folder of public PDFs at runtime. A configured vision provider is required to read a photo. You can also enter amounts manually.
+Use TaxPrep 0.50.0 with a Finance client that supports the 2025 edition. The agent includes the reviewed tables and rules. Finance includes PDF templates. Neither needs a folder of public PDFs at runtime. A configured vision provider is required to read a photo. You can also enter amounts manually.
 
 ## Pick up a guided case
 
@@ -95,6 +95,14 @@ Enter the total images to verify (`jobs 1`, up to 16, or zero for manual totals 
 5. Ask `resident` before using `resident CA standard 2`. This example assumes two verified California dependent exemptions, full-year residency and coverage, a standard deduction, no state adjustments or other credits, and no additional charges. Otherwise use `resident CA SUBTRACTIONS ADDITIONS DEDUCTION CREDITS ADDITIONAL` with reviewed amounts. Use `state CA paid AMOUNT` for withholding alone or the [payment worksheet](#personal-payments-and-refunds) for additional amounts. Resolve state-specific adjustments, coverage, credits and refundability separately.
 6. Reconcile the records, then use `records checked` and `form drafts`. Download the draft ZIP in Finance for the same case and year. Check the packet notes, every amount, omitted lines and additional schedules. Repeat after any change. ZIPs are private, unencrypted snapshots.
 
+### Assign jobs for Schedule SE
+
+In a guided 2025 personal case, confirm the job count, each W-2 and all partnership interests. When asked for covered wages, compare each row with the original. Box 1 shows income tax wages. Check Social Security wages in box 3 and Social Security tips in box 7 separately. Use the [2025 Schedule SE instructions on the form](https://www.irs.gov/pub/irs-prior/f1040sse--2025.pdf#page=1) and [W-2 instructions](https://www.irs.gov/pub/irs-prior/iw2w3--2025.pdf#page=18).
+
+Choose one recipient per job in Finance, check both totals, then send the proposed answer. In chat use the current question’s review code and one letter per job in order. For example, `ps` assigns the first to you and the second to your spouse. The agent adds boxes 3 and 7 for each person and rounds each sum once. Names and identifying numbers are unnecessary. Get a fresh question after a correction.
+
+If a box is missing or wrong, check the originals. Use `sswages` for the primary filer and `spousewages` for the spouse when prompted. Enter a whole-dollar total per person, including zero where applicable. Never copy the same job to both spouses or substitute box 1 for unreadable amounts. Use separate preparation for railroad compensation or amounts requiring Forms 4137 or 8919.
+
 ### Review W-2 withholding
 
 Confirm each job and compare the total for federal box 2 with the actual forms. If that is your entire federal payment, select **Review W-2 withholding only**, check the proposed answer and send it. Repeat separately for California box 17 when the resident interview offers it. For example, the text alternative for a federal total of $1,200.50 is `payments only 2025 federal 1200.50`. Check the current question again after a correction.
@@ -103,7 +111,7 @@ Use the full payment worksheet if you have other withholding, estimates, an appl
 
 ## Original forms for a limited California wage case
 
-TaxPrep 0.49.0 checks the current case again when generating `form drafts`. The companion option needs 1–16 confirmed 2025 W-2s with matching federal and California wages and a California row per job. It supports single or joint adult full-year residents using standard deductions or the reviewed Schedule A comparison with rounded wages of at least $40,000 and AGI within the California exemption limits. Review additional taxes below and check AMT offline. It uses the ordinary tax computation worksheet starting at $100,000 taxable income. These are product limits. Enter the reviewed `payments` breakdown and use `resident CA standard COUNT` only if its conditions apply. Confirm EIC separately when prompted. The kit supports up to two qualifying children with the same verified federal and California counts. Check every assumption, including residency and health coverage. Keep the full interview and separate schedules for additional income, other states, retirement or disability exceptions, penalties, credits, elections or other complex situations. Check the combined wage amount after rounding once across all confirmed W-2s.
+TaxPrep 0.50.0 checks the current case again when generating `form drafts`. The companion option needs 1–16 confirmed 2025 W-2s with matching federal and California wages and a California row per job. It supports single or joint adult full-year residents using standard deductions or the reviewed Schedule A comparison with rounded wages of at least $40,000 and AGI within the California exemption limits. Review additional taxes below and check AMT offline. It uses the ordinary tax computation worksheet starting at $100,000 taxable income. These are product limits. Enter the reviewed `payments` breakdown and use `resident CA standard COUNT` only if its conditions apply. Confirm EIC separately when prompted. The kit supports up to two qualifying children with the same verified federal and California counts. Check every assumption, including residency and health coverage. Keep the full interview and separate schedules for additional income, other states, retirement or disability exceptions, penalties, credits, elections or other complex situations. Check the combined wage amount after rounding once across all confirmed W-2s.
 
 ### Medicare and investment income for 2025
 
@@ -199,7 +207,7 @@ Check printed checkmarks, especially Schedule E questions A and 27. Review the [
 
 ### California annual LLC tax
 
-Use 2025 forms revision 48 with TaxPrep 0.49.0. Review one LLC at a time. The interview records the payment and the deduction separately. A Form 3522 payment alone never creates an adjustment.
+Use 2025 forms revision 48 with TaxPrep 0.50.0. Review one LLC at a time. The interview records the payment and the deduction separately. A Form 3522 payment alone never creates an adjustment.
 
 1. Check the ledger against [Form 1065 line 14](https://www.irs.gov/pub/irs-prior/i1065--2025.pdf). When line 14 is positive, enter `state CA annualtax 800` only if that deduction includes the full annual tax for this LLC. Enter `state CA annualtax 0` if it includes none. Review partial deductions, prior years, fees, estimates, penalties and different allocations separately. Verify the cash books, the nonzero federal ordinary profit or loss and the fixed interests. Use the fixed loss shares when the federal result is a loss. If the addback creates California profit and the two percentages differ, review the allocation separately. Run `records checked` again.
 2. For $1,000 of federal taxes including that $800, verify $200 of taxes on the [Form 568](https://www.ftb.ca.gov/forms/2025/2025-568-booklet.html) Schedule B expense statement. Check the $800 increase to California ordinary income and the M-1 reconciliation. Book profit and ending capital stay unchanged. With a 60/40 profit split, check $480 and $320 on the respective California K-1s and member statements. Verify line 1 columns (b), (c) and (d), line 18c and the resident answer to question H. Column (e) stays blank for the supported resident individuals.
@@ -345,7 +353,7 @@ Make the question 33 decision for each partnership. To designate an authorized i
 
 ### Review business activity and prior property balances
 
-Use TaxPrep 0.49.0 and Finance forms revision 48. Older 2025 kits left the code AJ statements and section 704(c) balances for separate completion. After updating, request `official forms` again for each LLC. Use the newly extracted kit and check the regenerated member copies. If a return or member copy has already gone out, check the applicable correction process before taking further action.
+Use TaxPrep 0.50.0 and Finance forms revision 48. Older 2025 kits left the code AJ statements and section 704(c) balances for separate completion. After updating, request `official forms` again for each LLC. Use the newly extracted kit and check the regenerated member copies. If a return or member copy has already gone out, check the applicable correction process before taking further action.
 
 1. In step 2, compare the opening and closing section 704(c) balances with prior schedules and the ledger. Review property contributions and revaluations from earlier years. Use the zero confirmation only when every member has zero net unrecognized gain or loss at both dates for both agencies and no section 704(c) allocations this year. Otherwise complete [federal item N](https://www.irs.gov/pub/irs-prior/i1065--2025.pdf#page=35) and [California item J](https://www.ftb.ca.gov/forms/2025/2025-568-booklet.html) separately. Check [federal code AA](https://www.irs.gov/pub/irs-prior/i1065--2025.pdf#page=59) as applicable.
 2. Under **Federal K-1 · Box 20 code AJ**, check Form 1065 lines 8 and 22. For a single ordinary trade, use the proposed split when fixed profit and loss shares match, the division is exact and the books agree. Otherwise enter the verified gross share of each member in whole dollars. Review each deduction, calculated as the gross share less signed box 1. Service payments are shown separately for reference. Use separate preparation for special allocations, additional activities, separately stated expenses or other items that change these amounts.

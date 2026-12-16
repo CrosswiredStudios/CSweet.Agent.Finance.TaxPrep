@@ -113,6 +113,7 @@ internal sealed partial class ReturnFile
     private string? EmploymentTransferIssue()
     {
         if (!WholeMemberTax) return null;
+        if (CoveredWageConflict() is { } conflict) return conflict.Problem;
         foreach (var (person, profit, key) in new[] { ("primary", PrimaryProfit, "sswages"), ("spouse", SpouseProfit, "spousewages") })
         {
             if (profit == 0 || HasNetLossShare(person) && Earnings(profit) == 0) continue;

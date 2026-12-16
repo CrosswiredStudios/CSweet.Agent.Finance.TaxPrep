@@ -6,7 +6,8 @@ namespace CSweet.Agent.Finance.TaxPrep;
 internal sealed partial class ReturnFile
 {
     internal sealed record StateWages(string Code, decimal? Wages, decimal? Withheld);
-    internal sealed record WageBoxes(string Form, int? TaxYear, decimal? Wages, decimal? Withheld, StateWages[] States, bool Unclear);
+    internal sealed record WageBoxes(string Form, int? TaxYear, decimal? Wages, decimal? Withheld, StateWages[] States, bool Unclear,
+        decimal? SocialWages = null, decimal? SocialTips = null);
     public WageProposal? PendingW2 { get; set; }
     public List<WageProposal> ConfirmedW2 { get; set; } = [];
 
@@ -21,13 +22,17 @@ internal sealed partial class ReturnFile
     private bool Valid(WageBoxes boxes) =>
         boxes.Form == "W-2" && boxes.TaxYear == Year && !boxes.Unclear &&
         AmountOk(boxes.Wages) && AmountOk(boxes.Withheld) &&
+        (boxes.SocialWages == null || AmountOk(boxes.SocialWages)) &&
+        (boxes.SocialTips == null || AmountOk(boxes.SocialTips)) &&
         boxes.States is { Length: <= 12 } && boxes.States.All(s => s != null && s.Code is { Length: 2 } && s.Code != "US" &&
             Library.Authorities.ContainsKey(s.Code) && (s.Wages == null || AmountOk(s.Wages)) &&
             (s.Withheld == null || AmountOk(s.Withheld)));
 
-    private static string Describe(WageBoxes boxes)
+    private static string Describe(WageBoxes boxes, bool includeSocial = true)
     {
         var text = new StringBuilder($"{boxes.TaxYear} W-2 · box 1 {Money(boxes.Wages!.Value)} · box 2 {Money(boxes.Withheld!.Value)}");
+        if (includeSocial && (boxes.SocialWages != null || boxes.SocialTips != null))
+            text.Append($"\nSocial Security · box 3 {(boxes.SocialWages is decimal wage ? Money(wage) : "verify")} · box 7 {(boxes.SocialTips is decimal tips ? Money(tips) : "verify")}");
         foreach (var s in boxes.States)
             text.Append($"\n{s.Code} · box 16 {(s.Wages is decimal w ? Money(w) : "verify")} · box 17 {(s.Withheld is decimal h ? Money(h) : "verify")}");
         return text.ToString();
@@ -45,7 +50,7 @@ internal sealed partial class ReturnFile
         {
             var report = new StringBuilder();
             if (ConfirmedW2.Count == 0) report.AppendLine("No confirmed W-2s for this case.");
-            WageDraft(report);
+            WageDraft(report, includeSocial: true);
             if (PendingW2 != null)
             {
                 if (Guided) return (false, InterviewStep(report.AppendLine("Excluded unconfirmed proposal.").ToString()));
@@ -127,8 +132,10 @@ internal sealed partial class ReturnFile
             boxes = await W2Request.ExtractAsync<WageBoxes>(context, turn,
                 "Transcribe one distinct US W-2. Read printed form (W-2), taxYear, wages (box 1), withheld (box 2) and states " +
                 "(one row per populated box 15 with two-letter code only, wages from 16 and withheld from 17). Use JSON numbers in dollars, null for absent amounts, [] for no states. " +
+                "Also copy socialWages from box 3 and socialTips from box 7. For these two optional fields use 0 for a visible empty box, " +
+                "null if missing, cropped or uncertain. Never infer either from box 1 or other numbers. " +
                 "Set unclear to false when this is one legible W-2 and you can read the printed year, boxes 1 and 2 and any populated state rows. " +
-                "Ignore redacted identifiers and unrelated boxes. Set unclear to true if any requested value is uncertain, " +
+                "Ignore redacted identifiers and unrelated boxes. Set unclear to true if the year, boxes 1 or 2 or a populated state row is uncertain, " +
                 "the document is a correction or another type, or there are multiple distinct forms. Never guess. Omit all identifiers and prose.",
                 AgentModelJson.SchemaFor<WageBoxes>(), Valid, ct);
         }
@@ -146,12 +153,12 @@ internal sealed partial class ReturnFile
         (Amounts.GetValueOrDefault("wages") != ConfirmedW2.Sum(f => f.Boxes.Wages!.Value) ||
          Amounts.GetValueOrDefault("paid") < ConfirmedW2.Sum(f => f.Boxes.Withheld!.Value));
 
-    private void WageDraft(StringBuilder output)
+    private void WageDraft(StringBuilder output, bool includeSocial = false)
     {
         if (ConfirmedW2.Count == 0) return;
         output.AppendLine("### Confirmed wage statements");
         foreach (var (i, form) in ConfirmedW2.Index())
-            output.AppendLine($"W-2 {i+1} · " + (form.Review == null ? "" : "Reviewed entry · ") + Describe(form.Boxes));
+            output.AppendLine($"W-2 {i+1} · " + (form.Review == null ? "" : "Reviewed entry · ") + Describe(form.Boxes, includeSocial));
         output.AppendLine($"Federal totals · box 1 {Money(ConfirmedW2.Sum(f => f.Boxes.Wages!.Value))} · box 2 {Money(ConfirmedW2.Sum(f => f.Boxes.Withheld!.Value))}");
         foreach (var code in WageCodes)
         {

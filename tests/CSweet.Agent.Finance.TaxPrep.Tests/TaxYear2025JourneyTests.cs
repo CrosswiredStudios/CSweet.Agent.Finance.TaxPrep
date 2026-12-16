@@ -163,12 +163,18 @@ public partial class IntakeTests
         await TransferDraft("overtime25", draft);
     }
 
-    private async Task Photo2025(int wages, int withheld, bool linkedOcr = false)
+    private enum PhotoSource { Scripted, WindowsOcr, Live }
+
+    private async Task Photo2025(int wages, int withheld, PhotoSource source = PhotoSource.Scripted)
     {
         await Enter("personal 2025", "filing joint");
         Guid id;
         CommunicationAttachment image;
-        if (linkedOcr)
+        if (source == PhotoSource.Live)
+        {
+            (id, image) = await RegisterLiveFixture(2025, linked: true);
+        }
+        else if (source == PhotoSource.WindowsOcr)
         {
             (id, image) = await RegisterOcrFixture(2025, linked: true);
         }
@@ -184,6 +190,13 @@ public partial class IntakeTests
         }
         var proposal = await Say("[personal 2025] read w2", id, [image]);
         Assert.Contains("Proposal only", proposal);
+        if (source != PhotoSource.Scripted)
+        {
+            Assert.Contains("box 1 120,000.00", proposal);
+            Assert.Contains("box 2 16,500.00", proposal);
+            Assert.Contains("CA · box 16 120,000.00", proposal);
+            Assert.Contains("box 17 1,800.00", proposal);
+        }
         Assert.Empty(Case("personal-2025").GetProperty("amounts").EnumerateObject());
         await Say("[personal 2025] read w2", id, [image]);
         Assert.Single(Calls(PlatformCapabilities.LlmChatStream));

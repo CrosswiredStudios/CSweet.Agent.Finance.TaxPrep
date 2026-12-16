@@ -67,6 +67,7 @@ public partial class IntakeTests
     [Theory]
     [InlineData("wrong-year")]
     [InlineData("ambiguous")]
+    [InlineData("qwen-redacted")]
     [InlineData("negative")]
     [InlineData("too-precise")]
     [InlineData("unknown-state")]
@@ -80,6 +81,11 @@ public partial class IntakeTests
         {
             "wrong-year" => Boxes(2025),
             "ambiguous" => Boxes(unclear: true),
+            // Qwen3-VL-4B read every amount on the redacted fixture and still reported uncertainty.
+            "qwen-redacted" => """
+                {"form":"W-2","taxYear":2026,"wages":62348.27,"withheld":6721.49,
+                 "states":[{"code":"PA","wages":62348.27,"withheld":1914.09}],"unclear":true}
+                """,
             "negative" => Boxes(amount: -10),
             "too-precise" => Boxes(amount: 17.123m),
             "unknown-state" => Boxes().Replace("PA", "XX"),

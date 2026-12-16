@@ -235,13 +235,19 @@ public partial class IntakeTests
         Assert.Contains("box 17 1,800.00", answer);
         Assert.Empty(Case("personal-2025").GetProperty("amounts").EnumerateObject());
         await Enter("confirm w2", "states CA", "state CA resident", "interest 0", "other 0", "profit 0",
-            "adjustments 0", "itemized 0", "extra 0", "credits 0", "payments 6000 0 0 0", "review none",
+            "adjustments 0", "itemized 0", "extra 0");
+        var federal = await Say("credits 0");
+        Assert.EndsWith("Next field · payments", federal);
+        Assert.Contains("W-2 payments only · payments only 2025 federal 6000.00", federal);
+        await TransferDraft("federal-payments-" + sample, federal);
+        await Enter("payments only 2025 federal 6000.00", "review none",
             "family 2 0", "family earned 60000", "family confirm", "eic eligible 2");
         var statePayment = await Say("resident CA standard 2");
         Assert.EndsWith("Next field · state CA paid", statePayment);
         Assert.Contains("state CA payments ESTIMATES APPLIED EXTENSION", statePayment);
+        Assert.Contains("W-2 payments only · payments only 2025 ca 1800.00", statePayment);
         await TransferDraft("state-payments-" + sample, statePayment);
-        await Enter("state CA paid 1800", "records checked");
+        await Enter("payments only 2025 ca 1800.00", "records checked");
         var result = await Say("form drafts");
         Assert.Contains("33=8382 34=8382", result);
         Assert.Contains("CA resident california STATE", result);
@@ -251,13 +257,56 @@ public partial class IntakeTests
 
     private async Task RunWagePhoto(int year)
     {
+        var (id, image) = await RegisterLiveFixture(year);
+        if (year == 2025)
+            await ConfirmImageToKit(id, image, "live-family25");
+        else
+            await ConfirmImageToWorksheet(id, image);
+    }
+
+    [VisionFact]
+    [Trait("Inference", "Live")]
+    public async Task Live2025DeclinesAnotherYearsWageImage()
+    {
+        var observations = new List<string>();
+        var (id, image) = await RegisterLiveFixture(2026, observe: observations.Add);
+        await Enter("[personal 2025] interview", "states CA", "filing single", "jobs 1", "properties 0", "k1s 0");
+        var reply = await Say("[personal 2025] read w2", id, [image], messageId: id);
+        Assert.Contains("I could not verify", reply);
+        Assert.Single(Calls(PlatformCapabilities.LlmChatStream));
+        // A connection error or malformed reply is not evidence of a year check.
+        using var raw = JsonDocument.Parse(Assert.Single(observations));
+        Assert.Equal(2026, raw.RootElement.GetProperty("taxYear").GetInt32());
+        Assert.False(raw.RootElement.GetProperty("unclear").GetBoolean());
+        var result = Case("personal-2025");
+        Assert.Empty(result.GetProperty("confirmedW2").EnumerateArray());
+        Assert.Empty(result.GetProperty("amounts").EnumerateObject());
+        Assert.False(result.TryGetProperty("pendingW2", out var pending) && pending.ValueKind != JsonValueKind.Null);
+
+        var entry = await Say("w2 enter 2025 60000 6000 CA 60000 1800");
+        Assert.Empty(Case("personal-2025").GetProperty("amounts").EnumerateObject());
+        await Enter(WageConsent(entry));
+        var recovered = Case("personal-2025");
+        Assert.Single(recovered.GetProperty("confirmedW2").EnumerateArray());
+        Assert.Equal(60000m, recovered.GetProperty("amounts").GetProperty("wages").GetDecimal());
+        Assert.Single(Calls(PlatformCapabilities.LlmChatStream));
+    }
+
+    private async Task<(Guid Id, CommunicationAttachment Image)> RegisterLiveFixture(int year, bool linked = false, Action<string>? observe = null)
+    {
         var url = new Uri(Environment.GetEnvironmentVariable("CSWEET_TAX_VISION_URL")!);
         Assert.True(url.IsLoopback && url.Scheme is "http" or "https" && url.UserInfo.Length == 0);
-        using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false })
-        { Timeout = TimeSpan.FromMinutes(3) };
-        var bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, year == 2025 ? "synthetic-wages-2025.png" : "synthetic-wages.png"));
+        var (fixture, digest) = (year, linked) switch
+        {
+            (2025, true) => ("synthetic-wages-linked-2025.png", "3A72F313DA46B5121A359C7523743731CDE3B7E59CA69382FC6FEFC8360F5A13"),
+            (2025, false) => ("synthetic-wages-2025.png", "0B9457ABAAB8FD5C53D56975672EE81D4164AF24F5C4277EF5BB17939FFEB056"),
+            (2026, false) => ("synthetic-wages.png", "FBE945E3D06E375A208B548283C5BD8AB8AB7EF0E04283DAD039DA68F0BA9B53"),
+            _ => throw new ArgumentOutOfRangeException(nameof(year))
+        };
+        var bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, fixture));
         var id = Guid.NewGuid();
-        var image = new CommunicationAttachment(Guid.NewGuid(), id, "test.png", "image/png", bytes.Length, Convert.ToHexString(SHA256.HashData(bytes)));
+        Assert.Equal(digest, Convert.ToHexString(SHA256.HashData(bytes)));
+        var image = new CommunicationAttachment(Guid.NewGuid(), id, "test.png", "image/png", bytes.Length, digest);
         // Rehydrate only our synthetic fixture. Prompt, schema and attachment reference
         // are the agent's actual serialized broker request.
         platform.RegisterCapability<JsonElement, object>(PlatformCapabilities.LlmChatStream, async (input, ct) =>
@@ -276,6 +325,8 @@ public partial class IntakeTests
                 role = m.GetProperty("role").GetString(),
                 content = m.GetProperty("contents").EnumerateArray().Select(Part).ToArray()
             }).ToArray();
+            using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false })
+            { Timeout = TimeSpan.FromMinutes(3) };
             using var response = await client.PostAsJsonAsync(url, new
             {
                 model = Environment.GetEnvironmentVariable("CSWEET_TAX_VISION_MODEL"),
@@ -296,18 +347,15 @@ public partial class IntakeTests
             response.EnsureSuccessStatusCode();
             var json = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
             var choice = json.GetProperty("choices")[0];
+            var content = choice.GetProperty("message").GetProperty("content").GetString()!;
+            observe?.Invoke(content);
             return new
             {
-                text = choice.GetProperty("message").GetProperty("content").GetString(),
+                text = content,
                 finishReason = choice.GetProperty("finish_reason").GetString()
             };
         });
-        if (year == 2025)
-        {
-            await ConfirmImageToKit(id, image, "live-family25");
-            return;
-        }
-        await ConfirmImageToWorksheet(id, image);
+        return (id, image);
     }
 
     private async Task ConfirmImageToWorksheet(Guid id, CommunicationAttachment image)

@@ -240,6 +240,7 @@ internal sealed partial class ReturnFile
         if (text == "state ca annualtax" || text.StartsWith("state ca annualtax ")) return RecordAnnualTax(text);
         if (text == "state ca llcpayments" || text.StartsWith("state ca llcpayments ")) return RecordLlcPayments(text);
         if (text == "state ca payments" || text.StartsWith("state ca payments ")) return RecordCaliforniaPayments(text);
+        if (text.StartsWith("payments only ", StringComparison.Ordinal)) return ReviewWithholdingOnly(text);
         if (text.StartsWith("payments ") || text.StartsWith("deductions ")) return AnswerDetail(text);
         if (Regex.IsMatch(text, @"^(rental|trade)( |$)")) return ChangeActivity(text);
         if (text == "eic" || text.StartsWith("eic ")) return AnswerEarned(text);

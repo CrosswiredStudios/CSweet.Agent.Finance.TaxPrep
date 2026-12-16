@@ -127,7 +127,9 @@ internal sealed partial class ReturnFile
             boxes = await W2Request.ExtractAsync<WageBoxes>(context, turn,
                 "Transcribe one distinct US W-2. Read printed form (W-2), taxYear, wages (box 1), withheld (box 2) and states " +
                 "(one row per populated box 15 with two-letter code only, wages from 16 and withheld from 17). Use JSON numbers in dollars, null for absent amounts, [] for no states. " +
-                "Set unclear true for ambiguity, unreadable fields, multiple distinct forms, corrections or other document types. Omit all identifiers and prose.",
+                "Set unclear to false when this is one legible W-2 and you can read the printed year, boxes 1 and 2 and any populated state rows. " +
+                "Ignore redacted identifiers and unrelated boxes. Set unclear to true if any requested value is uncertain, " +
+                "the document is a correction or another type, or there are multiple distinct forms. Never guess. Omit all identifiers and prose.",
                 AgentModelJson.SchemaFor<WageBoxes>(), Valid, ct);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested && ex is PlatformCapabilityException or InvalidOperationException or TimeoutException)

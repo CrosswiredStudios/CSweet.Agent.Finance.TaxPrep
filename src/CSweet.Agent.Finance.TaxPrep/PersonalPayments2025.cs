@@ -13,6 +13,48 @@ internal sealed partial class ReturnFile
     private const string CaliforniaPaymentHelp =
         "For a personal 2025 California resident with confirmed W-2s, use “state CA payments ESTIMATES APPLIED EXTENSION”. Enter only 2025 personal estimates, the 2024 overpayment actually applied and Form 3519 payments. Use zero where absent. I add California box 17 once. Exclude LLC payments and credits. This replaces the California payment total.";
 
+    // A shortcut is an explicit assertion about one jurisdiction's payments.
+    // Derive it again when the user approves, even after a restart.
+    private string? WithholdingOnly(string? field)
+    {
+        if (!Guided || Business || !HasReturnEdition || Year != 2025 || PendingW2 != null ||
+            ConfirmedW2.Count == 0 || Interview!.Jobs != ConfirmedW2.Count || WageMismatch)
+            return null;
+
+        decimal total;
+        string jurisdiction;
+        if (field == "payments")
+        {
+            total = ConfirmedW2.Sum(w => w.Boxes.Withheld!.Value);
+            if (Payments != null || PaymentReviewPending || Amounts.GetValueOrDefault("paid") != total ||
+                ReviewedBankInterest?.Withheld > 0 || Medicare != null && AdditionalWithholding(Medicare) != 0)
+                return null;
+            jurisdiction = "federal";
+        }
+        else if (field == "state CA paid" && States.TryGetValue("CA", out var sheet) &&
+                 sheet.Scope == "resident" && sheet.Payments540 == null && !sheet.Lines.ContainsKey("paid") &&
+                 ConfirmedW2.All(w => w.Boxes.States is [{ Code: "CA", Withheld: not null }]))
+        {
+            total = ConfirmedW2.Sum(w => w.Boxes.States[0].Withheld!.Value);
+            jurisdiction = "ca";
+        }
+        else return null;
+        return AmountOk(total)
+            ? FormattableString.Invariant($"payments only {Year} {jurisdiction} {total:0.00}")
+            : null;
+    }
+
+    private string? ReviewWithholdingOnly(string command)
+    {
+        var field = Missing().FirstOrDefault().Key;
+        if (command != WithholdingOnly(field))
+            return "Check the current payment question and W-2s. This withholding-only choice no longer matches. No change.";
+        // The exact amount and the absence of other payments were just verified.
+        return field == "payments"
+            ? AnswerDetail($"payments {command.Split(' ')[^1]} 0 0 0")
+            : RecordCaliforniaPayments("state ca payments 0 0 0");
+    }
+
     private string? RecordCaliforniaPayments(string text)
     {
         if (Year != 2025 || Business || !States.TryGetValue("CA", out var sheet) || sheet.Scope != "resident" ||

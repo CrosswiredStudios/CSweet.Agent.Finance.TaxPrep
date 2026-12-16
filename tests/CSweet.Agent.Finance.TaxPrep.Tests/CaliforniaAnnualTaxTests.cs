@@ -35,9 +35,9 @@ public partial class IntakeTests
         return (reply, reply.Split("|annual=")[1].Split(',')[0]);
     }
 
-    private async Task StartTwoRentalHousehold(bool scan)
+    private async Task StartTwoRentalHousehold(PhotoSource source)
     {
-        await Photo2025(120000, 16500, scan);
+        await Photo2025(120000, 16500, source);
         await Enter("interview", "jobs 1", "properties 2", "k1s 2");
         foreach (var name in new[] { "birch", "loft" })
         {
@@ -74,7 +74,7 @@ public partial class IntakeTests
             Assert.Contains("|annual=480,320", business);
             await TransferDraft($"ordinary-{alias}25", business);
         }
-        await StartTwoRentalHousehold(!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(LinkedOcrVariable)));
+        await StartTwoRentalHousehold(LinkedFixtureOrScript());
         foreach (var (alias, owner) in new[] { ("north", "primary"), ("south", "spouse") })
         {
             var key = $"k1 {alias} {owner}";
@@ -120,27 +120,30 @@ public partial class IntakeTests
         await TransferDraft("ordinary-corrected25", corrected);
     }
 
-    private async Task<string> AnnualTaxHousehold(bool linkedOcr = false, bool importMembers = false)
+    private static PhotoSource LinkedFixtureOrScript() =>
+        string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(LinkedOcrVariable))
+            ? PhotoSource.Scripted : PhotoSource.WindowsOcr;
+
+    private async Task<string> AnnualTaxHousehold(PhotoSource source = PhotoSource.Scripted, bool importMembers = false)
     {
+        bool linkedOcr = source == PhotoSource.WindowsOcr;
+        bool linked = source != PhotoSource.Scripted;
         var north = await AnnualTaxCase("north", 3000);
         var south = await AnnualTaxCase("south", 2000);
-        if (linkedOcr)
+        if (linked)
         {
-            await TransferDraft("ocr-annual-north25", north.Entity);
-            await TransferDraft("ocr-annual-south25", south.Entity);
+            string prefix = linkedOcr ? "ocr" : "live";
+            await TransferDraft($"{prefix}-annual-north25", north.Entity);
+            await TransferDraft($"{prefix}-annual-south25", south.Entity);
         }
-        // Keep manual entry as the scripted control. Replay the actual OCR
-        // fixture for member corrections and allocations on Windows runs.
-        bool scan = linkedOcr || importMembers &&
-            !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(LinkedOcrVariable));
-        await StartTwoRentalHousehold(scan);
+        await StartTwoRentalHousehold(!linked && importMembers ? LinkedFixtureOrScript() : source);
         foreach (var (alias, owner, entity) in new[] { ("north","primary",north), ("south","spouse",south) })
         {
             var fields = entity.Entity.Split('\n').First(l => l.StartsWith("K1 1=")).Trim().Split(' ').Skip(1)
                 .Select(t => t.Split('=')).ToDictionary(t => t[0], t => t[1]);
             var earned = entity.Entity.Split("|se=")[1].Split(':')[0];
             var key = $"k1 {alias} {owner}";
-            if (linkedOcr || importMembers)
+            if (linked || importMembers)
             {
                 var command = await PreviewMember(alias, owner, "alpha", linkedOcr);
                 await Enter(command);
@@ -163,7 +166,7 @@ public partial class IntakeTests
             }
         }
         await Enter("sswages 120000", "spousewages 0");
-        if (linkedOcr || importMembers)
+        if (linked || importMembers)
         {
             var choice = await Say("interview");
             Assert.EndsWith("Next field · qbi linked", choice);
@@ -193,13 +196,25 @@ public partial class IntakeTests
     [Trait("Inference", "WindowsOCR")]
     public async Task WindowsOcr2025JointReturnUsesTwoRentalsAndBothLlcReplies()
     {
-        var reply = await AnnualTaxHousehold(linkedOcr: true);
+        await VerifyLinkedPhoto(PhotoSource.WindowsOcr, "ocr");
+    }
+
+    [VisionFact]
+    [Trait("Inference", "Live")]
+    public async Task Live2025JointReturnUsesTwoRentalsAndBothLlcReplies()
+    {
+        await VerifyLinkedPhoto(PhotoSource.Live, "live");
+    }
+
+    private async Task VerifyLinkedPhoto(PhotoSource source, string prefix)
+    {
+        var reply = await AnnualTaxHousehold(source);
         Assert.Contains("CA-E/1 2 120000.00,16500.00,120000.00,1800.00", reply);
         Assert.Contains("north:primary,south:spouse", reply);
         Assert.Contains("37=2959.42", reply);
         Assert.Contains("due=4841", reply);
         Assert.Single(Case("personal-2025").GetProperty("confirmedW2").EnumerateArray());
-        await TransferDraft("ocr-annual-household25", reply);
+        await TransferDraft($"{prefix}-annual-household25", reply);
     }
 
     [Fact]

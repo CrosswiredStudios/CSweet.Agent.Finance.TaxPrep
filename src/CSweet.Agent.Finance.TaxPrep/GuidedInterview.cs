@@ -158,6 +158,11 @@ internal sealed partial class ReturnFile
                 _ => "Compare both K-1s with the preview above before adding the member to this return."
             };
         }
+        if (WithholdingOnly(key) is { } option)
+        {
+            var source = key == "payments" ? "federal box 2" : "California box 17";
+            prompt += $"\nIf {source} withholding is your only payment for this return, with no other withholding, estimates, applied overpayment or extension payment, review this total. Otherwise use the payment worksheet.\nW-2 payments only · {option}";
+        }
         var lead = string.IsNullOrEmpty(note) ? "" : note + "\n\n";
         return $"# Tax interview · {Label}\n\n{lead}{summary} · {pending.Count} open items\n\n" +
             (key == null

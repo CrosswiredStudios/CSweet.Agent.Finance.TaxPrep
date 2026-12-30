@@ -1,5 +1,7 @@
 # Elena Morales · Tax Preparer
 
+[Version 0.53.0](releases/0.53.0.md) uses SDK 5.80.0 for shared ticket discussions and recovery within existing permissions.
+
 With TaxPrep 0.52.0 and the matching Finance client, [assign each reviewed W-2 to one filer](docs/coverage-2025.md#assign-jobs-for-schedule-se) before calculating 2025 self-employment tax on partnership income.
 
 TaxPrep 0.52.0 can [calculate fixed member shares](docs/coverage-2025.md#calculate-fixed-member-shares) for a qualifying 2025 operating LLC from one set of books and its agreement. Review all members before saving.
